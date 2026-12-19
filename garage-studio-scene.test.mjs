@@ -79,4 +79,3 @@ test('loading placeholder continues to use a defined studio material',()=>{
   assert.equal([...placeholder.matchAll(/ProfileGeometry\([^)]*\), wireMat\)/g)].length,4);
   assert.doesNotMatch(placeholder,/glowMat/);
 });
-
