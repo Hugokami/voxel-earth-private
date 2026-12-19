@@ -405,6 +405,7 @@ body.mode-race #race-countdown{font:italic 800 clamp(48px,12vh,104px) BarlowRace
 }
 @media(orientation:landscape) and (max-height:560px){
   #garage-modal:not(.challenge-picker) #gar-shop:not(:empty){padding:6px;gap:4px}
+  #garage-modal:not(.challenge-picker) :is(.gar-card,.gar-tab,#gar-close){min-height:44px}
 }
 #swim-meter:not([hidden]){position:fixed;z-index:120;top:21%;left:50%;transform:translateX(-50%);background:#081622dc;border-bottom:3px solid #59e5ff;padding:5px 12px;color:white;font:700 12px system-ui;pointer-events:none}
 /* Neighborhood routes: waxed dispatch card, ink stamps and a visible waypoint. */

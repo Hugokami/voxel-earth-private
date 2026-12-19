@@ -1,8 +1,8 @@
 // Disposable, verified loopback Economy QA. No source patch, remote profile, or real balance.
 // Pass the bench/run.mjs CDP helpers from an exclusive clean/touch verified-copy run.
 import {setTimeout as wait} from 'node:timers/promises';
-const SEED=22000,GARAGE_PRICE=15000,TUNE_PRICE=2250,TRAIL_PRICE=6000,EDITION_PRICE=300000;
-const GARAGE_LEFT=SEED-GARAGE_PRICE,FINAL=GARAGE_LEFT-TRAIL_PRICE;
+const SEED=24250,GARAGE_PRICE=15000,TUNE_PRICE=2250,TRAIL_PRICE=6000,EDITION_PRICE=300000;
+const GARAGE_LEFT=SEED-GARAGE_PRICE,AFTER_TUNE=GARAGE_LEFT-TUNE_PRICE,FINAL=AFTER_TUNE-TRAIL_PRICE;
 const GARAGE='#garage-modal',WALLET='#career',PORSCHE='[data-vehicle-id="porsche911"]',ECLIPSE='[data-vehicle-id="eclipse"]';
 const KEY='ve_challenges_v1',MARKER='ve-economy-mobile-disposable';
 const screens=[['portrait',390,844],['landscape',812,375]];
@@ -16,7 +16,7 @@ const includesPrice=(text,price)=>[...String(text||'').matchAll(/([0-9][0-9.,\u0
 function install(key){
   const events=[];
   const selectors=['#ch-workshop','#career-close','#btn-start-garage','#gar-close',
-    '[data-vehicle-id]','#gar-buy','#wallet-item-prism'];
+    '[data-vehicle-id]','#gar-buy','#gar-order','#wallet-item-prism'];
   for(const type of ['pointerdown','pointerup','pointercancel']){
     document.addEventListener(type,event=>{
       const hit=event.target.closest?.(selectors.join(','));
@@ -163,6 +163,9 @@ export async function proveMobileEconomy({call,evaluate,navigate,waitFor,shot,to
     need(await evaluate('!'+find('#gar-select-btn')+'.disabled'),'Owned Porsche still cannot be selected',owned);
     const tune=await prepareTarget('#gar-order');
     need(tune.kind==='tuning'&&includesPrice(tune.text,TUNE_PRICE),'Garage upgrade did not show its new price',tune);
+    await wait(400);
+    await tap('#gar-order','gar-order');
+    await waitFor(saved+'.credits==='+AFTER_TUNE+'&&'+saved+'.tune===1');
     await shot?.('economy-'+name+'-garage-owned');
     const garageClose=await tap('#gar-close','gar-close',0);
     await waitFor('!'+find(GARAGE)+'.classList.contains("open")');
@@ -171,7 +174,7 @@ export async function proveMobileEconomy({call,evaluate,navigate,waitFor,shot,to
     await waitOpen(WALLET);
     const walletSize=await sheet(WALLET,width,height);
     const walletLabel=await evaluate(rect('#wallet-total'));
-    need(walletLabel.shown&&includesPrice(walletLabel.text,GARAGE_LEFT),'Wallet did not show the Garage balance',walletLabel);
+    need(walletLabel.shown&&includesPrice(walletLabel.text,AFTER_TUNE),'Wallet did not show the Garage balance',walletLabel);
     const trail=await prepareTarget('#wallet-item-prism');
     need(includesPrice(trail.text,TRAIL_PRICE)&&/prism wake/i.test(trail.aria||''),
       'Prism Wake lacks a readable or accessible price',trail);
@@ -192,13 +195,13 @@ export async function proveMobileEconomy({call,evaluate,navigate,waitFor,shot,to
     await waitFor('!'+find(WALLET)+'.open');
     await navigate();
     await evaluate('('+install.toString()+')('+literal(KEY)+')');
-    await waitFor(saved+'.credits==='+FINAL+'&&'+saved+'.walletOwned.includes("prism")&&'+saved+'.vehiclesOwned.includes("porsche911")');
+    await waitFor(saved+'.credits==='+FINAL+'&&'+saved+'.tune===1&&'+saved+'.walletOwned.includes("prism")&&'+saved+'.vehiclesOwned.includes("porsche911")');
     await tap('#btn-start-garage','btn-start-garage',0);
     await waitOpen(GARAGE,'class');
     await waitFor(rect(PORSCHE)+'.owned==="true"');
     results.push({name,width,height,garageSize,walletSize,preview,eclipsePreview,garageCloseHeight:garageClose.height,
       lockedPrice:GARAGE_PRICE,upgradePrice:TUNE_PRICE,editionPrice:EDITION_PRICE,trailPrice:TRAIL_PRICE,
-      finalBalance:FINAL,reloadOwned:true,repeatWasFree:true,physicalPhone:false});
+      finalBalance:FINAL,upgradeBought:true,reloadOwned:true,repeatWasFree:true,physicalPhone:false});
   }
   return {seedCredits:SEED,viewports:results,physicalPhone:false};
 }
