@@ -72,3 +72,11 @@ test('the neutral studio has one cheap sweep, one-time lighting bake, no live pr
   assert.doesNotMatch(loop,/\.setFromObject\(|PMREMGenerator|cvs\.width\s*!==/);
   assert.match(source,/studioBounds\.makeEmpty\(\);[\s\S]+garStage\.traverseVisible/);
 });
+test('loading placeholder continues to use a defined studio material',()=>{
+  const sceneText=readFileSync(new URL('./js/garage-showroom.js',import.meta.url),'utf8');
+  const placeholder=sceneText.slice(sceneText.indexOf('function makeHoloPlaceholder('),sceneText.indexOf('function initShowroom('));
+  assert.match(placeholder,/const wireMat = new THREE\.MeshBasicMaterial/);
+  assert.equal([...placeholder.matchAll(/ProfileGeometry\([^)]*\), wireMat\)/g)].length,4);
+  assert.doesNotMatch(placeholder,/glowMat/);
+});
+

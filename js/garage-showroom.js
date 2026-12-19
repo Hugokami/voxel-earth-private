@@ -286,7 +286,7 @@ export function createGarageShowroom({
     } else {
       const m1 = new THREE.Mesh(new ProfileGeometry(2.0, 0.55, 4.4), wireMat);
       m1.position.y = 0.45;
-      const m2 = new THREE.Mesh(new ProfileGeometry(1.5, 0.42, 2.0), glowMat);
+      const m2 = new THREE.Mesh(new ProfileGeometry(1.5, 0.42, 2.0), wireMat);
       m2.position.set(0, 0.9, 0.15);
       g.add(m1, m2);
     }
