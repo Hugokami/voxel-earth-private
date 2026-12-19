@@ -357,12 +357,15 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
   const mid=(front-.06-core*.5)*.5;
   if(art){
     const sweepHeight=spec.id==='m870'?.1213933:spec.id==='s12k'?.1164868:.073;
-    hull(art,width*(wide?1.01:.94),sweepHeight,nose*.81,0,.029,mid,true);
+    // Tuck the new ceramic flank under the core so its edge reads as
+    // one continuous exterior instead of a bright disconnected slab.
+    const join=-.06-core*.5+.019,edge=mid-nose*.405;
+    hull(art,width*(wide?1.01:.94),sweepHeight,join-edge,0,.029,(join+edge)*.5,true);
   }else{
     p(FRAME,width*.60,.041,nose*.81,0,.032,mid);
     q('z',toeForm,true,ceramic,width*(wide?1.01:.94),wide?.102:.068,nose*frontPanel,0,.031,mid+.015);
   }
-  p(PANEL,width*(heavy?.98:.70),slender?.043:.061,nose*.22,0,.031,front+nose*.13,0,slender);
+  p(art?.colors[2]??PANEL,width*(heavy?.98:.70),slender?.043:.061,nose*.22,0,.031,front+nose*.13,0,slender);
   p(FRAME,width*.50,.034,.036,0,.032,front);
   s(light,width*.36,.024,.006,0,.032,front-.02);
 

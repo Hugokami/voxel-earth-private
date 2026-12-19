@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {Box3,Vector3} from 'three';
+import {Box3,Raycaster,Vector3} from 'three';
 import {BR_WEAPONS,buildDetailedWeaponMesh} from './js/gunplay-models.js';
 import {LONG_FIELD_ART,sculptLongFieldShell} from './js/long-field-art.js';
 
@@ -65,4 +65,18 @@ test('the fictional shells and face plates have real chamfered volume with outwa
     check(sculptLongFieldShell(design,true));
   }
   assert.equal(signatures.size,18,'each main and swept shell stands on its own geometry');
+});
+
+test('the visible side contour stays joined across the old decorative casing gap',()=>{
+  const toward=new Vector3(-1,0,0);
+  for(const id of Object.keys(LONG_FIELD_ART)){
+    const model=buildDetailedWeaponMesh(id),shell=model.children[0];
+    const core=['sniper','dmr'].includes(BR_WEAPONS[id].cat)?.44:.36;
+    const seam=-.06-core*.5;
+    model.updateMatrixWorld(true);
+    for(let z=seam-.043;z<seam+.02;z+=.004){
+      const eye=new Vector3(.20,.03,z);
+      assert.ok(new Raycaster(eye,toward).intersectObject(shell).length,id+' '+z);
+    }
+  }
 });
