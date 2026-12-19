@@ -181,6 +181,7 @@ import {prepareBrServiceRoad,prepareBrDrivingRoads} from './br-service-road.js';
 import {withMeridianEast,prepareMeridianEast,clampBrArea,meridianHeavyFloor} from './br-meridian-east.js';
 import {withBrEntryways,prepareBrEntryways} from './br-entryways.js';
 import {prepareMeridianDoors} from './meridian-doors.js';
+import {withCreativeMeridianShop,applyCreativeMeridianShop,sameCreativeMeridianShop} from './meridian-shop-world.js';
 import {activateBehindLoader,createBrLaunchGate,eastQuayWarmTargets,optionalWarmModel,quayWarmCarIndex,warmEastQuayFrame} from './br-render-warmup.js';
 const brLaunchGate=createBrLaunchGate();
 const blocked=()=>brLaunchGate.pending||competitionBlocked();
@@ -226,8 +227,9 @@ async function loadImportedPack(url) {
       activeCreativeApron=createCreativeApron(activeCustomMap,decoded);
       postAllWorkers({type:'creativeApron',apron:activeCreativeApron});
     }
-    for (const [key, chunk] of decoded) importedChunks.set(key, chunk);
-    for (const key of decoded.keys()) {
+    const prepared=activeCustomMap?.packUrl===url?applyCreativeMeridianShop(decoded,activeCustomMap):decoded;
+    for (const [key, chunk] of prepared) importedChunks.set(key, chunk);
+    for (const key of prepared.keys()) {
       pendingMeshUploads.delete(key);
       if (workerInFlight.has(key)) invalidChunkBuilds.add(key);
       const resident = loadedChunks.get(key);
@@ -265,7 +267,8 @@ async function activateCustomWorldPack(mapCfg,{creativeMetropolis=null}={}) {
       activeCustomMap.brEntrywaysRevision===mapCfg.brEntrywaysRevision &&
       activeCustomMap.circuit?.mechanicsRevision===mapCfg.circuit?.mechanicsRevision &&
       activeCustomMap.eastDistrict===mapCfg.eastDistrict && activeCustomMap.brFacade===mapCfg.brFacade &&
-      activeCustomMap.creativeApron?.revision===mapCfg.creativeApron?.revision && importedChunks.size > 0) {
+      activeCustomMap.creativeApron?.revision===mapCfg.creativeApron?.revision &&
+      sameCreativeMeridianShop(activeCustomMap,mapCfg)&&importedChunks.size > 0) {
     await wuwaMinimap?.bakeFromImported(importedChunks, mapCfg,activeCreativeApron);
     return true;
   }
@@ -5656,7 +5659,8 @@ const CREATIVE_MAPS = [
 ];
 async function launchCreativeSandbox(mapSpec) {
   if (sandboxSession) { location.assign(location.pathname); return; }
-  const cfg = mapSpec || CREATIVE_MAPS[0];
+  const picked = mapSpec || CREATIVE_MAPS[0];
+  const cfg=CREATIVE_MAPS.includes(picked)?withCreativeMeridianShop(picked):picked;
   document.getElementById('creative-map-modal')?.classList.remove('open');
   brMatch?.stopMatch();
   racingCtrl?.stopRace();

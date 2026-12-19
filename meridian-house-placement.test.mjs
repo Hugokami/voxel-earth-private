@@ -6,6 +6,13 @@ import {B,CHUNK} from './js/world.js';
 import {BR_MAPS} from './js/custom-maps.js';
 import {reshapeCompounds} from './js/footprints.js';
 import {prepareBrServiceRoad,prepareBrDrivingRoads} from './js/br-service-road.js';
+import {withMeridianEast,prepareMeridianEast} from './js/br-meridian-east.js';
+import {withBrEntryways,prepareBrEntryways,isBrEntrywayDoor} from './js/br-entryways.js';
+import {prepareMeridianDoors} from './js/meridian-doors.js';
+import {creativeExpandedConfig,createCreativeApron} from './js/creative-expanded-terrain.js';
+import {edgeColumns} from './js/architecture.js';
+import {doorway} from './js/room-layout.js';
+import {sameCreativeMeridianShop,withCreativeMeridianShop,applyCreativeMeridianShop} from './js/meridian-shop-world.js';
 import {
   MERIDIAN_HOUSE_SURVEY_REVISION as revision,MERIDIAN_HOUSE_SURVEY,prepareMeridianHousePlacements,
   createMeridianHousePlacementAdapter
@@ -159,4 +166,102 @@ test('actual packed Shop pilot applies only after the existing Creative road pre
   assert.equal(changed,4);
   for(const [x,z] of [...pilot.roadPath,...pilot.secondaryRoadPaths[0]])
     for(let y=18;y<=22;y++)assert.equal(read(result.chunks,x,y,z),read(chunks,x,y,z));
+});
+
+function nativeMeridianPack(map){
+  const chunks=readMeridianPack();
+  reshapeCompounds(chunks,map,B);
+  prepareBrServiceRoad(chunks,map,B);
+  prepareBrDrivingRoads(chunks,map,B);
+  if(map.eastDistrict)assert.ok(prepareMeridianEast(chunks,map,B));
+  if(map.brEntrywaysRevision)map.brOpenEntries=prepareBrEntryways(chunks,map,B);
+  prepareMeridianDoors(chunks,map);
+  return chunks;
+}
+
+test('native Creative authority, open portals, and prepared cache reflect what actually installed',()=>{
+  const stock=creativeExpandedConfig(meridian),creative=withCreativeMeridianShop(stock),next=withCreativeMeridianShop(stock);
+  const br=withBrEntryways(withMeridianEast({...meridian,brFacade:true}));
+  assert.equal(withCreativeMeridianShop(meridian),meridian);
+  assert.equal(withCreativeMeridianShop(br),br);
+  assert.notEqual(creative,stock);
+  assert.deepEqual(creative,stock,'authorization is not a property carried through saves');
+  const serialized=JSON.parse(JSON.stringify(creative));
+  assert.ok(sameCreativeMeridianShop(stock,serialized));
+  assert.ok(!sameCreativeMeridianShop(creative,next));
+
+  const chunks=nativeMeridianPack(creative);
+  assert.equal(applyCreativeMeridianShop(chunks,serialized),chunks,'a round-tripped config has no authorization');
+  assert.equal(applyCreativeMeridianShop(chunks,br),chunks);
+  const after=applyCreativeMeridianShop(chunks,creative);
+  assert.notEqual(after,chunks);
+  assert.ok(sameCreativeMeridianShop(creative,next));
+  assert.ok(!sameCreativeMeridianShop(creative,stock));
+  assert.ok(!sameCreativeMeridianShop(creative,br));
+  assert.ok(!sameCreativeMeridianShop(br,creative));
+  const alteredProfile=withCreativeMeridianShop({...stock,borderY:stock.borderY+1});
+  assert.ok(!sameCreativeMeridianShop(creative,alteredProfile));
+  assert.equal(stock.brOpenEntries,undefined);
+  assert.equal(br.brOpenEntries,undefined);
+  assert.equal(creative.brOpenEntries.length,2);
+  assert.deepEqual(creative.brOpenEntries.map(v=>[v.y,v.x,v.z,v.nx,v.nz,v.width,v.height]),
+    [[20,186.5,97,0,1,2,3],[20,186.5,83,0,-1,2,3]]);
+  const readDoor=(x,y,z)=>read(after,x,y,z);
+  for(const z of [97,83]){
+    for(const x of [186,187])for(let y=20;y<=22;y++)for(let d=-1;d<=1;d++)
+      assert.equal(readDoor(x,y,z+d),B.AIR,'real clear threshold and approach');
+    const detected=doorway(186,20,z,1,0,readDoor);
+    if(detected)assert.ok(isBrEntrywayDoor(creative,detected));
+    // Stock stone thresholds may skip detection entirely. If a later edit
+    // makes a valid leaf here, only this exact authored aperture is excluded.
+    const possible={x:187,y:20,z:z+.5,ax:1,az:0,width:2};
+    assert.ok(isBrEntrywayDoor(creative,possible));
+    assert.ok(!isBrEntrywayDoor(creative,{...possible,z:possible.z+2}));
+  }
+
+  const changed=nativeMeridianPack(creative);
+  write(changed,190,20,92,B.CURTAIN_GLASS);
+  assert.equal(applyCreativeMeridianShop(changed,creative),changed,'unexpected occupied lot leaves composed map intact');
+  assert.deepEqual(creative.brOpenEntries,[]);
+  assert.ok(!sameCreativeMeridianShop(creative,next),'fallback must not masquerade as a successful Shop cache');
+});
+
+test('actual chunk worker sees the surveyed Shop only in Creative, and returns byte-exact native BR after switching',async()=>{
+  const creative=withCreativeMeridianShop(creativeExpandedConfig(meridian));
+  const br=withBrEntryways(withMeridianEast({...meridian,brFacade:true}));
+  const stockCreative=nativeMeridianPack(creative);
+  const authored=applyCreativeMeridianShop(stockCreative,creative);
+  const stockBr=nativeMeridianPack(br);
+  const unchangedBr=applyCreativeMeridianShop(stockBr,br);
+  assert.equal(unchangedBr,stockBr);
+  const place=[181,21,90];
+  assert.notEqual(read(authored,...place),B.AIR);
+  assert.equal(read(stockCreative,...place),B.AIR);
+  assert.equal(read(stockBr,...place),B.AIR);
+  const previous=globalThis.self,posts=[];
+  globalThis.self={postMessage:message=>posts.push(message)};
+  try{
+    await import('./js/chunk-worker.js');
+    const send=data=>globalThis.self.onmessage({data});
+    const build=(map,pack,cx,cz)=>{
+      send({type:'build',cx,cz,lodFar:false,lodCoarse:false,region:map.id,brFacade:map.brFacade,
+        imported:pack.get(cx+','+cz).data.slice(),edges:edgeColumns(cx,cz,k=>pack.get(k)?.data)});
+      const r=posts.shift();
+      assert.equal(r.type,'built');
+      assert.ok(r.geo.pos.length>0);
+      return r.data;
+    };
+    send({type:'customMap',active:true,borderY:creative.borderY,waterY:creative.waterY,borderBlock:creative.borderBlock});
+    send({type:'creativeApron',apron:createCreativeApron(creative,stockCreative)});
+    for(const k of ['11,5','12,5','11,6','12,6']){
+      const [cx,cz]=k.split(',').map(Number);
+      assert.deepEqual(build(creative,authored,cx,cz),authored.get(k).data);
+    }
+    send({type:'customMap',active:true,borderY:br.borderY,waterY:br.waterY,borderBlock:br.borderBlock});
+    for(const k of ['11,5','12,5','11,6','12,6']){
+      const [cx,cz]=k.split(',').map(Number);
+      assert.deepEqual(build(br,unchangedBr,cx,cz),stockBr.get(k).data);
+    }
+    assert.ok(br.brOpenEntries.every(e=>!e.id.startsWith('meridian-kit/')));
+  }finally{globalThis.self=previous;}
 });
