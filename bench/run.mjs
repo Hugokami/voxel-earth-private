@@ -1,6 +1,7 @@
 // Disposable Chrome profile. Production route probes run only in this local browser.
 import {files,read as localRead,build} from './runtime.mjs';
 import {carArenaProofSource,proveCarArena} from './car-arena-proof.mjs';
+import {creativeTestDriveProofSource,proveCreativeTestDrive} from './creative-test-drive-proof.mjs';
 import {retiredModesProofSource,proveRetiredModes} from './retired-modes-proof.mjs';
 import {creditLocksProofSource,proveCreditLocks} from './credit-locks-proof.mjs';
 import {raceContactProofSource,proveRaceContact} from './race-contact-proof.mjs';
@@ -89,9 +90,13 @@ const retiredModesProof=process.env.VOXEL_RETIRED_MODES_PROOF==='1';
 if((creditLocksProof||retiredModesProof)&&((creditLocksProof&&retiredModesProof)||phantomProof||raceContactProof||obstacleProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
   throw Error('Credit lock/retirement proof requires an exclusive, byte-verified local clean run');
+const creativeTestDriveProof=process.env.VOXEL_CREATIVE_TEST_DRIVE_PROOF==='1';
+if(creativeTestDriveProof&&(retiredModesProof||creditLocksProof||phantomProof||raceContactProof||obstacleProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
+  Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
+  throw Error('Creative Test Drive proof requires an exclusive, byte-verified local clean run');
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
-  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof&&!raceContactProof&&!creditLocksProof&&!retiredModesProof)return localRead(path);
+  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof&&!raceContactProof&&!creditLocksProof&&!retiredModesProof&&!creativeTestDriveProof)return localRead(path);
   const bytes=readFileSync(join(copy,path));
   if(createHash('sha256').update(bytes).digest('hex')!==files.get(path).sha256)throw Error('Revision mismatch '+path);
   return bytes;
@@ -105,7 +110,9 @@ const server=createServer((req,res)=>{
   res.setHeader('Content-Type',mime[extname(path)]||'application/octet-stream');
   if(route==='clean'||route==='neighborhood'){
     const bytes=read(path);
-    if(retiredModesProof&&path==='/js/main.js'){
+    if(creativeTestDriveProof&&path==='/js/main.js'){
+      res.end(bytes.toString()+creativeTestDriveProofSource);
+    }else if(retiredModesProof&&path==='/js/main.js'){
       res.end(bytes.toString()+retiredModesProofSource);
     }else if(creditLocksProof&&path==='/js/main.js'){
       res.end(bytes.toString()+creditLocksProofSource);
@@ -397,6 +404,8 @@ try{
     };
     if(localAudit){
       result={folder,...await localAudit.run({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,errors})};
+    }else if(creativeTestDriveProof){
+      result={folder,...await proveCreativeTestDrive({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true,phase:true})};
     }else if(retiredModesProof){
       result={folder,...await proveRetiredModes({call,evaluate,waitFor,press,shot,touch,base})};
     }else if(creditLocksProof){
