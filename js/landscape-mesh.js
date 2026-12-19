@@ -1,4 +1,5 @@
 import {B} from './world.js';
+import {streetTreeEmitter} from './street-tree-art.js';
 
 // Keep simulation cells immutable. The topmost ground below vegetation is a
 // separate contour field, also sampled by neighbouring worker jobs.
@@ -90,6 +91,7 @@ export function landscape(local,x0,z0,far,region,border,arrays){
     }
     for(let k=1;k<count-1;k++)ind.push(base,base+k,base+k+1,base+2*count,base+2*count+k+1,base+2*count+k);
   }
+  const streetTree=streetTreeEmitter(pos,ind,vert,far);
   for(let i=0;i<256;i++){
     const x=i&15,z=i>>4,X=x0+x,Z=z0+z,j=index(x,z),cell=field[j],h=cell>>8,id=cell&255;
     const seed=rand(X,Z);
@@ -145,12 +147,7 @@ export function landscape(local,x0,z0,far,region,border,arrays){
     if(id===B.SIDEWALK&&!canopy[i]&&!trunks[i]&&seed>.943){
       const cx=X+.5,cz=Z+.5;
       shape(cx,h+.19,cz,.49,.21,.49,[.25,.234,.21],seed,-6,.94);
-      shape(cx,h+1.74,cz,.116,1.61,.116,bark,seed,-4,.56);
-      shape(cx,h+3.5,cz,1.35,1.36,1.27,town?pine:olive,seed,-3,.35);
-      if(!far)for(let k=0;k<4;k++){
-        const a=k*Math.PI*.5+seed*5;
-        shape(cx+Math.sin(a)*.79,h+3.13+rand(X+k,Z),cz+Math.cos(a)*.79,.93,1,.94,olive,a,-3,.3);
-      }
+      streetTree(X,Z,h);
     }
     if(trunks[i]>h&&canopy[i]){
       const length=trunks[i]-h;
