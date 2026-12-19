@@ -195,6 +195,7 @@ import {withBrEntryways,prepareBrEntryways} from './br-entryways.js';
 import {prepareMeridianDoors} from './meridian-doors.js';
 import {withCreativeMeridianShop,applyCreativeMeridianShop,sameCreativeMeridianShop} from './meridian-shop-world.js';
 import {BR_MERIDIAN_ROWHOUSE_PILOT,withBrMeridianRowhouse,applyBrMeridianRowhouse,sameBrMeridianRowhouse} from './meridian-br-rowhouse.js';
+import {withMeridianCityRoads,applyMeridianCityRoads,sameMeridianCityRoads} from './meridian-br-city-roads.js';
 import {activateBehindLoader,createBrLaunchGate,eastQuayWarmTargets,optionalWarmModel,quayWarmCarIndex,warmEastQuayFrame} from './br-render-warmup.js';
 const brLaunchGate=createBrLaunchGate();
 const blocked=()=>brLaunchGate.pending||competitionBlocked();
@@ -241,7 +242,7 @@ async function loadImportedPack(url) {
       postAllWorkers({type:'creativeApron',apron:activeCreativeApron});
     }
     const prepared=activeCustomMap?.packUrl===url?
-      applyBrMeridianRowhouse(applyCreativeMeridianShop(decoded,activeCustomMap),activeCustomMap):decoded;
+      applyMeridianCityRoads(applyBrMeridianRowhouse(applyCreativeMeridianShop(decoded,activeCustomMap),activeCustomMap),activeCustomMap,B):decoded;
     for (const [key, chunk] of prepared) importedChunks.set(key, chunk);
     for (const key of prepared.keys()) {
       pendingMeshUploads.delete(key);
@@ -295,7 +296,7 @@ async function activateCustomWorldPack(mapCfg,{creativeMetropolis=null}={}) {
       activeCustomMap.eastDistrict===mapCfg.eastDistrict && activeCustomMap.brFacade===mapCfg.brFacade &&
       activeCustomMap.creativeApron?.revision===mapCfg.creativeApron?.revision &&
       sameCreativeMeridianShop(activeCustomMap,mapCfg)&&importedChunks.size > 0&&
-      sameBrMeridianRowhouse(activeCustomMap,mapCfg)) {
+      sameMeridianCityRoads(activeCustomMap,mapCfg)&&sameBrMeridianRowhouse(activeCustomMap,mapCfg)) {
     await wuwaMinimap?.bakeFromImported(importedChunks, mapCfg,activeCreativeApron);
     return true;
   }
@@ -5607,7 +5608,7 @@ async function launchBattleRoyale(mapCfg = activeBrMap) {
     document.getElementById('br-map-modal')?.classList.remove('open');
     releaseControls();
     activeBrMap=withBrEntryways(withMeridianEast({...(mapCfg||BR_MAPS[0]),...fleetSites[(mapCfg||BR_MAPS[0]).id],brFacade:true}));
-    activeBrMap=withBrMeridianRowhouse(activeBrMap,BR_MERIDIAN_ROWHOUSE_PILOT);
+    activeBrMap=withMeridianCityRoads(withBrMeridianRowhouse(activeBrMap,BR_MERIDIAN_ROWHOUSE_PILOT));
     creativeSandbox?.stop();
     showLoader('br','Loading '+activeBrMap.name);
     await restorePersonalCarAfterTrial();
