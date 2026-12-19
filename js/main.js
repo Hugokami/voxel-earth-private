@@ -50,7 +50,7 @@ import { stick } from './challenge-rules.js';
 import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
 import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
 import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
-import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose} from './creative-car-recovery.js';
+import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -2683,7 +2683,7 @@ function updateModeUI() {
   const onTrain = Boolean(riding && riding.train);
   document.body.classList.toggle('in-vehicle', state.mode !== 'foot' || Boolean(riding));
   document.body.classList.toggle('in-car', state.mode === 'car');
-  if(state.mode!=='car'){creativeRecoverButton.hidden=true;creativeRecoverPause.hidden=true;creativeWetSince=-1;}
+  if(state.mode!=='car'){clearCreativeRecoveryCue();creativeRecoverPause.hidden=true;}
   document.body.classList.toggle('creative-test-drive',state.mode==='car'&&liveCreativeTrial());
   document.body.classList.toggle('in-tank', state.mode === 'tank');
   document.body.classList.toggle('piloting',state.mode==='plane');
@@ -4014,9 +4014,29 @@ function recoverBrCar(car,map,sample){
 }
 const creativeRecoverButton=document.getElementById('creative-recover-car');
 const creativeRecoverPause=document.getElementById('qp-recover-car');
+const creativeRecoverCue=document.getElementById('creative-recovery-cue');
+const creativeRecoverMessage=document.getElementById('creative-recovery-message');
+const creativeRecoverDetail=document.getElementById('creative-recovery-detail');
+const creativeRecoverStatus=document.getElementById('creative-recovery-status');
+const creativeStuckCue=createCreativeStuckCue();
+let monitoringCreativeStuck=false;
 const creativeCarBreadcrumbs=[];
 let creativeRecoveryMap,creativeRecoveryEntry=null,creativeSampleAt=0,creativeWetSince=-1,creativeRecoverAt=0;
 const creativeCarPose=c=>({x:c.pos.x,y:c.pos.y,z:c.pos.z,yaw:c.yaw});
+const recoveryCueDetail={water:'Car in water',stuck:'Car stuck',exit:'No safe place to exit'};
+function showCreativeRecoveryCue(reason=''){
+  if(creativeRecoverCue.dataset.reason===reason)return;
+  creativeRecoverCue.dataset.reason=reason;
+  creativeRecoverCue.hidden=!reason;
+  creativeRecoverButton.hidden=!reason;
+  const action=IS_MOBILE?'Tap Recover car':'Press R to recover';
+  creativeRecoverMessage.textContent=reason?action:'';
+  creativeRecoverDetail.textContent=reason?recoveryCueDetail[reason]:'';
+  creativeRecoverStatus.textContent=reason?recoveryCueDetail[reason]+'. '+action+'.':'';
+}
+function clearCreativeRecoveryCue(){
+  monitoringCreativeStuck=false;creativeStuckCue.reset();creativeWetSince=-1;showCreativeRecoveryCue();
+}
 const canRecoverCreativeCar=()=>state.mode==='car'&&canTestDriveCars()&&
   !vehicles.car.brVisual&&currentPersonalCarAllowed();
 const creativeRecoveryWorld={
@@ -4048,10 +4068,10 @@ const creativeRecoveryWorld={
 };
 function resetCreativeRecovery(entry=null){
   creativeRecoveryMap=activeCustomMap;creativeRecoveryEntry=entry;
-  creativeCarBreadcrumbs.length=0;creativeSampleAt=0;creativeWetSince=-1;creativeRecoverAt=0;
-  creativeRecoverButton.hidden=true;
+  creativeCarBreadcrumbs.length=0;creativeSampleAt=0;creativeRecoverAt=0;
+  clearCreativeRecoveryCue();
 }
-function sampleCreativeRecoveryCar(now=performance.now()){
+function sampleCreativeRecoveryCar(now=performance.now(),dryStuck=false){
   if(now<creativeSampleAt)return;
   if(creativeRecoveryMap!==activeCustomMap)resetCreativeRecovery();
   creativeSampleAt=now+180;
@@ -4066,7 +4086,8 @@ function sampleCreativeRecoveryCar(now=performance.now()){
     if(!previous||Math.hypot(previous.x-pose.x,previous.z-pose.z)>=3)creativeCarBreadcrumbs.unshift(pose);
     if(creativeCarBreadcrumbs.length>5)creativeCarBreadcrumbs.length=5;
   }
-  creativeRecoverButton.hidden=!(creativeWetSince===-2||(creativeWetSince>=0&&now-creativeWetSince>=340));
+  const reason=creativeWetSince===-2?'exit':creativeWetSince>=0&&now-creativeWetSince>=340?'water':dryStuck?'stuck':'';
+  showCreativeRecoveryCue(reason);
 }
 function recoverCreativeCar(){
   if(!canRecoverCreativeCar()||blocked()||state.invOpen||
@@ -4079,6 +4100,7 @@ function recoverCreativeCar(){
   const entry=creativeRecoveryEntry??{x:state.homeX,y:state.homeY,z:state.homeZ,yaw:0};
   const pose=findCreativeRecoveryPose({
     recent:creativeCarBreadcrumbs,spawn,here:creativeCarPose(car),entry,length:car.spec?.targetLen,
+    minShift:creativeRecoverCue.dataset.reason==='stuck'?1.25:0,
     world:creativeRecoveryWorld,parking:p=>sandboxParking(p.x,p.z,p.yaw,'car')
   });
   if(!pose){showPrompt('No clear dry spot nearby. Try another shore or choose a new car from Vehicles.',3);return false;}
@@ -4092,7 +4114,7 @@ function recoverCreativeCar(){
   state.orbitYaw=pose.yaw;state.orbitPitch=.24;state.bumpCd=0;
   lastCenterCX=lastCenterCZ=Infinity;
   document.body.classList.remove('nitro-active');
-  creativeRecoverButton.hidden=true;creativeWetSince=-1;
+  clearCreativeRecoveryCue();
   updatePhantomHud(phantomDrive());
   updateCamera(1);
   showPrompt('Car recovered to dry ground',2);
@@ -4149,7 +4171,7 @@ function requestVehicleExit(){
   if(!phantomDrive()){enterMode('foot');return;}
   const {pos,yaw}=vehicles.car;
   if(!phantomPhase.stop(pos,phantomWorld)){
-    if(canRecoverCreativeCar()){creativeWetSince=-2;creativeRecoverButton.hidden=false;}
+    if(canRecoverCreativeCar()){creativeWetSince=-2;showCreativeRecoveryCue('exit');}
     showPrompt('Phantom is backing out. Recover the car if it stays stuck.',2.5);return;
   }
   for(const angle of [yaw+Math.PI/2,yaw-Math.PI/2,yaw+Math.PI,yaw]){
@@ -4161,7 +4183,7 @@ function requestVehicleExit(){
     }
   }
   if(canRecoverCreativeCar()){
-    creativeWetSince=-2;creativeRecoverButton.hidden=false;
+    creativeWetSince=-2;showCreativeRecoveryCue('exit');
     showPrompt('No safe place to exit. Use Recover car.',2.5);
   }else showPrompt('Move to a clear spot to exit the Phantom.',2);
 }
@@ -4173,6 +4195,7 @@ function updateCar(dt) {
   const c = vehicles.car;
   const race=racingCtrl?.active;
   const phaseDrive=c.spec?.id==='phantom'&&phantomDrive();
+  const activeCreativePhase=phaseDrive&&phantomPhase.busy;
   if(!phaseDrive&&phantomPhase.busy)phantomPhase.interrupt();
   const backingOut=phaseDrive&&phantomPhase.state.mode==='returning';
   if(backingOut)c.speed=c.steer=0;
@@ -4309,7 +4332,12 @@ function updateCar(dt) {
   c.brakeMat.opacity = c.braking ? 0.95 : 0.22;
 
   updatePhantomHud(phaseDrive);
-  if(!race&&!arena&&!brMap&&canRecoverCreativeCar())sampleCreativeRecoveryCar();
+  if(!race&&!arena&&!brMap&&canRecoverCreativeCar()){
+    const dryStuck=creativeStuckCue.update(c.pos,c.speed,accel,
+      stop||handbrake||accel*c.speed<-.15||blocked(),activeCreativePhase||phaseDrive&&phantomPhase.busy,dt);
+    sampleCreativeRecoveryCar(performance.now(),dryStuck);
+    monitoringCreativeStuck=true;
+  }else if(monitoringCreativeStuck||creativeRecoverCue.dataset.reason)clearCreativeRecoveryCue();
   document.body.classList.toggle('nitro-active', boosting);
   document.getElementById('car-nitro')?.classList.toggle('active', boosting);
   document.getElementById('car-handbrake')?.classList.toggle('active', handbrake);
@@ -4660,6 +4688,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { keys[mappedCode(e.code,state.gameMode)] = false; });
 
 function releaseControls() {
+  if(monitoringCreativeStuck)creativeStuckCue.cancelAttempt();
   brVehicleEntry?.clear();
   for (const k of Object.keys(keys)) keys[k] = false;
   Object.assign(touchState, {joyX:0, joyY:0, lookId:null, powerUp:false, powerDown:false, up:false, down:false, brake:false, jetpack:false, nitro:false, handbrake:false, screenHoldTimer:0, screenDragDist:0, screenDestroying:false, screenMineTick:0});

@@ -1329,9 +1329,16 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   <div id="hotbar"></div>
 </div>
 
+<div id="creative-recovery-cue" data-reason="" hidden>
+  <div class="creative-recovery-copy">
+    <small id="creative-recovery-detail"></small>
+    <strong id="creative-recovery-message"></strong>
+  </div>
+  <button id="creative-recover-car" type="button" aria-keyshortcuts="R" hidden>Recover car</button>
+</div>
+<span id="creative-recovery-status" role="status" aria-live="polite" aria-atomic="true"></span>
 <div id="veh-gauge">
   <span id="creative-test-drive-badge">CREATIVE TEST DRIVE</span>
-  <button id="creative-recover-car" type="button" aria-keyshortcuts="R" hidden>Recover car <kbd aria-hidden="true">R</kbd></button>
   <div class="gauge-head">
     <span id="gauge-lbl">THROTTLE</span>
     <span style="display:flex;align-items:center;"><span id="gauge-val" class="val">0%</span><button id="gauge-trains-btn" type="button">TRAINS &#9662;</button></span>

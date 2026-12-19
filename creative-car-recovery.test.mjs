@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
-import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose} from './js/creative-car-recovery.js';
+import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './js/creative-car-recovery.js';
 
 const pose=(x=0,y=21.02,z=0,yaw=0)=>({x,y,z,yaw});
 const terrain={
@@ -36,18 +36,26 @@ test('pick the most recent still-safe position; otherwise use bounded safe parki
   assert.deepEqual(calls,[cfg.here,cfg.entry]);
   cfg.parking=()=>pose(0,18,-8);
   assert.equal(findCreativeRecoveryPose(cfg),null);
+  cfg.here=pose(0);cfg.recent=[pose(0),pose(3)];
+  assert.equal(findCreativeRecoveryPose(cfg)?.x,0,'preserve standard rescue preference');
+  assert.equal(findCreativeRecoveryPose({...cfg,minShift:1.25})?.x,3,'dry-stuck avoids putting the car in the same location');
 });
 
 test('actual Creative HUD recovery stays seated, stops motion and Phase, and cannot run in competitive modes',()=>{
   const source=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
   const controls={},labels=[],classes=new Set(['nitro-active']);
   const button={hidden:true,addEventListener(name,fn){controls[name]=fn;}},pause={};
+  const cue={hidden:true,dataset:{reason:''}},status={};let announced=0;
+  Object.defineProperty(status,'textContent',{set(value){this.copy=value;announced++;}});
+  const message={},detail={};
+  const dom={'creative-recover-car':button,'qp-recover-car':pause,'creative-recovery-cue':cue,'creative-recovery-message':message,
+    'creative-recovery-detail':detail,'creative-recovery-status':status};
   const vector=Object.assign(pose(0,21,0),{set(x,y,z){Object.assign(this,{x,y,z});}});
   const car={pos:vector,spec:{targetLen:4.9},brVisual:false,yaw:0,speed:0,steer:.3,drift:true,boosting:true,
     nitro:37,mesh:{rotation:{}},body:{rotation:{}},nitroFlames:{visible:true},nitroLight:{intensity:7},
     brakeMat:{opacity:.95}};
   let now=0,releases=0,interrupts=0,snaps=0;
-  const ctx=createContext({creativeDryPose,creativeCarWet,findCreativeRecoveryPose,activeCustomMap:null,
+  const ctx=createContext({creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue,IS_MOBILE:false,activeCustomMap:null,
     state:{mode:'car',invOpen:false,homeX:0,homeY:21,homeZ:0},canTestDriveCars:()=>!ctx.competitive,
     currentPersonalCarAllowed:()=>true,vehicles:{car},vehicleList:[car],creativeSandbox:{bots:[]},mobSys:{mobs:[]},
     getFloorUnder:(x,z)=>z<-7?16:21,isSolid:()=>true,getBlock:(x,y,z)=>z<-7?5:1,
@@ -57,7 +65,7 @@ test('actual Creative HUD recovery stays seated, stops motion and Phase, and can
     releaseControls(){releases++;},phantomPhase:{busy:false,interrupt(){interrupts++;}},
     updatePhantomHud(){},phantomDrive:()=>true,updateCamera:dt=>{if(dt===1)snaps++;},
     showPrompt:msg=>labels.push(msg),
-    document:{getElementById:id=>id==='creative-recover-car'?button:id==='qp-recover-car'?pause:{open:false},
+    document:{getElementById:id=>dom[id]??{open:false},
       body:{classList:{remove:key=>classes.delete(key)}}}});
   runInContext(source.slice(source.indexOf('const creativeRecoverButton='),source.indexOf('const phaseButton=')),ctx);
   const sample=t=>{now=t;runInContext('sampleCreativeRecoveryCar()',ctx);};
@@ -68,6 +76,11 @@ test('actual Creative HUD recovery stays seated, stops motion and Phase, and can
   assert.equal(button.hidden,true,'brief edge contact does not show recovery');
   sample(570);
   assert.equal(button.hidden,false);
+  assert.equal(cue.dataset.reason,'water');
+  assert.equal(message.textContent,'Press R to recover');
+  assert.equal(status.copy,'Car in water. Press R to recover.');
+  assert.equal(announced,1);
+  sample(760);sample(950);assert.equal(announced,1,'sampling cannot repeat a persistent live announcement');
   ctx.competitive=true;
   controls.click({stopPropagation(){}});
   assert.equal(car.pos.z,-10);assert.equal(interrupts,0);
@@ -77,8 +90,32 @@ test('actual Creative HUD recovery stays seated, stops motion and Phase, and can
   assert.equal(ctx.state.mode,'car');
   assert.equal(car.speed,0);assert.equal(car.steer,0);assert.equal(car.nitro,37);
   assert.equal(car.drift,false);assert.equal(car.nitroFlames.visible,false);
-  assert.equal(button.hidden,true);assert.deepEqual([interrupts,releases,snaps],[1,1,1]);
+  assert.equal(button.hidden,true);assert.equal(cue.hidden,true);assert.deepEqual([interrupts,releases,snaps],[1,1,1]);
   assert.match(labels[0],/recovered to dry ground/);assert.equal(classes.size,0);
   controls.click({stopPropagation(){}});
   assert.deepEqual([interrupts,releases,snaps],[1,1,1],'repeated activation cannot relocate again');
+  ctx.IS_MOBILE=true;car.pos.set(0,18,-10);
+  sample(1140);sample(1330);sample(1520);
+  assert.equal(message.textContent,'Tap Recover car');assert.equal(status.copy,'Car in water. Tap Recover car.');
+});
+
+test('dry-stuck cue requires continuous forward or reverse, persists after release and clears once moved',()=>{
+  const track=createCreativeStuckCue(),still=pose();
+  const frames=(n,p=still,speed=.5,command=1,braking=false,phase=false)=>{
+    let result=false;for(let i=0;i<n;i++)result=track.update(typeof p==='function'?p(i):p,speed,command,braking,phase,.02);
+    return result;
+  };
+  assert.equal(frames(120,still,.5,0),false,'standing still without input');
+  assert.equal(frames(120,still,.5,1,true),false,'holding brake');
+  assert.equal(frames(120,still,.5,1,false,true),false,'Phantom Phase and rewind');
+  assert.equal(frames(120,i=>pose(i*.035),.8,1),false,'slowly but deliberately driving');
+  assert.equal(frames(120,still,3,1),false,'not stuck with speed');
+  assert.equal(frames(80,still,-.35,-1),false,'not yet held 1.65 seconds in reverse');
+  assert.equal(frames(3,still,-.35,-1),true,'blocked reverse also qualifies');
+  assert.equal(frames(60,still,0,0),true,'discovery remains after the joystick or keys are released');
+  assert.equal(frames(1,pose(1.3),0,0),false,'clear when the car can move again');
+  frames(60);track.cancelAttempt();
+  assert.equal(frames(32),false,'pausing or dropping controls clears partial hold');
+  assert.equal(frames(51),true);
+  assert.equal(frames(1,still,0,1,false,true),false,'Phase rewind hides prior dry cue');
 });

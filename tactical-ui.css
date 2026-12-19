@@ -1577,10 +1577,15 @@ body:has(:is(#tactical-map-modal,#quick-pause-modal,#br-result-modal).open) #br-
 #creative-test-drive-badge{display:none}
 body.creative-test-drive #creative-test-drive-badge{position:absolute;bottom:calc(100% + 4px);left:0;display:block;padding:3px 7px;border-radius:5px;background:#162942;color:#ffe698;font:800 10px/1.25 var(--hud-face);pointer-events:none}
 
-#creative-recover-car[hidden],#qp-recover-car[hidden],body:not(.in-car) #creative-recover-car,body:is(.mode-br,.mode-race,.mode-car-arena) #creative-recover-car{display:none!important}
-#creative-recover-car{position:absolute;left:50%;bottom:calc(100% + 5px);translate:-50% 0;z-index:1;min-height:44px;padding:0 13px;white-space:nowrap;pointer-events:auto;touch-action:manipulation;color:#162337;background:#ffdf8a;border:1px solid #fff0bb;border-radius:9px;font:800 13px/1 var(--hud-face);cursor:pointer;box-shadow:0 3px 12px #0006}
-body.creative-test-drive #creative-recover-car{bottom:calc(100% + 27px)}
+#creative-recovery-cue[hidden],#creative-recover-car[hidden],#qp-recover-car[hidden],body:not(.in-car) #creative-recovery-cue,body:is(.mode-br,.mode-race,.mode-car-arena) #creative-recovery-cue{display:none!important}
+#creative-recovery-cue{position:fixed;left:50%;bottom:max(91px,calc(env(safe-area-inset-bottom) + 83px));translate:-50% 0;z-index:29;box-sizing:border-box;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:12px;padding:7px 8px 7px 12px;color:#fff3cc;background:#152237;border:1px solid #e3b554;border-radius:12px;box-shadow:0 4px 16px #030a1490;pointer-events:none}
+body.creative-test-drive #creative-recovery-cue{bottom:max(112px,calc(env(safe-area-inset-bottom) + 105px))}
+.creative-recovery-copy{display:grid;gap:3px;line-height:1.18;font-family:var(--hud-face)}
+.creative-recovery-copy small{font-size:11px;color:#ffda80}
+.creative-recovery-copy strong{font-size:14px;font-weight:800}
+#creative-recover-car{flex:none;min-height:44px;padding:0 12px;pointer-events:auto;touch-action:manipulation;color:#162337;background:#ffdf8a;border:1px solid #fff0bb;border-radius:8px;font:800 13px/1 var(--hud-face);cursor:pointer}
 #creative-recover-car:focus-visible{outline:2px solid white;outline-offset:3px}
-#creative-recover-car kbd{margin-left:3px;padding:1px 4px;border:1px solid currentColor;border-radius:4px;font:inherit}
+#creative-recovery-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #qp-recover-car{min-height:44px}
-@media(pointer:coarse){#creative-recover-car kbd{display:none}}
+@media(max-width:420px){#creative-recovery-cue{gap:8px;padding-left:9px}.creative-recovery-copy strong{font-size:13px}}
+@media(pointer:coarse) and (orientation:portrait){body.in-car #creative-recovery-cue{bottom:max(158px,calc(env(safe-area-inset-bottom) + 148px))}}

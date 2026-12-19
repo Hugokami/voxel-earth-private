@@ -28,17 +28,43 @@ export function creativeCarWet(p,length,world){
   return finitePose(p)&&!footprint(p,length,(x,z)=>!world.wetAt(x,p.y,z));
 }
 
-export function findCreativeRecoveryPose({recent,spawn,here,entry,length,world,parking}){
+export function findCreativeRecoveryPose({recent,spawn,here,entry,length,world,parking,minShift=0}){
+  // Dry blockage can occur on a supported pose. Unlike wet rescue, don't use
+  // the same dry spot that the player is trying to escape.
+  const useful=p=>p&&(!minShift||!finitePose(here)||Math.hypot(p.x-here.x,p.z-here.z)>=minShift);
   for(const candidate of [...recent,spawn]){
-    const safe=creativeDryPose(candidate,length,world);
+    const safe=useful(candidate)&&creativeDryPose(candidate,length,world);
     if(safe)return safe;
   }
   // Existing bounded parking only runs on explicit recovery, never from a frame.
   for(const anchor of [here,entry]){
     if(!finitePose(anchor))continue;
     const candidate=parking(anchor);
-    const safe=creativeDryPose(candidate,length,world);
+    const safe=useful(candidate)&&creativeDryPose(candidate,length,world);
     if(safe)return safe;
   }
   return null;
+}
+
+export const CREATIVE_STUCK_LIMITS=Object.freeze({seconds:1.65,progress:.55,speed:2.5,command:.32,clear:1.2});
+export function createCreativeStuckCue(){
+  const t=CREATIVE_STUCK_LIMITS;
+  let attempt=null,stuck=null;
+  const reset=()=>{attempt=stuck=null;};
+  function update(pos,speed,command,braking,phasing,dt){
+    if(phasing||!pos||![pos.x,pos.z,speed,command,dt].every(Number.isFinite)){reset();return false;}
+    if(stuck){
+      if(Math.hypot(pos.x-stuck.x,pos.z-stuck.z)<t.clear)return true;
+      reset();
+    }
+    if(braking||Math.abs(command)<t.command||Math.abs(speed)>t.speed){attempt=null;return false;}
+    const sign=Math.sign(command);
+    if(!attempt||attempt.sign!==sign||Math.hypot(pos.x-attempt.x,pos.z-attempt.z)>t.progress)
+      attempt={x:pos.x,z:pos.z,elapsed:0,sign};
+    attempt.elapsed+=Math.min(.05,Math.max(0,dt));
+    if(attempt.elapsed<t.seconds)return false;
+    stuck={x:pos.x,z:pos.z};attempt=null;
+    return true;
+  }
+  return {update,reset,cancelAttempt:()=>{attempt=null;}};
 }
