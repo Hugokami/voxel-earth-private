@@ -35,7 +35,7 @@ import {history as buildHistory} from './build-tools.js';
 import {installBuilder} from './build-panel.js';
 import {createSpectator} from './spectator.js';
 import {difficulties,damageRate,needsState,tickNeeds,leaveGrave,recoverGrave} from './survival-needs.js';
-import {loadGraphics,graphicsPanel,preset,levels} from './graphics.js';
+import {loadGraphics,graphicsPanel,preset,levels,sceneSampleCount} from './graphics.js';
 import {iceCamp} from './field-season.js';
 import {worldStore,validateBackup} from './world-store.js';
 import { createDriftRun } from './drift-run.js';
@@ -371,7 +371,6 @@ scene.environmentIntensity = 0.65;
 
 let graphics=loadGraphics(compactDevice);
 let qualityLevel=graphics.level;
-let vehicleSamples=parseInt(graphics.samples)||0;
 const brFrameBudget=createBrFrameBudget();
 const scenePixelRatio=()=>Math.min(window.devicePixelRatio||1,graphics.limit)*brFrameBudget.scale;
 function resizeBrPlayfield(){
@@ -384,10 +383,11 @@ function createComposer() {
   const w = window.innerWidth, h = window.innerHeight;
   const dpr = scenePixelRatio();
   renderer.setPixelRatio(dpr); renderer.setSize(w, h);
-  if (graphics.bloom==='Off'&&!vehicleSamples) return {comp:null};
+  const samples=sceneSampleCount(graphics.samples,renderer.capabilities.maxSamples);
+  if (graphics.bloom==='Off'&&!samples) return {comp:null};
   const rt = new THREE.WebGLRenderTarget(
     Math.floor(w * dpr), Math.floor(h * dpr),
-    { type: THREE.HalfFloatType, samples: vehicleSamples }
+    { type: THREE.HalfFloatType, samples }
   );
   const comp = new EffectComposer(renderer, rt);
   comp.readBuffer.vehicleScene=true;
@@ -1784,18 +1784,6 @@ function batchConceptBody(root) {
   }
 }
 
-function syncVehicleSamples(){
-  const car=vehicles.car;
-  if(brMatch?.active)return; // No composer reallocation when boarding or leaving a BR vehicle.
-  const samples=state.mode==='car'&&car.spec.id==='conceptx'&&!car.fallback.visible&&
-    renderer.capabilities.isWebGL2&&!renderer.extensions.has('WEBGL_multisampled_render_to_texture')?4:2;
-  if(samples===vehicleSamples)return;
-  vehicleSamples=samples;
-  if(composer){
-    composer.readBuffer.dispose();
-    composer.readBuffer.samples=samples;
-  }
-}
 let brMatch = null, racingCtrl = null, creativeSandbox = null, wuwaMinimap = null, garageShowroom = null, activeTank = null;
 let neighborhood=null, neighborhoodLoading=false;
 let carArena=null,carArenaUi=null,arenaLaunching=false,lastArenaSetup=null;
@@ -1831,7 +1819,7 @@ async function equipCarSpec(idx, paintHex = null) {
     console.warn('Car GLB fallback:', err);
     if(c.spec===spec&&!c.brVisual)c.fallback.visible=true;
   }
-  if (state.mode === 'car') {syncVehicleSamples();updateModeUI();}
+  if (state.mode === 'car') updateModeUI();
 }
 async function equipPlaneSpec(idx) {
   activePlaneIdx = ((idx % PLANE_FLEET.length) + PLANE_FLEET.length) % PLANE_FLEET.length;
@@ -2683,7 +2671,7 @@ function enterMode(newMode, vehObj = null) { if((ruralWorld&&newMode!=='foot')||
     if(v){v.spawn=v.pos.clone();v.spawnYaw=v.yaw;}
   }
   brVehicleEntry?.clear();
-  state.mode = newMode; syncVehicleSamples();updateModeUI();updateScopeBtnUI();
+  state.mode = newMode; updateModeUI();updateScopeBtnUI();
 }
 
 let promptTimer = 0;
@@ -4870,7 +4858,6 @@ function applyQuality(config,force=false) {
     lastCenterCX=Infinity;
   }
   qualityLevel=next.level;
-  vehicleSamples=Math.min(renderer.capabilities.maxSamples,parseInt(next.samples)||0);
   syncGraphics();
   if(!rebuild)return;
   for (const pass of composer?.passes || []) pass.dispose?.();

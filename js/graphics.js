@@ -28,6 +28,13 @@ export function normalizeGraphics(input,compact){
   }
   return config;
 }
+export function sceneSampleCount(selection,maxSamples){
+  // Native stays on the renderer's own antialiasing path, not a second MSAA target.
+  const normalized=typeof selection==='string'?selection.replace('\u00d7','x'):'';
+  const requested=normalized==='4x'?4:normalized==='2x'?2:0;
+  const supported=Number.isFinite(maxSamples)?Math.max(0,Math.floor(maxSamples)):0;
+  return Math.min(requested,supported);
+}
 export function loadGraphics(compact){
   try{
     const raw=localStorage.getItem(storageKey);
