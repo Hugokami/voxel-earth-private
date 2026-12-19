@@ -253,8 +253,19 @@ async function activateCustomWorldPack(mapCfg,{creativeMetropolis=null}={}) {
   roomDetails.reset();
   const openTerrain=(!mapCfg&&!sandboxSession&&!ruralWorld&&!landscape&&
     typeof creativeMetropolis?.terrain==='function'&&typeof creativeMetropolis?.block==='function');
-  if(openTerrain){getTerrainInfo=creativeMetropolis.terrain;computeBlockWithInfo=creativeMetropolis.block;}
-  else if(creativeOpenTerrain){getTerrainInfo=creativeTerrain;computeBlockWithInfo=creativeBlock;}
+  const liftWasOpen=creativeTowerLiftTerrain;
+  creativeTowerLiftTerrain=false;
+  if(openTerrain&&creativeMetropolis.liftShaft===true){
+    // Never cut the shaft until its cabin and all collision gates exist.
+    // Missing lift UI should leave the full staircase route playable.
+    try{creativeTowerLiftTerrain=prepareCreativeTowerLift()===true;}
+    catch(error){console.warn('Twin Spires lift unavailable; shaft stays sealed.',error);}
+  }
+  if(liftWasOpen&&!creativeTowerLiftTerrain)creativeTowerLift?.resetSession();
+  if(openTerrain){
+    getTerrainInfo=creativeTowerLiftTerrain?(x,z)=>creativeMetropolis.terrain(x,z,true):creativeMetropolis.terrain;
+    computeBlockWithInfo=creativeMetropolis.block;
+  }else if(creativeOpenTerrain){getTerrainInfo=creativeTerrain;computeBlockWithInfo=creativeBlock;}
   creativeOpenTerrain=openTerrain;
   if (!mapCfg) {
     activeCustomMap = null;
@@ -821,7 +832,7 @@ function requestChunkBuild(cx, cz, lodFar, lodCoarse = false) {
   const imported = (resident?.data ?? importedChunks.get(key)?.data)?.slice();
   const worker = chunkWorkers.reduce((a, b) => b.pending.size < a.pending.size ? b : a);
   worker.pending.add(key);
-  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, creativeOpenResident:creativeOpenTerrain&&!!resident, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
+  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, creativeOpenResident:creativeOpenTerrain&&!!resident, creativeTowerLift:creativeOpenTerrain&&creativeTowerLiftTerrain, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
     imported ? [imported.buffer] : []);
 }
 
@@ -5693,7 +5704,7 @@ async function launchCreativeSandbox(mapSpec) {
     await restorePersonalCarAfterTrial();
     const metro=cfg.id==='open_world';
     await activateCustomWorldPack(metro?null:cfg,metro?{creativeMetropolis:{
-      terrain:getMetropolisInteriorTerrain,block:getMetropolisInteriorBlock
+      terrain:getMetropolisInteriorTerrain,block:getMetropolisInteriorBlock,liftShaft:true
     }}:undefined);
     if(metro)await wuwaMinimap?.bakeMetropolisCreative(
       METROPOLIS_CREATIVE_BOUNDS.halfX,cfg.pois,getMetropolisCreativeTerrain);

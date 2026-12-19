@@ -104,6 +104,7 @@ test('the real Quick Creative chooser starts three packed aprons and the Metropo
       assert.equal(cfg,null);
       assert.equal(options.creativeMetropolis.terrain,getMetropolisInteriorTerrain);
       assert.equal(options.creativeMetropolis.block,getMetropolisInteriorBlock);
+      assert.equal(options.creativeMetropolis.liftShaft,true,'only this built-in launch requests a prepared lift');
       const [half,pois,terrain]=f.calls.metro[0];
       assert.equal(half,METROPOLIS_CREATIVE_BOUNDS.halfX);
       assert.equal(terrain,getMetropolisCreativeTerrain);

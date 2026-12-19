@@ -14,6 +14,7 @@ import {metroInteriorFaceStyle} from './metropolis-interior-mesh.js';
 const facings = new Map();
 const editsByChunk = new Map();
 let customMapBorder = null,creativeApron=null;
+const terrainWithTowerLift=(x,z)=>getMetropolisInteriorTerrain(x,z,true);
 
 self.onmessage = (e) => {
   const msg = e.data;
@@ -59,7 +60,8 @@ self.onmessage = (e) => {
     // Only an explicit resident from the current Quick scene shares the pilot.
     const metros=msg.creativeOpen===true&&!rural&&!landscape&&!customMapBorder&&
       (!msg.imported||msg.creativeOpenResident===true);
-    const terrain=rural?ruralTerrain:landscape?.terrain??(metros?getMetropolisInteriorTerrain:getTerrainInfo);
+    const metroTerrain=msg.creativeTowerLift===true?terrainWithTowerLift:getMetropolisInteriorTerrain;
+    const terrain=rural?ruralTerrain:landscape?.terrain??(metros?metroTerrain:getTerrainInfo);
     const block=rural?ruralBlock:landscape?.block??(metros?getMetropolisInteriorBlock:computeBlockWithInfo);
     // Select once per column: the great majority of Metro voxels never call
     // the pilot's room builder, including coastline and all distant chunks.
