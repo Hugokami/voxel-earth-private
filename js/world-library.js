@@ -6,6 +6,13 @@ export function slotKey(mode,id){
   if(id&&/^[a-f0-9]{32}$/.test(id))return 'world-'+mode+'-'+id;
   return mode==='survival'?'voxel_earth_rural_v1':'voxel_earth_save_v1';
 }
+export function worldSlotUrl(location,slot){
+  const url=new URL(location.pathname,location.origin);
+  if(slot.mode==='survival')url.searchParams.set('world','survival');
+  if(slot.id)url.searchParams.set('slot',slot.id);
+  url.searchParams.set('launch',slot.mode);
+  return url;
+}
 const hex=arr=>Array.from(arr,n=>n.toString(16).padStart(2,'0')).join('');
 async function digest(data){
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(data)))));
@@ -46,7 +53,8 @@ export function installLibrary(){
   const panel=document.createElement('dialog');
   panel.className='settings-sheet';panel.id='world-library';panel.setAttribute('aria-labelledby','library-title');
   panel.innerHTML=`<form method="dialog"><button class="btn">Close</button></form>
-    <h2 id="library-title">My worlds</h2>
+    <h2 id="library-title">Survival &amp; My Worlds</h2>
+    <p>Choose Willowbrook to gather, craft and explore in Survival. Choose a Creative world to build and save freely.</p>
     <label>Saved worlds<select id="slots"></select></label>
     <button class="btn" id="slot-play">Play</button><button class="btn" id="slot-copy">Duplicate</button>
     <button class="btn" id="slot-rename">Rename</button>
@@ -102,7 +110,8 @@ export function installLibrary(){
   async function refresh(selected){
     slots=[{mode:'creative',name:'Voxel Earth'},{mode:'survival',name:'Willowbrook'},...await worldLibrary()];
     list.replaceChildren(...slots.map((s,i)=>new Option(s.name+' · '+s.mode,i)));
-    list.selectedIndex=Math.max(0,slots.findIndex(s=>s.id===selected));list.onchange();
+    const index=selected?slots.findIndex(s=>s.id===selected):1;
+    list.selectedIndex=Math.max(0,index);list.onchange();
   }
   function action(fn){
     return async()=>{
@@ -118,15 +127,12 @@ export function installLibrary(){
     title.value=slot.name;el('slot-rename').disabled=!slot.id;
   };
   const _wo=document.getElementById('worlds-open');if(_wo)_wo.onclick=action(async()=>{
-    panel.showModal();seed.value=crypto.getRandomValues(new Uint32Array(1))[0];draw();await refresh();
+    panel.showModal();seed.value=crypto.getRandomValues(new Uint32Array(1))[0];draw();
+    for(const id of ['slot-play','slot-copy','slot-rename','slot-new'])el(id).disabled=true;
+    await refresh();el('slot-play').disabled=el('slot-copy').disabled=el('slot-new').disabled=false;
   });
   for(const node of [type,seed,...Object.values(inputs)])node.oninput=draw;
-  el('slot-play').onclick=action(slot=>{
-    const url=new URL(location.pathname,location.origin);
-    if(slot.mode==='survival')url.searchParams.set('world','survival');
-    if(slot.id)url.searchParams.set('slot',slot.id);
-    url.searchParams.set('launch',slot.mode);location.assign(url);
-  });
+  el('slot-play').onclick=action(slot=>{location.assign(worldSlotUrl(location,slot));});
   el('slot-rename').onclick=action(async slot=>{
     await labelSlot(slot.id,title.value,slot.mode);await refresh(slot.id);
   });

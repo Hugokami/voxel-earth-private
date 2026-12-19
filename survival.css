@@ -126,3 +126,23 @@ body:has(#spectator[open])>:not(#spectator,#canvas-wrap,#save-status){visibility
 #journal-log textarea {width:100%;padding:10px;background:#091721;color:#fff;border:1px solid #527883;font:16px/1.4 system-ui;user-select:text}
 #journal-log p {margin:4px 0 11px;line-height:1.5}
 #journal-log button {min-height:44px;margin:0 4px 8px 0}
+
+/* Saved Creative and Survival only. Event HUDs retain their own controls. */
+body.world-authoring:not(.in-vehicle) #mc-hud,body.world-authoring:not(.in-vehicle) #hotbar{display:flex!important;visibility:visible!important}
+body.world-authoring #hotbar{pointer-events:auto!important}
+body.world-authoring #inv-modal.open,body.world-authoring #craft-modal.open,body.world-authoring #chest-modal.open{display:flex!important;visibility:visible!important;pointer-events:auto!important}
+body.world-authoring #qp-world-inventory{min-height:44px}
+body.world-authoring #qp-garage{display:none}
+body.world-authoring #hotbar-more{width:auto;min-width:44px;padding:0 7px;font-size:11px;letter-spacing:0}
+body.world-authoring #mc-hud{bottom:max(10px,env(safe-area-inset-bottom));max-width:calc(100vw - 16px);pointer-events:none!important}
+body.world-authoring #block-label{text-align:center}
+@media(pointer:coarse){
+  body.world-authoring:not(.in-vehicle) #touch-actions :is(#t-mine,#t-build){display:inline-flex!important;visibility:visible!important;pointer-events:auto!important;min-width:44px;min-height:44px}
+  body.world-authoring:not(.in-vehicle) #touch-actions :is(#t-atk,#t-scope,#t-reload,#t-brake,#t-jetpack,#t-slide){display:none!important}
+  body.world-authoring #hotbar .slot{width:clamp(25px,8vw,44px);height:44px}
+  body.world-authoring #hotbar .slot canvas{width:clamp(15px,5vw,26px);height:clamp(15px,5vw,26px)}
+}
+@media(pointer:coarse) and (orientation:portrait){
+  body.world-authoring #mc-hud{bottom:max(12px,env(safe-area-inset-bottom))}
+  body.world-authoring :is(#touch-joy,#touch-actions){bottom:calc(max(12px,env(safe-area-inset-bottom)) + 81px)}
+}

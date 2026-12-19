@@ -30,6 +30,7 @@ import {createCreativeSandboxController} from './creative-sandbox.js';
 import {createEnvFx,advanceEnvFx} from './env-fx.js';
 import {bakeOutdoorReflections,OUTDOOR_COLOR_OUTPUT} from './outdoor-visuals.js';
 import {slotKey,installLibrary,readBackup,exportWorld} from './world-library.js';
+import {planWorldEdit,protectsRealmLandmark} from './world-authoring.js';
 import {terrainFor} from './world-presets.js';
 import {preferences,installPreferences} from './preferences.js';
 import {history as buildHistory} from './build-tools.js';
@@ -102,6 +103,7 @@ let getTerrainInfo = ruralWorld ? ruralTerrain : creativeTerrain;
 let computeBlockWithInfo = ruralWorld ? ruralBlock : creativeBlock;
 let getBiome = (...args) => activeCustomMap ? activeCustomMap.name : (ruralWorld ? ruralBiome : creativeBiome)(...args);
 document.body.classList.toggle('rural-world',ruralWorld);
+document.body.classList.toggle('world-authoring',sandboxSession);
 const RENDER_PRESETS = [
   { label: 'LOW', foot: 8, flight: 12, train: 14, fog: 0.0026, upload: 5, inFlight: 12 },
   { label: 'NORMAL', foot: 14, flight: 24, train: 30, fog: 0.0014, upload: 8, inFlight: 24 },
@@ -2029,7 +2031,7 @@ const state = {
   harborJob: 'idle', started: false, loading: false, mode: 'foot', gameMode: 'creative',
   hp: 100, maxHp: 100, lastHitTime: 0,
   camFirstPerson: true, flyMode: false, sneaking: false, sprinting: false, raining: false,
-  invOpen: false, hotbarSlots: [...defaultHotbar], selectedSlot: 0, timeOfDay: 0.34,
+  invOpen: false, hotbarSlots: [...defaultHotbar], selectedSlot: sandboxSession&&!ruralWorld?4:0, timeOfDay: 0.34,
   px: 8.5, py: 21.1, pz: 4.5, vx: 0, vy: 0, vz: 0, yaw: -2.4, pitch: -0.05,
   homeX: 8.5, homeY: 21.1, homeZ: 4.5,
   onGround: false, walkCycle: 0, handSwing: 0, lastSpaceTime: -Infinity, lastWTime: -Infinity,
@@ -2313,8 +2315,8 @@ function renderHotbar() {
     hotbarEl.appendChild(s);
   }
   const moreBtn = document.createElement('button');
-  moreBtn.id = 'hotbar-more'; moreBtn.className = 'slot-more'; moreBtn.title = 'Open Block Inventory (I)';
-  moreBtn.textContent = '•••';
+  moreBtn.id = 'hotbar-more'; moreBtn.className = 'slot-more'; moreBtn.title = ruralWorld ? 'Open Workshop' : 'Open Creative inventory';
+  moreBtn.textContent = ruralWorld ? 'Craft' : 'Blocks';
   moreBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleInventory(true); });
   hotbarEl.appendChild(moreBtn);
   updateSelectedBlockPreview();
@@ -2387,7 +2389,7 @@ function setGameMode(gm, resetHotbar = false) {
 }
 
 function toggleInventory(force) {
-  if (!ruralWorld && force !== false) return;
+  if (force!==false && !savedWorldPlaying()) return;
   if (state.gameMode === 'survival' && force !== false) {
     openCraftingTable();
     return;
@@ -2395,12 +2397,18 @@ function toggleInventory(force) {
   state.invOpen = force !== undefined ? force : !state.invOpen;
   document.getElementById('inv-modal').classList.toggle('open', state.invOpen);
   if (state.invOpen) {
+    buildInventoryGrid(invSearchEl?.value||'');
     releaseControls();
     if (document.pointerLockElement) document.exitPointerLock();
   }
 }
 function pickBlockUnderCrosshair() {
-  return;
+  if(!canEditWorld()||ruralWorld)return;
+  const target=authoringHit();
+  if(!target)return;
+  const index=BUILD_CATALOG.findIndex(item=>item.id===getBlock(...target.hit));
+  if(index<0)return;
+  state.hotbarSlots[state.selectedSlot]=index;renderHotbar();
 }
 async function undoLastBlock(redo=false) {
   if(ruralWorld||buildPending)return;
@@ -2617,7 +2625,7 @@ function updateModeUI() {
   if (gTrBtn) gTrBtn.style.display = onTrain ? 'inline-block' : 'none';
   document.getElementById('drift-mode').style.display = state.mode === 'car' ? '' : 'none';
   const isFoot = state.mode === 'foot' && !riding;
-  document.getElementById('mc-hud').style.display = 'none';
+  document.getElementById('mc-hud').style.display = sandboxSession&&isFoot?'':'none';
   document.getElementById('veh-gauge').style.display = (isFoot && !riding) ? 'none' : 'flex';
   document.getElementById('crosshair').style.display = (isFoot || state.mode === 'tank') ? 'block' : 'none';
   avatar.visible = isFoot && !state.camFirstPerson && !riding;
@@ -2627,8 +2635,7 @@ function updateModeUI() {
   document.getElementById('btn-cam').innerHTML = `CAM: ${state.camFirstPerson ? '1ST' : '3RD'} <span class="key">${kl('KeyV')}</span>`;
   const muteBtn = document.getElementById('btn-mute');
   if (muteBtn) muteBtn.innerHTML = `${audio.muted ? 'MUTED' : 'AUDIO'} <span class="key">${kl('KeyM')}</span>`;
-  const editBtn = document.getElementById('edit-mode');
-  if (editBtn) editBtn.textContent = `MODE: ${building ? 'BUILD' : 'DESTROY'} (${kl('KeyB')})`;
+  document.getElementById('edit-mode').hidden=true;
   const hudToggle = document.getElementById('btn-hud-toggle');
   if (hudToggle) { const ks = hudToggle.querySelector('.key'); if (ks) ks.textContent = kl('KeyH'); }
 
@@ -2751,7 +2758,7 @@ function findNearestVehicle() {
   return best;
 }
 
-function traceVoxels(orig, dir, maxDist) {
+function traceVoxels(orig, dir, maxDist, solid=isSolid) {
   let x = Math.floor(orig.x), y = Math.floor(orig.y), z = Math.floor(orig.z);
   const stepX = dir.x >= 0 ? 1 : -1, stepY = dir.y >= 0 ? 1 : -1, stepZ = dir.z >= 0 ? 1 : -1;
   const tDX = dir.x === 0 ? 1e9 : Math.abs(1 / dir.x), tDY = dir.y === 0 ? 1e9 : Math.abs(1 / dir.y), tDZ = dir.z === 0 ? 1e9 : Math.abs(1 / dir.z);
@@ -2760,7 +2767,7 @@ function traceVoxels(orig, dir, maxDist) {
   let tMZ = dir.z === 0 ? 1e9 : ((stepZ > 0 ? (z + 1 - orig.z) : (orig.z - z)) * tDZ);
   let nx = 0, ny = 0, nz = 0, dist = 0;
   for (let i = 0; i < Math.ceil(maxDist*1.74)+3 && dist <= maxDist; i++) {
-    if (isSolid(x, y, z)) return { hit: [x, y, z], place: i === 0 ? null : [x + nx, y + ny, z + nz], distance: dist };
+    if (solid(x, y, z)) return { hit: [x, y, z], place: i === 0 ? null : [x + nx, y + ny, z + nz], distance: dist };
     if (tMX < tMY && tMX < tMZ) { dist = tMX; tMX += tDX; x += stepX; nx = -stepX; ny = 0; nz = 0; }
     else if (tMY < tMZ) { dist = tMY; tMY += tDY; y += stepY; nx = 0; ny = -stepY; nz = 0; }
     else { dist = tMZ; tMZ += tDZ; z += stepZ; nx = 0; ny = 0; nz = -stepZ; }
@@ -2768,16 +2775,16 @@ function traceVoxels(orig, dir, maxDist) {
   return null;
 }
 
-function raycastVoxel(maxDist = 7.5) {
+function raycastVoxel(maxDist = 7.5,solid=isSolid) {
   const eye = new THREE.Vector3(state.px, state.py + (state.sneaking ? 1.32 : 1.62), state.pz);
   const dir = footAim.ray(camera).direction.clone();
-  const viewHit = traceVoxels(camera.position, dir, camera.position.distanceTo(eye) + maxDist);
+  const viewHit = traceVoxels(camera.position, dir, camera.position.distanceTo(eye) + maxDist,solid);
   if (!viewHit || !viewHit.place) return null;
   if (state.camFirstPerson) return viewHit.distance <= maxDist ? viewHit : null;
   const target = camera.position.clone().addScaledVector(dir, viewHit.distance + 0.0001);
   const fromEye = target.sub(eye), reach = fromEye.length();
   if (reach > maxDist || reach < 0.0001) return null;
-  const visible = traceVoxels(eye, fromEye.normalize(), reach + 0.001);
+  const visible = traceVoxels(eye, fromEye.normalize(), reach + 0.001,solid);
   return visible && visible.hit.every((n,i) => n === viewHit.hit[i]) ? viewHit : null;
 }
 function raycastDir(origin, dir, maxDist = 120) {
@@ -3589,12 +3596,65 @@ function primaryAction(){
     return;
   }
   if (racingCtrl?.active) return;
+  if(canEditWorld())return mineBlock();
 }
-function toggleEditMode(){ return; }
-document.getElementById('edit-mode').onclick=toggleEditMode;
-function protectedShrine([x,y,z]){ return false; }
-function mineBlock() { return; }
-function placeBlock() { return; }
+function savedWorldPlaying(){
+  return sandboxSession&&state.started&&!state.loading&&!crossing&&!needs.ended&&!activeCustomMap&&
+    !brMatch?.active&&!racingCtrl?.active&&!creativeSandbox?.active&&!neighborhood?.active&&!carArena?.active&&!challenges.active;
+}
+function canEditWorld(){
+  return savedWorldPlaying()&&state.mode==='foot'&&!riding&&!saveBlocked&&Boolean(repository)&&!buildPending&&
+    !document.hidden&&!state.invOpen&&!blocked()&&!document.querySelector('dialog[open],#craft-modal.open,#chest-modal.open,#cmd-bar.open')&&
+    !document.body.classList.contains('menu-open');
+}
+function authoringHit(){
+  return raycastVoxel(ruralWorld?5.5:7.5,(x,y,z)=>{const id=getBlock(x,y,z);return id!==B.AIR&&id!==B.WATER;});
+}
+function protectedAuthoring(cell){
+  if(!ruralWorld)return false;
+  if(activeRealm)return protectsRealmLandmark(activeRealm,cell);
+  const [x,y,z]=cell,{x:sx,y:sy,z:sz}=survivalSpawn;
+  return y>=Math.floor(sy)-2&&y<Math.floor(sy)&&Math.hypot(x+.5-sx,z+.5-sz)<=1.5;
+}
+function useWorldBlock(target){
+  if(!canEditWorld()||!target)return false;
+  const {hit}=target,id=getBlock(...hit);
+  if(id===B.CRAFT_TABLE)openCraftingTable(3);
+  else if(id===B.CHEST)openLootChest(...hit);
+  else if(ruralWorld&&(id===B.BED||id===B.BEDROLL))restAt(hit,id);
+  else return false;
+  return true;
+}
+function editWorld(action,{interact=false}={}){
+  if(!canEditWorld())return false;
+  updateCamera(0);
+  const target=authoringHit();
+  if(interact&&!state.sneaking&&useWorldBlock(target))return true;
+  const index=state.hotbarSlots[state.selectedSlot];
+  const intent=planWorldEdit(action,target,{read:getBlock,protectedAt:protectedAuthoring,
+    resident:(x,z)=>loadedChunks.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK)),
+    occupied:([x,y,z])=>roomDetails.physics.blocked(x+.5,y,z+.5,.48,1,.48),supported:isSolid,
+    selected:BUILD_CATALOG[index]?.id,owned:survivalItems.get(index),survival:ruralWorld,
+    player:{x:state.px,y:state.py,z:state.pz}});
+  if(!intent.row){showPrompt(intent.error,1.4);return false;}
+  const crafted=action==='mine'&&ruralWorld&&modifiedBlocks.get(intent.row[0])===intent.block&&
+    [B.CRAFT_TABLE,B.BED,B.BEDROLL].includes(intent.block);
+  if(!applyEdits([intent.row],!ruralWorld).edits.length)return false;
+  if(ruralWorld){
+    if(action==='place'){
+      const left=survivalItems.get(index)-1;
+      if(left>0)survivalItems.set(index,left);
+      else{survivalItems.delete(index);state.hotbarSlots=state.hotbarSlots.map(slot=>slot===index?null:slot);}
+      renderHotbar();
+    }else if(crafted)receiveItem(BUILD_CATALOG.findIndex(item=>item.id===intent.block));
+    else{const drop=craftSys.harvestBlock(intent.block);if(drop)showPrompt('+'+drop.qty+' '+drop.name,1.25);}
+  }
+  audio.playBlockSfx(action==='place');
+  state.handSwing=1;
+  return true;
+}
+function mineBlock(){return editWorld('mine');}
+function placeBlock(options){return editWorld('place',options);}
 
 /* ============================================================
    10. BUTTER-SMOOTH PHYSICS WITH SOLID 3D COLLISIONS FOR ALL VEHICLES
@@ -4280,10 +4340,17 @@ window.addEventListener('keydown', (e) => {
   const workshop=document.querySelector('#craft-modal.open,#chest-modal.open');
   if(!workshop&&ruralWorld&&k==='KeyR'&&nearestGrave&&graveDistance(nearestGrave)<=3){graveAction.click();return;}
   if(workshop){if(k==='Escape'){e.preventDefault();workshop.classList.remove('open');}return;}
+  if(sandboxSession&&state.invOpen&&k==='Escape'){e.preventDefault();toggleInventory(false);return;}
   if(brMatch?.active||racingCtrl?.active||creativeSandbox?.active){
     if(k==='Escape'){document.getElementById('btn-quick-pause').click();return;}
     if(creativeSandbox?.active && e.code === 'Tab'){ e.preventDefault(); creativeSandbox.toggleDock(); return; }
     if(['Slash','KeyI','KeyK','KeyU','KeyY','KeyZ','KeyB','KeyH','Backspace'].includes(k))return;
+  }
+  if(savedWorldPlaying()&&!e.target.closest?.('input,select,textarea,a,button')&&!document.querySelector('dialog[open],#cmd-bar.open')){
+    if(k==='KeyI'){e.preventDefault();toggleInventory();return;}
+    if(k==='KeyJ'&&ruralWorld&&!state.invOpen){e.preventDefault();document.getElementById('journal-open').click();return;}
+    if(k==='Backspace'&&!ruralWorld&&canEditWorld()){e.preventDefault();void undoLastBlock(e.shiftKey);return;}
+    if(/^Digit[1-9]$/.test(k)&&!state.invOpen){e.preventDefault();selectHotbar(Number(k.at(-1))-1);return;}
   }
   if (k === 'Slash' && !state.invOpen) {
     e.preventDefault(); releaseControls(); if (document.pointerLockElement) document.exitPointerLock();
@@ -4319,7 +4386,7 @@ window.addEventListener('keydown', (e) => {
   if (racingCtrl?.active && k === 'KeyR') { racingCtrl.resetToCheckpoint(vehicles.car); return; }
   if (k === 'Backspace' || k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
   keys[k] = true;
-  if (k === 'Space' && state.mode === 'foot' && !brMatch?.active && !racingCtrl?.active) {
+  if (k === 'Space' && state.gameMode==='creative' && state.mode === 'foot' && !brMatch?.active && !racingCtrl?.active) {
     const now = performance.now();
     if (now - state.lastSpaceTime < 280) {
       state.flyMode = !state.flyMode;
@@ -4335,7 +4402,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'KeyC' && state.mode === 'foot' && !e.repeat) { triggerSlide(); }
   if(k==='KeyJ'&&state.mode==='car')setDrift(!vehicles.car.drift);
   if (k === 'KeyT' && !brMatch?.active && !racingCtrl?.active) cycleTimeOfDay();
-  if (k === 'KeyE' && !racingCtrl?.active) { if(!doorAction.hidden){if(!e.repeat)useDoor();return;} if(creativeSandbox?.active&&openLift())return; if(!brMatch?.active&&!creativeSandbox?.active&&(openLift()||state.mode==='foot'&&survivalWorld.interact()||fieldLife.interact()||leaveRail()||boardExpress()))return; if (state.mode === 'foot') { const nv = findNearestVehicle(); if (nv) enterMode(nv.type, nv); } else enterMode('foot'); }
+  if (k === 'KeyE' && !racingCtrl?.active) { if(!doorAction.hidden){if(!e.repeat)useDoor();return;} if(creativeSandbox?.active&&openLift())return; if(!brMatch?.active&&!creativeSandbox?.active&&(openLift()||state.mode==='foot'&&survivalWorld.interact()||fieldLife.interact()||leaveRail()||boardExpress()||canEditWorld()&&useWorldBlock(authoringHit())))return; if (state.mode === 'foot') { const nv = findNearestVehicle(); if (nv) enterMode(nv.type, nv); } else enterMode('foot'); }
   if (k === 'KeyV') { state.camFirstPerson = !state.camFirstPerson; updateModeUI(); }
   if (k === 'KeyM') toggleMute();
   if (k === 'KeyG' && state.gameMode==='creative' && !brMatch?.active && !racingCtrl?.active) { state.flyMode = !state.flyMode; document.getElementById('btn-fly')?.classList.toggle('active', state.flyMode); }
@@ -4394,6 +4461,7 @@ renderer.domElement.addEventListener('mousedown', (e) => {
     else if (e.button === 2) {
       if (brMatch?.active) brMatch.toggleADS();
       else if (creativeSandbox?.active) creativeSandbox.toggleADS();
+      else if(canEditWorld())placeBlock({interact:true});
     }
     return;
   }
@@ -4424,6 +4492,7 @@ window.addEventListener('mouseup', (e) => {
     else if (e.button === 2) {
       if (brMatch?.active) brMatch.toggleADS();
       else if (creativeSandbox?.active) creativeSandbox.toggleADS();
+      else if(canEditWorld())placeBlock({interact:true});
     }
   }
   dragging = false; clearBrMousePress(); state.holdBtn = -1;
@@ -4546,12 +4615,11 @@ document.getElementById('t-act').addEventListener('click', () => {
   }
   if(creativeSandbox?.active&&state.mode==='foot'&&openLift())return;
   if(creativeSandbox?.active||brMatch?.active) { if (state.mode === 'foot') { const nv = findNearestVehicle(); if (nv) enterMode(nv.type, nv); } else enterMode('foot'); return; }
-  if(openLift()||fieldLife.interact()||leaveRail()||boardExpress())return;
+  if(openLift()||state.mode==='foot'&&survivalWorld.interact()||fieldLife.interact()||leaveRail()||boardExpress()||canEditWorld()&&useWorldBlock(authoringHit()))return;
   if (state.mode === 'foot') { const nv = findNearestVehicle(); if (nv) enterMode(nv.type, nv); } else enterMode('foot');
 });
-const tMineEl = document.getElementById('t-mine');
-if (tMineEl) tMineEl.style.display = 'none';
-document.getElementById('t-build')?.addEventListener('click', () => {});
+document.getElementById('t-mine').addEventListener('click',()=>mineBlock());
+document.getElementById('t-build').addEventListener('click',()=>placeBlock());
 
 document.getElementById('t-scope')?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
@@ -4574,7 +4642,7 @@ document.getElementById('scope-exit-btn')?.addEventListener('pointerdown', (e) =
 document.getElementById('t-reload')?.addEventListener('pointerdown', (e) => {
   e.stopPropagation(); brMatch?.startReload();
 });
-document.getElementById('t-build') && (document.getElementById('t-build').style.display = 'none');
+
 
 const timePresets = [0.27, 0.48, 0.74, 0.04];
 let timePresetIndex = 0;
@@ -5664,8 +5732,9 @@ function updateCamera(dt) {
         if(mix===1)dropViewLength=0;
       }
     }
-    selBox.visible = false;
-    lastLookHit = null;
+    lastLookHit=sandboxSession&&canEditWorld()?authoringHit():null;
+    selBox.visible=Boolean(lastLookHit);
+    if(lastLookHit)selBox.position.set(...lastLookHit.hit.map(v=>v+.5));
     return;
   }
   selBox.visible = false;
@@ -7277,7 +7346,14 @@ document.getElementById('qp-resume')?.addEventListener('click', () => _qpModal?.
 document.getElementById('qp-garage')?.addEventListener('click', () => { _qpModal?.classList.remove('open'); garageShowroom.open(state.mode === 'plane' ? 'plane' : state.mode === 'tank' ? 'tank' : 'car'); });
 document.getElementById('qp-settings')?.addEventListener('click', () => { _qpModal?.classList.remove('open'); document.getElementById('btn-preferences')?.click(); });
 document.getElementById('qp-music')?.addEventListener('click', () => { _qpModal?.classList.remove('open'); document.getElementById('btn-music')?.click(); });
-document.getElementById('qp-menu')?.addEventListener('click', () => location.assign(location.pathname));
+const worldInventoryPause=document.getElementById('qp-world-inventory');
+worldInventoryPause.hidden=!sandboxSession;
+worldInventoryPause.textContent=ruralWorld?'Workshop':'Creative inventory';
+worldInventoryPause.onclick=()=>{_qpModal.classList.remove('open');toggleInventory(true);};
+document.getElementById('qp-menu')?.addEventListener('click',async()=>{
+  if(sandboxSession&&!saveBlocked&&!needs.ended&&state.started&&!await saveWorldNow(true))return;
+  location.assign(location.pathname);
+});
 creativeSandbox = createCreativeSandboxController({
   scene, audio, state, vehicles, carFleet: CAR_FLEET, planeFleet: PLANE_FLEET,
   equipCarSpec, equipPlaneSpec,

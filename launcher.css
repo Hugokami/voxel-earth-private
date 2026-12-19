@@ -286,6 +286,8 @@ body.mode-race #race-countdown{font:italic 800 clamp(48px,12vh,104px) BarlowRace
 #intro-overlay .launch-tools button{background:none;border:0;padding:0;min-height:44px;font:600 clamp(13px,1.1vw,20px)/1 var(--hud-face);gap:.6em;color:#edf5ff;white-space:nowrap;transition:color .2s}
 #intro-overlay .launch-tools button:hover{color:var(--tone)}
 #intro-overlay .launch-tools #ch-settings{margin-left:auto}
+#intro-overlay .launch-tools #worlds-open{color:#c9f7ae;white-space:normal;text-align:center}
+#intro-overlay .launch-tools #worlds-open:hover{color:#f2ffe4}
 #intro-overlay.is-loading #world-loader{display:flex;justify-content:flex-end;align-items:flex-start;background:none;border:0;box-shadow:none;gap:2vh;padding-bottom:8dvh}
 #intro-overlay .loader-brand{margin-bottom:auto;font:italic 800 clamp(22px,3vw,50px)/1 BarlowRace,Impact,sans-serif;color:var(--tone)}
 #intro-overlay #loader-grid{display:none}
@@ -312,7 +314,7 @@ body.mode-race #race-countdown{font:italic 800 clamp(48px,12vh,104px) BarlowRace
   #intro-overlay .mode-card strong{font-size:min(2.65vw,4.7dvh)}
   #intro-overlay .mode-card svg{width:4.6dvh}
   #intro-overlay .launch-tools{gap:3vw;padding-top:0;flex-wrap:nowrap}
-  #intro-overlay .launch-tools button{font-size:clamp(11px,1.55vw,15px);min-height:clamp(35px,9dvh,46px)}
+  #intro-overlay .launch-tools button{font-size:clamp(11px,1.55vw,15px);min-height:clamp(44px,9dvh,46px)}
 }
 @media(orientation:landscape) and (max-height:355px){
   #spotlight #play-summary{display:none}
@@ -334,7 +336,7 @@ body.mode-race #race-countdown{font:italic 800 clamp(48px,12vh,104px) BarlowRace
   #intro-overlay .mode-card{height:clamp(82px,14dvh,175px);padding:2vw;border-radius:6px}
   #intro-overlay .mode-card strong{font-size:clamp(15px,4vw,28px)}
   #intro-overlay .mode-card svg{width:4.7vw}
-  #intro-overlay .launch-tools{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:2vw;justify-items:center}
+  #intro-overlay .launch-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.4vw;justify-items:center}
   #intro-overlay .launch-tools button{flex-direction:column;justify-content:center;gap:7px;font-size:clamp(10px,2.5vw,16px)}
   #intro-overlay .launch-tools #ch-settings{margin:0}
   #intro-overlay .launch-tools svg{width:1.85em;height:1.85em}

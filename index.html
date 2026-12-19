@@ -1263,6 +1263,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
     <h2 style="color:#facc15;margin:0;font-size:16px;">MATCH PAUSE / MENU</h2>
     <button id="qp-resume" class="gar-go" type="button">RESUME</button>
     <button id="qp-wallet" class="inv-act" type="button" data-open-wallet aria-haspopup="dialog">Wallet · <span data-wallet-balance>0</span> CR</button>
+    <button id="qp-world-inventory" class="inv-act" type="button" hidden>Inventory</button>
     <button id="qp-garage" class="inv-act" type="button" style="padding:10px;">GARAGE &amp; ARMORY</button>
     <button id="qp-settings" class="inv-act" type="button" style="padding:10px;">CONTROLS &amp; AUDIO</button>
     <button id="qp-music" class="inv-act" type="button" style="padding:10px;">MY MUSIC</button>
@@ -1727,7 +1728,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
       <button class="mode-card land-arena" id="car-arena-launch" type="button" aria-haspopup="dialog" aria-controls="car-arena-picker"><strong>Car Arena</strong></button>
     </nav>
     <nav class="launch-tools" aria-label="Game options">
-      <button id="btn-start-garage">Garage &amp; Armory</button><button id="ch-settings">Settings</button><button id="btn-start-music">Soundtrack</button><button id="btn-start-land">Fullscreen</button>
+      <button id="btn-start-garage">Garage &amp; Armory</button><button id="ch-settings">Settings</button><button id="btn-start-music">Soundtrack</button><button id="btn-start-land">Fullscreen</button><button id="worlds-open" type="button" aria-haspopup="dialog" aria-controls="world-library">Survival &amp; My Worlds</button>
     </nav>
   </main>
   <div id="world-loader" role="status" aria-live="polite">
