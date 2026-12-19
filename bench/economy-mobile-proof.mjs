@@ -106,6 +106,10 @@ export async function proveMobileEconomy({call,evaluate,navigate,waitFor,shot,to
   async function sheet(selector,width,height){
     const measured=await evaluate('(()=>({panel:'+rect(selector)+',view:[innerWidth,innerHeight,document.documentElement.scrollWidth]}))()');
     const {panel,view}=measured;
+    if(panel.shown&&panel.scrollWidth>panel.clientWidth+1){
+      measured.overflow=await evaluate(`(()=>{const q=document.querySelector(${literal(selector)}),b=q.getBoundingClientRect();return [...q.querySelectorAll('*')].map(el=>({el,id:el.id||String(el.className).slice(0,75),r:el.getBoundingClientRect(),scroll:el.scrollWidth,client:el.clientWidth})).filter(x=>x.r.width>0&&(x.r.right>b.right+1||x.r.left<b.left-1)).slice(0,30).map(({id,r,scroll,client})=>({id,left:r.left,right:r.right,scroll,client}));})()`);
+      await shot('economy-panel-overflow');
+    }
     need(panel.shown&&panel.inside&&panel.scrollWidth<=panel.clientWidth+1&&view[0]===width&&
       view[1]===height&&view[2]<=width+1,'Economy panel spills outside its CSS viewport',measured);
     return {width:panel.width,height:panel.height,view};
