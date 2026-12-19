@@ -5625,7 +5625,8 @@ async function launchBattleRoyale(mapCfg = activeBrMap) {
     document.getElementById('br-map-modal')?.classList.remove('open');
     releaseControls();
     activeBrMap=withBrEntryways(withMeridianEast({...(mapCfg||BR_MAPS[0]),...fleetSites[(mapCfg||BR_MAPS[0]).id],brFacade:true}));
-    activeBrMap=withMeridianCityRoads(withBrMeridianRowhouse(activeBrMap,BR_MERIDIAN_ROWHOUSE_PILOT));
+    // The housing capability is tied to the final map object, not its fields.
+    activeBrMap=withBrMeridianRowhouse(withMeridianCityRoads(activeBrMap),BR_MERIDIAN_ROWHOUSE_PILOT);
     creativeSandbox?.stop();
     showLoader('br','Loading '+activeBrMap.name);
     await restorePersonalCarAfterTrial();

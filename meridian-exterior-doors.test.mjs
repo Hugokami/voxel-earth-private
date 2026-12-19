@@ -6,7 +6,7 @@ import {B} from './js/world.js';import {BR_MAPS} from './js/custom-maps.js';impo
 import {prepareBrDrivingRoads,prepareBrServiceRoad} from './js/br-service-road.js';import {withMeridianEast,prepareMeridianEast} from './js/br-meridian-east.js';import {withBrEntryways,prepareBrEntryways,isBrEntrywayDoor} from './js/br-entryways.js';
 import {meridianSharedDoor,prepareMeridianDoors} from './js/meridian-doors.js';import {withBrMeridianRowhouse,applyBrMeridianRowhouse} from './js/meridian-br-rowhouse.js';import {withMeridianCityRoads,applyMeridianCityRoads} from './js/meridian-br-city-roads.js';
 import {roomTile,doorway} from './js/room-layout.js';
-const stock=BR_MAPS.find(m=>m.id==='cheminecraft'),map=withMeridianCityRoads(withBrMeridianRowhouse(withBrEntryways(withMeridianEast({...stock,...fleetSites[stock.id],brFacade:true})),true));
+const stock=BR_MAPS.find(m=>m.id==='cheminecraft'),map=withBrMeridianRowhouse(withMeridianCityRoads(withBrEntryways(withMeridianEast({...stock,...fleetSites[stock.id],brFacade:true}))),true);
 const bytes=gunzipSync(readFileSync(stock.packUrl));let chunks=new Map(),off=24;
 const cx0=bytes.readInt32LE(4),cz0=bytes.readInt32LE(8),w=bytes.readUInt32LE(12),depth=bytes.readUInt32LE(16);
 for(let z=0;z<depth;z++)for(let x=0;x<w;x++){const h=bytes.readUInt16LE(off);off+=2;chunks.set((x+cx0)+','+(z+cz0),{height:h,data:bytes.subarray(off,off+h*256)});off+=h*256;}

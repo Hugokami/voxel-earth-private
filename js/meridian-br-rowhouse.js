@@ -32,6 +32,7 @@ export function sameBrMeridianRowhouse(previous,next){
   // Do not pin a failed district survey to a warm Rowhouse-only fallback.
   if(!a?.plots.length||a.remaining!==b.remaining||b.remaining&&!a.full)return false;
   b.plots=a.plots;b.full=a.full;
+  if(previous.brOpenEntries)next.brOpenEntries=previous.brOpenEntries;
   return true;
 }
 export function applyBrMeridianRowhouse(chunks,map){

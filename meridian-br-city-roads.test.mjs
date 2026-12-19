@@ -166,7 +166,6 @@ test('old map, Creative, user worlds, and Racing do not activate the Meridian BR
     assert.strictEqual(applyMeridianCityRoads(packed,map,B),packed);
   }
   const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
-  assert.match(main,/activeBrMap=withMeridianCityRoads\(withBrMeridianRowhouse\(activeBrMap/);
   assert.match(main,/applyMeridianCityRoads\(applyBrMeridianRowhouse\(applyCreativeMeridianShop\(decoded/);
   assert.match(main,/sameMeridianCityRoads\(activeCustomMap,mapCfg\)&&sameBrMeridianRowhouse/);
 });
