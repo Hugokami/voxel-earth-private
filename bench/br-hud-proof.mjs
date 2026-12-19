@@ -121,7 +121,10 @@ function controlsUnmoved(before,after){
   for(const [id,rect] of Object.entries(before)){
     const next=after[id];
     if(!rect||!next){if(rect!==next)throw Error('HUD changed control visibility '+id);continue;}
-    if(rect.hit!==next.hit||['x','y','w','h'].some(key=>Math.abs(rect[key]-next[key])>.5))
+    // The storm countdown changes glyph widths, but its right anchor must stay put.
+    const moved=id==='br-zone-val'?Math.abs(rect.x+rect.w-next.x-next.w)>.5||Math.abs(rect.y-next.y)>.5:
+      ['x','y','w','h'].some(key=>Math.abs(rect[key]-next[key])>.5);
+    if(rect.hit!==next.hit||moved)
       throw Error('HUD moved or intercepted '+id+' '+JSON.stringify({rect,next}));
   }
 }
