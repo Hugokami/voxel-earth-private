@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './js/phantom-phase.js';
+import {canSelectFleetVehicle,fleetVehicleLabel} from './js/economy-rules.js';
+import {PHANTOM_SPEC} from './js/phantom-spec.js';
 
 const source=readFileSync(new URL('./js/main.js',import.meta.url),'utf8').replace(/\r\n/g,'\n');
 function track({left=3,right=4,boundary=40,shore=Infinity}={}){
@@ -120,8 +122,49 @@ test('ownership guards protect all actual pickers and do not add a Phantom to BR
   assert.match(source,/if\(!canSelectFleetVehicle\(stock,kit\)\)return false/);
   assert.match(source,/findIndex\(x=>x\.id===initialKit\.fleet\?\.car&&canSelectFleetVehicle/);
   assert.match(source,/carFleet: BR_CAR_FLEET,\n  loadCarGLB: _loadBrCarGLB/);
-  assert.match(source,/racePicker\(tracks,[^\n]*\{canSelect:visibleFleetCar\}\)/);
-  assert.match(source,/openPicker\(\{cars:CAR_FLEET,[^\n]*canSelect:visibleFleetCar/);
-  assert.match(source,/if\(raceLaunching[^\n]*!visibleFleetCar\(CAR_FLEET\[car\]\)\)return/);
-  assert.match(source,/if\(arenaLaunching[^\n]*!visibleFleetCar\(CAR_FLEET\[carIndex\]\)/);
+  assert.match(source,/if\(raceLaunching[^\n]*!visibleFleetCar\(CAR_FLEET\[car\]\)\)return false/);
+  assert.match(source,/if\(arenaLaunching[^\n]*!visibleFleetCar\(CAR_FLEET\[carIndex\]\)[^\n]*return false/);
+});
+
+test('Race and Arena open the real mixed fleet with reliable locks and stable car indices',async()=>{
+  const opened={};
+  let kit={vehiclesOwned:[],vehicleSelected:'ferrari458'};
+  const tracks=[{}],launchRace=()=>{};
+  const context=createContext({PHANTOM_SPEC,canSelectFleetVehicle,fleetVehicleLabel,savedCarOwnership:()=>kit,
+    sandboxSession:false,arenaLaunching:false,state:{loading:false},carArena:null,lastArenaSetup:null,activeCarIdx:5,
+    carArenaUi:{openPicker:opts=>{opened.arena=opts;}},prepareRacing:async()=>tracks,launchRace,
+    racePicker:(tracks,cars,activeCar,launch,rules,{canSelect})=>{opened.race={tracks,cars,activeCar,launch,rules,canSelect};}});
+  const span=(first,after)=>{
+    const start=source.indexOf(first),end=source.indexOf(after,start);
+    assert.ok(start>=0&&end>start,first);return source.slice(start,end);
+  };
+  runInContext(span('const BR_CAR_FLEET = [','const PLANE_FLEET = ['),context);
+  runInContext(span('function openCarArena(){','function pauseCarArena(){'),context);
+  runInContext(span('async function openRaceSelector(','async function launchRace('),context);
+  const open=async()=>{
+    runInContext('openCarArena()',context);
+    await runInContext('openRaceSelector("signature")',context);
+  };
+  await open();
+  const expected=['ferrari458','porsche911','mclaren','aventador','conceptx','phantom'];
+  for(const {cars,canSelect,activeCar} of Object.values(opened)){
+    assert.deepEqual(Array.from(cars,car=>car.id),expected);
+    assert.equal(activeCar,5);
+    assert.deepEqual(Array.from(cars).filter(canSelect).map(car=>car.id),['ferrari458']);
+  }
+  assert.equal(opened.race.rules,'signature');
+  assert.equal(opened.race.launch,launchRace);
+  kit={vehiclesOwned:['porsche911','eclipse','phantom'],vehicleSelected:'eclipse'};
+  await open();
+  for(const {cars,canSelect} of Object.values(opened)){
+    assert.deepEqual(Array.from(cars).filter(canSelect).map(car=>car.id),['ferrari458','porsche911','conceptx','phantom']);
+    assert.equal(cars[4].name,'Eclipse Concept X');
+    assert.equal(cars[5],PHANTOM_SPEC);
+  }
+  kit={...kit,vehicleSelected:'porsche911'};
+  await open();
+  for(const {cars,canSelect} of Object.values(opened)){
+    assert.equal(canSelect(cars[4]),false,'owned Eclipse does not become an unlocked base Concept X');
+    assert.equal(cars[4].name,'HYPER CONCEPT X');
+  }
 });

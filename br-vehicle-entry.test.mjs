@@ -75,11 +75,13 @@ test('the button queries at most once per update and rejects a replaced, hidden 
 
 test('the actual main bridge uses the existing managed and fallback enter ranges and retains door and pause behavior',()=>{
   const dom=control(),entered=[],state={started:true,loading:false,invOpen:false,mode:'foot',px:0,py:20,pz:0};
-  let blockedNow=false,openMenu=false,overlay=false,releases=0;
+  let blockedNow=false,openMenu=false,overlay=false,releases=0,personalAllowed=false,personalChecks=0;
   const car=v('car',5.28,24,0,'Aventador'),tank=v('tank',8,20,0,'Titan'),plane=v('plane',7.49,20,0,'Viper'),heli=v('heli',12,20,0,'Hawk');
+  const personalCar=v('car',12,20,0,'Unowned personal car');
   const context=createContext({state,canOfferBrVehicle,createBrVehicleEntry,
+    vehicles:{car:personalCar},currentPersonalCarAllowed:()=>{personalChecks++;return personalAllowed;},
     document:{getElementById:id=>id==='br-vehicle-entry'?dom.button:undefined,body:{classList:{contains:()=>openMenu}},querySelector:()=>overlay},
-    brMatch:{active:true,phase:'combat'},creativeSandbox:null,riding:false,ruralWorld:false,vehMgr:{vehicles:[car,tank]},vehicleList:[plane,heli],
+    brMatch:{active:true,phase:'combat'},creativeSandbox:null,riding:false,ruralWorld:false,vehMgr:{vehicles:[car,tank]},vehicleList:[plane,heli,personalCar],
     blocked:()=>blockedNow,doorAction:{hidden:true},IS_MOBILE:false,keyLabel:()=> 'E',
     releaseControls:()=>{releases++;},enterMode:(type,entry)=>{entered.push([type,entry]);state.mode=type;}
   });
@@ -88,7 +90,8 @@ test('the actual main bridge uses the existing managed and fallback enter ranges
   runInContext(span(main,'function findNearestVehicle() {','function traceVoxels('),context);
   runInContext('let brVehicleEntry;\n'+span(main,"const vehicleEntryButton=document.getElementById('br-vehicle-entry')","document.getElementById('t-act').addEventListener"),context);
   const update=()=>runInContext('brVehicleEntry.update()',context);
-  update();assert.equal(dom.label.textContent,'Enter Aventador');
+  update();assert.equal(dom.label.textContent,'Enter Aventador','BR field car ignores personal ownership');
+  assert.equal(personalChecks,0);
   car.pos.x=5.30;
   update();assert.equal(dom.label.textContent,'Enter Viper','uses the native packed car-radius threshold');
   plane.pos.x=7.5;
@@ -117,6 +120,13 @@ test('the actual main bridge uses the existing managed and fallback enter ranges
   update();assert.equal(dom.button.hidden,true,'still in a drop plane');
   context.brMatch.phase='combat';context.brMatch.active=false;
   update();assert.equal(dom.button.hidden,true,'started another mode');
+  assert.equal(personalChecks,0,'BR field and native fallback did not consult personal ownership');
+  personalCar.pos.x=3;
+  assert.equal(runInContext('findNearestVehicle()',context),null,'locked personal car is not offered outside BR');
+  assert.equal(personalChecks,1);
+  personalAllowed=true;
+  assert.equal(runInContext('findNearestVehicle()',context),personalCar,'owned personal car keeps normal proximity');
+  assert.equal(personalChecks,2);
 });
 
 test('the dedicated touch target does not expose the old unconditional BR Enter button',()=>{
