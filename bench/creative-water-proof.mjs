@@ -12,6 +12,9 @@ function installCreativeWaterProof(){
     const id=e.target.closest?.('#creative-recover-car,#qp-recover-car')?.id;
     if(id&&events.length<12)events.push({id,type,device:e.pointerType??null,trusted:e.isTrusted});
   },true);
+  addEventListener('keydown',e=>{
+    if(e.code==='KeyR'&&events.length<12)events.push({type:e.type,code:e.code,trusted:e.isTrusted});
+  },true);
   const waterAt=(x,z)=>getBlock(x,waterY(),z)===B.WATER||getBlock(x,waterY()-1,z)===B.WATER;
   const describe=()=>{
     const c=vehicles.car,{x,y,z}=c.pos;
@@ -55,6 +58,10 @@ export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,sh
   requireThat(verified===true&&/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base??''),'Requires verified fresh loopback profile',base);
   const s=probe+'.describe()',control='#creative-recover-car';
   const point=sel=>'(()=>{const n='+q(sel)+';if(!n)return null;const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,w:r.width,h:r.height,hit:n.contains(document.elementFromPoint(x,y))&&!n.disabled};})()';
+  const cue='(()=>{const n=document.getElementById("creative-recovery-cue"),m=document.getElementById("creative-recovery-message");'+
+    'if(!n||!m)return null;const r=m.getBoundingClientRect();return {shown:!n.hidden&&r.width>0&&r.height>0&&'+
+    'getComputedStyle(m).visibility==="visible"&&getComputedStyle(m).display!=="none",text:m.innerText.trim(),reason:n.dataset.reason};})()';
+  const absent=async label=>requireThat(!await evaluate(point(control)+'?.hit||'+cue+'?.shown'),label,await evaluate(cue));
   const touchEvent=(type,touchPoints)=>call('Input.dispatchTouchEvent',{type,touchPoints});
   const key=(type,k)=>call('Input.dispatchKeyEvent',{type,key:k.toLowerCase(),code:'Key'+k,windowsVirtualKeyCode:k.charCodeAt(0)});
   async function tap(sel){
@@ -73,31 +80,38 @@ export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,sh
   await navigate();
   const initial=await evaluate(snapshot);
   const same=async label=>{const now=await evaluate(snapshot);requireThat(JSON.stringify(now)===JSON.stringify(initial),label,{initial,now});};
-  requireThat(!await evaluate(point(control)+'?.hit'),'Recover exposed at inactive launcher');
+  await absent('Recover exposed at inactive launcher');
   await tap('#btn-start-creative');
   await tap('#creative-map-open_world');
   await waitFor(s+'.creative&&'+s+'.started&&'+s+'.mode==="foot"',350);
-  requireThat(!await evaluate(point(control)+'?.hit'),'Recover exposed on foot');
+  await absent('Recover exposed on foot');
   await tap('#sandbox-toggle-btn');
   await tap('[data-sbtab="vehicles"]');
   await tap('#sandbox-dock-body [data-vehicle-id="porsche911"]');
   await waitFor(s+'.mode==="car"&&'+s+'.trial&&'+s+'.model&&'+s+'.drySupport',220);
-  requireThat(!await evaluate(point(control)+'?.hit'),'Recovery HUD exposed while on ordinary dry ground');
-  await wait(450); // A real dry session exists before the fixture isolates the flooded case.
+  await absent('Recovery cue exposed while on ordinary dry ground');
+  await wait(2200); // Beyond stuck-arm interval; idle must not produce a cue.
+  await absent('Ordinary dry idle triggered a false recovery cue');
   const placement=await evaluate(probe+'.placeWet()');
   requireThat(placement.wet.water&&placement.wet.floor<=placement.wet.sea-1&&!placement.wet.drySupport,'Fixture not genuinely flooded',placement);
-  await waitFor(point(control)+'?.hit',80);
+  await waitFor(point(control)+'?.hit&&'+cue+'?.shown',80);
+  const visibleCue=await evaluate(cue),hit=await evaluate(point(control));
+  requireThat(visibleCue.reason==='water'&&visibleCue.text===(touch?'Tap Recover car':'Press R to recover'),
+    'Wrong device-specific recovery prompt or cause',visibleCue);
+  if(touch)requireThat(hit.hit&&hit.w>=44&&hit.h>=44,'Recover button is blocked or undersized',hit);
   await shot?.('creative-wet-car-recovery-available');
-  await tap(control);
+  if(touch)await tap(control);
+  else {await key('keyDown','R');await key('keyUp','R');}
   await waitFor(s+'.mode==="car"&&'+s+'.drySupport&&!'+s+'.water&&!'+s+'.inside',80);
   await wait(300);
   const dry=await evaluate(s),evidence=await evaluate(probe+'.events()');
-  requireThat(evidence.some(e=>e.id===control.slice(1)&&e.trusted&&(!touch||e.type==='pointerdown'&&e.device==='touch')),'No trusted Recover event observed',evidence);
+  requireThat(evidence.some(e=>e.trusted&&(touch?e.id===control.slice(1)&&e.type==='pointerdown'&&e.device==='touch':
+    e.type==='keydown'&&e.code==='KeyR')),'No trusted device-specific Recover input observed',evidence);
   requireThat(dry.id==='porsche911'&&dry.alive&&dry.visible&&dry.model&&dry.trial&&dry.creative&&
     !dry.race&&!dry.br&&!dry.rivals&&dry.hp===placement.initial.hp&&dry.floor>dry.sea&&
     Math.abs(dry.y-dry.floor)<.5&&dry.seated,
     'Dry recovery did not preserve the actual seated player/model/mode',dry);
-  requireThat(!await evaluate(point(control)+'?.hit'),'Recovery availability did not clear on dry terrain');
+  await absent('Recovery cue did not clear on dry terrain');
   await shot?.('creative-car-recovered-dry');
   const move=async forward=>{
     try{
@@ -119,10 +133,12 @@ export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,sh
   if(Math.hypot(moved.x-dry.x,moved.z-dry.z)<1) moved=await move(false);
   requireThat(moved.mode==='car'&&!moved.water&&Math.hypot(moved.x-dry.x,moved.z-dry.z)>=1,
     'Car did not respond to real driving controls on recovered ground',{dry,moved});
+  await wait(1900);
+  await absent('Recovery cue returned from stale stuck time on dry ground');
   await same('Current balance, ownership, records, or saved selection changed');
   await navigate();
   await same('Creative recovery modified persistent saves across reload');
-  requireThat(!await evaluate(point(control)+'?.hit'),'Recover button leaked into fresh launcher');
+  await absent('Recover cue leaked into fresh launcher');
   return {fixture:'Only the initial car position was scripted; flooded voxels, trusted input and recovery are production.',
-    touch:!!touch,wet:placement.site,dry,postDriveMeters:Math.hypot(moved.x-dry.x,moved.z-dry.z),events:evidence,savesUnchanged:true};
+    touch:!!touch,cue:visibleCue,hit,wet:placement.site,dry,postDriveMeters:Math.hypot(moved.x-dry.x,moved.z-dry.z),events:evidence,savesUnchanged:true};
 }
