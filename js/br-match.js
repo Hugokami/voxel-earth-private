@@ -1,3 +1,4 @@
+import {newEconomyReceipt,matchCredits,formatCredits} from './economy-rules.js';
 import {districtSigns} from './district-signs.js';
 import {lootRenderer} from './loot-renderer.js';
 import {ProfileGeometry} from './profile-geometry.js';
@@ -173,7 +174,7 @@ export function createBattleRoyaleController({
     review.update(dt,state,botSys.bots,zone,matchTime);
   }
   let phase = 'idle'; // 'plane' | 'skydive' | 'combat' | 'ended'
-  let matchTime = 0;
+  let matchTime = 0, combatSince=null, matchReceipt=null;
   let matchSeed = 1;
   let loadout = createBRLoadout();
   let zone = createZoneState(1);
@@ -591,6 +592,7 @@ export function createBattleRoyaleController({
     activeMap = mapCfg;signs(mapCfg);
     phase = 'plane';
     matchTime = 0;
+    combatSince=null;matchReceipt=newEconomyReceipt();
     matchSeed = seed;
     schedule = mapCfg ? [] : islandSchedule(seed); front = delivery = null; nextFreight = 0;
     state.timeOfDay = [.34,.46,.57,.68][seed%4]; state.flyMode = false;state.swimming=false;state.swimEnergy=100;state.slideTimer=0;state.onGround=false;state.eyeOffset=0;
@@ -701,6 +703,7 @@ export function createBattleRoyaleController({
       state.pz = gz;
       state.py = groundY(gx, gz) + 0.12;
       phase = 'combat';
+      combatSince=matchTime;
       // The remaining passengers still need the transport after quick drop.
       playerChute.visible = false;
       state.camFirstPerson = true;
@@ -1037,16 +1040,19 @@ export function createBattleRoyaleController({
 
   function endMatch(victory, killerName = '', killerWeapon = '') {
     if (phase === 'ended') return;
+    const wasCombat=phase==='combat';
     phase = 'ended';
     scoped = false;
     setScopedUI(false);
     releaseControls?.();
     if (document.pointerLockElement) document.exitPointerLock();
     const rank = placement(victory,botSys.aliveCount());
-    const creditsEarned = (victory ? 300 : Math.max(20, (31 - rank) * 8)) + loadout.kills * 25;
+    const settlement={mode:'br',receipt:matchReceipt,finished:true,combat:wasCombat,combatTime:combatSince===null?0:matchTime-combatSince,
+      rank,kills:loadout.kills,time:matchTime};
+    const creditsEarned=matchCredits(settlement);
     document.getElementById('watch-island').hidden=victory;
     audio.playNoteBlock?.(victory?22:4);
-    const reward=awardCredits?.(creditsEarned,{mode:'br',rank,kills:loadout.kills,time:matchTime});
+    const reward=creditsEarned?awardCredits?.(creditsEarned,settlement):'+0 CR';
 
     const modal = document.getElementById('br-result-modal');
     if (modal) {
@@ -1057,7 +1063,7 @@ export function createBattleRoyaleController({
       document.getElementById('br-res-kills').textContent = String(loadout.kills);
       document.getElementById('br-res-dmg').textContent = String(loadout.damageDealt);
       document.getElementById('br-res-time').textContent = `${Math.floor(matchTime / 60)}:${String(Math.floor(matchTime % 60)).padStart(2, '0')}`;
-      document.getElementById('br-res-credits').textContent = reward??`+${creditsEarned} CR`;
+      document.getElementById('br-res-credits').textContent = reward??('+'+formatCredits(creditsEarned));
       modal.classList.add('open');
     }
   }
@@ -1159,6 +1165,7 @@ export function createBattleRoyaleController({
         state.py = gy;state.vy=0;audio.foley?.('land');
         playerChute.visible = false;
         phase = 'combat';
+        combatSince=matchTime;
         state.camFirstPerson = true;
         syncBodyClasses();
         showPrompt('LOOT BUILDINGS & SURVIVE!', 2.5);

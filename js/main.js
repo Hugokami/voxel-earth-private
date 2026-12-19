@@ -48,6 +48,7 @@ import { reticle, getAimSensitivity, setAimSensitivity } from './reticle.js';
 import { createBrFrameBudget, createBrPressBuffer } from './br-frame-pacing.js';
 import { stick } from './challenge-rules.js';
 import {installCareer,savedKit,tuneFleet} from './career.js';
+import {soloVehicleSpec,ownsVehicle,vehicleCatalog} from './economy-rules.js';
 import {setVehicleStyle} from './wallet-models.js';
 import {blocked as competitionBlocked} from './competition.js';
 import {canOfferBrVehicle,createBrVehicleEntry} from './br-vehicle-entry.js';
@@ -1799,10 +1800,12 @@ function syncVehicleSamples(){
 let brMatch = null, racingCtrl = null, creativeSandbox = null, wuwaMinimap = null, garageShowroom = null, activeTank = null;
 let neighborhood=null, neighborhoodLoading=false;
 let carArena=null,carArenaUi=null,arenaLaunching=false,lastArenaSetup=null;
-async function equipCarSpec(idx, paintHex = null) {
+async function equipCarSpec(idx, paintHex = null,allowSoloTune=true) {
   brMatch?.releaseDriverCar();
   activeCarIdx = ((idx % CAR_FLEET.length) + CAR_FLEET.length) % CAR_FLEET.length;
-  const spec = CAR_FLEET[activeCarIdx];
+  const stock=CAR_FLEET[activeCarIdx],kit=savedKit();
+  const spec=allowSoloTune&&sandboxSession&&!ruralWorld&&!activeCustomMap?soloVehicleSpec(stock,kit):stock;
+  const edition=stock.id==='conceptx'&&kit.vehicleSelected==='eclipse'&&ownsVehicle(kit,'eclipse');
   const c = vehicles.car;
   c.spec = spec; c.name = spec.name; c.nitro = spec.nitroCap;
   try {
@@ -1819,7 +1822,7 @@ async function equipCarSpec(idx, paintHex = null) {
       const gp = m.getObjectByName('glass'); if (gp) gp.material = matGlass;
       for (const wn of ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']) { const w = m.getObjectByName(wn); if (w) c.wheels.push(w); }
     }
-    garageShowroom?.applyPaintToObject?.(m,paintHex??getSavedPaintHex());
+    garageShowroom?.applyPaintToObject?.(m,edition?vehicleCatalog.eclipse.paint:paintHex??getSavedPaintHex());
     if (spec.id === 'conceptx') {
       batchConceptBody(m);
       m.traverse(mesh=>{
@@ -1833,9 +1836,11 @@ async function equipCarSpec(idx, paintHex = null) {
   }
   if (state.mode === 'car') {syncVehicleSamples();updateModeUI();}
 }
-async function equipPlaneSpec(idx) {
+async function equipPlaneSpec(idx,allowSoloTune=true) {
   activePlaneIdx = ((idx % PLANE_FLEET.length) + PLANE_FLEET.length) % PLANE_FLEET.length;
-  const spec = PLANE_FLEET[activePlaneIdx];
+  const stock=PLANE_FLEET[activePlaneIdx];
+  const spec=allowSoloTune&&sandboxSession&&!ruralWorld&&!activeCustomMap?{...stock}:stock;
+  if(spec!==stock)tuneFleet([spec],savedKit());
   const p = vehicles.plane;
   p.spec = spec; p.name = spec.name;
   setVehicleStyle(p.mesh,'plane',spec.id==='viper'?savedKit().walletStyles?.plane:null);
@@ -1860,7 +1865,6 @@ async function equipPlaneSpec(idx) {
   if (state.mode === 'plane') updateModeUI();
 }
 const initialKit=savedKit();
-tuneFleet([...CAR_FLEET,...PLANE_FLEET],initialKit);
 equipCarSpec(Math.max(0,CAR_FLEET.findIndex(x=>x.id===initialKit.fleet?.car)),getSavedPaintHex());
 const savedJet=PLANE_FLEET.findIndex(x=>x.id===initialKit.fleet?.plane);
 if(savedJet>0)equipPlaneSpec(savedJet);
@@ -6938,7 +6942,10 @@ function preloadAllFleetModels() {
 let challengePicker=false;
 function openGarage(tab = 'car',challenge=false) {
   challengePicker=challenge;
-  document.getElementById('garage-modal').classList.toggle('challenge-picker',challenge);
+  const modal=document.getElementById('garage-modal');
+  modal.dataset.garageSurface='legacy';
+  modal.classList.toggle('challenge-picker',challenge);
+  document.getElementById('gar-select-btn').disabled=false;
   initGarageShowroom();
   if(!challenge)preloadAllFleetModels();
   garTab = tab;
@@ -6969,6 +6976,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 
 
 document.getElementById('gar-select-btn')?.addEventListener('click', async () => {
+  if(document.getElementById('garage-modal').dataset.garageSurface!=='legacy')return;
   document.getElementById('garage-modal').classList.remove('open');
   cancelAnimationFrame(garRaf);
   if(challengePicker){
@@ -6976,7 +6984,7 @@ document.getElementById('gar-select-btn')?.addEventListener('click', async () =>
     challengePicker=false;
     const intro=document.getElementById('intro-overlay');
     showLoader(tab,tab==='car'?'Preparing your car':'Preparing your plane');
-    if(tab==='car')await equipCarSpec(idx);else await equipPlaneSpec(idx);
+    if(tab==='car')await equipCarSpec(idx,null,false);else await equipPlaneSpec(idx,false);
     hideLoader();
     challenges.start(tab,vehicles[tab].spec,vehicles[tab].mesh);
     return;

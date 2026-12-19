@@ -1,21 +1,23 @@
 import {grade,modes,readRecord} from './neighborhood-rules.js';
+import {baseVehicle,vehiclePrice,ownsVehicle,migrateVehicleCatalog,vehicleTunePrice,matchCredits,validReceipt,formatCredits} from './economy-rules.js';
 
 const key='ve_challenges_v1';
 const neighborhoodCredits={courier:{Bronze:40,Silver:75,Gold:115},hunt:85};
 const count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
 const day=86400000;
 export const finishes=[
-  ['Carbon',0,'#ffda57'],['Ice',150,'#55ecff'],['Orchid',275,'#d3a0ff'],['Sunset',400,'#ff7853'],['Season champion',0,'#62ffac'],
-  ['Harbor Jade',120,'#78e4b7'],['Lantern Coral',225,'#ff9c89'],['Rainlight',400,'#adbbff']
+  ['Carbon',0,'#ffda57'],['Ice',3000,'#55ecff'],['Orchid',5000,'#d3a0ff'],['Sunset',18000,'#ff7853'],['Season champion',0,'#62ffac'],
+  ['Harbor Jade',4000,'#78e4b7'],['Lantern Coral',7500,'#ff9c89'],['Rainlight',23000,'#adbbff']
 ];
 
-export const tunePrices=[100,200,350];
+export const armoryKitPrice=4500;
+export const planeTunePrices=[2400,4000,6400];
 export const walletItems={
-  dockrunner:{name:'Dock Runner',slot:'car',price:185,detail:'A spoiler and marker lamps for your car. Same handling.'},
-  survey:{name:'Survey Wing',slot:'plane',price:220,detail:'Adds survey pods and bright wing markings to the Viper. Same flight stats.'},
-  prism:{name:'Prism Wake',slot:'trail',price:135,detail:'Ice-blue Pixel Shift trail. No extra speed or charge.',color:'#8fe8ff'},
-  blossom:{name:'Blossom Wake',slot:'trail',price:170,detail:'Pink Pixel Shift trail. No extra speed or charge.',color:'#f8adcc'},
-  meridian:{name:'Meridian Compass',slot:'courier',price:95,detail:'Cardinal direction and upcoming turn in Courier Run. Separate assisted record.'}
+  dockrunner:{name:'Dock Runner',slot:'car',price:7500,detail:'A spoiler and marker lamps for your car. Same handling.'},
+  survey:{name:'Survey Wing',slot:'plane',price:8000,detail:'Adds survey pods and bright wing markings to the Viper. Same flight stats.'},
+  prism:{name:'Prism Wake',slot:'trail',price:6000,detail:'Ice-blue Pixel Shift trail. No extra speed or charge.',color:'#8fe8ff'},
+  blossom:{name:'Blossom Wake',slot:'trail',price:18000,detail:'Pink Pixel Shift trail. No extra speed or charge.',color:'#f8adcc'},
+  meridian:{name:'Meridian Compass',slot:'courier',price:3500,detail:'Cardinal direction and upcoming turn in Courier Run. Separate assisted record.'}
 };
 export function tuneFleet(fleet,c){
   for(const spec of fleet){
@@ -39,6 +41,8 @@ export function career(storage,now=()=>Date.now()){
     for(const k of ['cars','owned','highlights'])if(!Array.isArray(c[k]))c[k]=[];
     if(!c.owned.includes(0))c.owned.push(0);
     for(const id of Object.keys(c.tunes))c.tunes[id]=Math.min(3,count(c.tunes[id]));
+    migrateVehicleCatalog(c);
+    c.matchReceipts=Array.isArray(c.matchReceipts)?[...new Set(c.matchReceipts.filter(validReceipt))].slice(-512):[];
     if(!c.routeClaims||typeof c.routeClaims!=='object'||Array.isArray(c.routeClaims))c.routeClaims={};
     c.walletOwned=Array.isArray(c.walletOwned)?c.walletOwned.filter(id=>Object.hasOwn(walletItems,id)):[];
     const savedStyles=c.walletStyles;
@@ -68,15 +72,28 @@ export function career(storage,now=()=>Date.now()){
       const data=read(),c=data.career;
       if(!/^[a-z0-9_-]+$/i.test(id)||id in Object.prototype)return false;
       if(kind==='tune'){
-        const level=c.tunes[id]||0,price=tunePrices[level];
-        if(level!==expected||!price||price>data.credits)return false;
+        const level=c.tunes[id]||0,price=vehicleTunePrice(id,level);
+        if(!ownsVehicle(c,id)||level!==expected||!price||price>data.credits)return false;
+        data.credits-=price;c.tunes[id]=level+1;
+      }else if(kind==='plane-tune'){
+        const level=c.tunes[id]||0,price=planeTunePrices[level];
+        if(!['viper','a10','f16','f22','su57'].includes(id)||level!==expected||!price||price>data.credits)return false;
         data.credits-=price;c.tunes[id]=level+1;
       }else if(kind==='weapon'){
-        const price=c.kits[id]?0:150;
+        const price=c.kits[id]?0:armoryKitPrice;
         if(price!==expected||price>data.credits)return false;
         data.credits-=price;c.kits[id]={...attachments};c.starter=id;
-      }else if(kind==='car'||kind==='plane')c.fleet[kind]=id;
+      }else if(kind==='car'){
+        if(!ownsVehicle(c,id))return false;
+        c.vehicleSelected=id;c.fleet.car=baseVehicle(id);
+      }else if(kind==='plane')c.fleet.plane=id;
       else return false;
+      return commit(data);
+    },
+    buyVehicle(id,quote){
+      const data=read(),c=data.career,price=vehiclePrice(id);
+      if(price===null||price!==quote||ownsVehicle(c,id)||data.credits<price)return false;
+      data.credits-=price;c.vehiclesOwned.push(id);
       return commit(data);
     },
     equip(index){
@@ -116,6 +133,13 @@ export function career(storage,now=()=>Date.now()){
     },
     award(amount,event){
       const data=read(),c=data.career;
+      const official=event.receipt!==undefined;
+      if(official){
+        amount=matchCredits(event);
+        if(!amount||c.matchReceipts.includes(event.receipt))return {data,total:0,xp:0,bonus:0};
+        c.matchReceipts.push(event.receipt);
+        c.matchReceipts=c.matchReceipts.slice(-512);
+      }
       const race=event.mode==='race',won=event.rank===1;
       const xp=40+(won?80:0)+count(event.kills)*5;
       c.xp+=xp;c.seasonXP+=xp;
@@ -133,10 +157,11 @@ export function career(storage,now=()=>Date.now()){
         c.matches++;c.kills+=count(event.kills);
         c.bestRank=Math.min(c.bestRank||30,event.rank);
       }
-      const bonus=(++c.daily===2?75:0)+(++c.weekly===10?350:0)+(event.cup?250:0);
+      const bonusEligible=!official||race||amount>=1000;
+      const bonus=bonusEligible?(++c.daily===2?250:0)+(++c.weekly===10?1250:0)+(event.cup?500:0):0;
       const total=count(amount)+bonus;
       data.credits+=total;
-      c.highlights.unshift((race?event.track+' · '+event.discipline:'Island')+' · #'+event.rank+' · +'+total+' CR');
+      c.highlights.unshift((race?event.track+' · '+event.discipline:'Island')+' · #'+event.rank+' · +'+formatCredits(total));
       c.highlights.length=Math.min(5,c.highlights.length);
       commit(data);
       return {data,total,xp,bonus};
@@ -145,7 +170,7 @@ export function career(storage,now=()=>Date.now()){
 }
 export const signalColor = () => document.body.style.getPropertyValue('--trim') || finishes[0][2];
 export function syncWalletBalance(credits){
-  const balance=credits.toLocaleString();
+  const balance=formatCredits(credits).slice(0,-3);
   document.getElementById('credits').textContent=balance;
   for(const label of document.querySelectorAll('[data-wallet-balance]'))label.textContent=balance;
 }
@@ -168,7 +193,12 @@ export function awardNeighborhoodCredits(mode,score){
 export function installCareer(){
   const $=id=>document.getElementById(id);
   const panel=$('career');
-  let service;
+  let service,paidActionUnlock=0;
+  function lockButton(button,unavailable){
+    const wait=Math.max(0,paidActionUnlock-performance.now());
+    button.disabled=unavailable||wait>0;
+    if(wait&&!unavailable)setTimeout(()=>{if(button.isConnected)button.disabled=false;},Math.ceil(wait));
+  }
   function walletHeader(){
     const header=document.createElement('header');header.className='wallet-head';
     const title=document.createElement('h2');title.textContent='World wallet';title.id='wallet-heading';title.tabIndex=-1;
@@ -181,10 +211,19 @@ export function installCareer(){
     panel.replaceChildren();
     const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;panel.append(el);return el;};
     walletHeader();
-    const balance=add('p',data.credits.toLocaleString()+' CR');balance.id='wallet-total';
-    add('p','One balance across modes on this browser. Earn credits in Racing, Battle Royale and Neighborhood routes.');
+    const balance=add('p',formatCredits(data.credits));balance.id='wallet-total';balance.className='wallet-amount';
+    add('p','Use Credits in the Garage for cars, upgrades and editions. Your balance stays in this browser.');
+    add('h3','Earn credits');
+    const earn=document.createElement('ul');earn.className='wallet-earn';
+    for(const source of ['Racing: 1,000 CR for a full finish; 800 CR for short solo runs. Up to 250 CR extra for placement.',
+      'Battle Royale: 1,000 CR for a played match; 400 CR for some early losses. Earn bonuses for placement and eliminations.',
+      'Neighborhood routes: one-time achievements. Workshop campaigns: cleared stages and medals.',
+      'Leaving early, failed race events and practice do not pay.']){
+      const entry=document.createElement('li');entry.className='wallet-earn-row';entry.textContent=source;earn.append(entry);
+    }
+    panel.append(earn);
     const message=add('p','');message.role='status';message.id='wallet-receipt';
-    add('h3','Signal finishes');
+    add('h3','Signal finishes').dataset.creditKind='cosmetics';
     add('p','Change your dash, route beacon and pause badge. Finishes don’t affect performance.');
     const swatches=add('div','');swatches.className='wallet-finishes';
     finishes.forEach(([name,price,color],i)=>{
@@ -194,33 +233,35 @@ export function installCareer(){
       chip.style.setProperty('--signal-color',color);
       const label=document.createElement('span');label.textContent=name;
       const priceTag=document.createElement('small');
-      priceTag.textContent=i===c.skin?'Equipped':owned?'Equip':i===4?'Season reward':price+' CR';
+      priceTag.textContent=i===c.skin?'Equipped':owned?'Equip':i===4?'Season reward':formatCredits(price);
       b.append(chip,label,priceTag);swatches.append(b);
-      b.disabled=i===c.skin||(!owned&&(i===4||data.credits<price));
-      b.onclick=()=>{try{
+      lockButton(b,i===c.skin||(!owned&&(i===4||data.credits<price)));
+      b.onclick=()=>{if(b.disabled||performance.now()<paidActionUnlock)return;try{
         const next=service.equip(i);
         if(!next){message.textContent='The balance changed. Reopen the wallet to refresh.';return;}
+        if(!owned&&price)paidActionUnlock=performance.now()+650;
         render(next);
         $('wallet-heading').focus();
-        $('wallet-receipt').textContent=owned?name+' equipped.':name+' unlocked and equipped for '+price+' CR.';
+        $('wallet-receipt').textContent=owned?name+' equipped.':name+' unlocked and equipped for '+formatCredits(price)+'.';
       }catch{message.textContent='Could not save this finish.';}};
     });
-    add('h3','Garage styles & gear');
+    add('h3','Garage styles & gear').dataset.creditKind='cosmetics';
     const gear=add('div','');gear.className='wallet-gear';
     for(const [id,item] of Object.entries(walletItems)){
       const owned=c.walletOwned.includes(id),equipped=c.walletStyles[item.slot]===id,price=owned?0:item.price;
       const card=document.createElement('div'), name=document.createElement('strong'), detail=document.createElement('span');
       const b=document.createElement('button');b.type='button';b.dataset.walletItem=id;b.id='wallet-item-'+id;
       name.textContent=item.name;detail.textContent=item.detail;
-      b.textContent=equipped?'Remove':owned?'Equip':price+' CR';
-      b.setAttribute('aria-label',item.name+': '+(equipped?'Remove':owned?'Equip':'Unlock for '+price+' credits'));
-      b.disabled=price>data.credits;
-      b.onclick=()=>{try{
+      b.textContent=equipped?'Remove':owned?'Equip':formatCredits(price);
+      b.setAttribute('aria-label',item.name+': '+(equipped?'Remove':owned?'Equip':'Unlock for '+formatCredits(price)));
+      lockButton(b,price>data.credits);
+      b.onclick=()=>{if(b.disabled||performance.now()<paidActionUnlock)return;try{
         const next=service.orderWalletItem(id,price);
         if(!next){message.textContent='The balance changed. Reopen the wallet to refresh.';return;}
+        if(price)paidActionUnlock=performance.now()+650;
         render(next);
         panel.querySelector('[data-wallet-item="'+id+'"]').focus();
-        $('wallet-receipt').textContent=equipped?item.name+' removed.':owned?item.name+' equipped.':item.name+' unlocked for '+price+' CR.';
+        $('wallet-receipt').textContent=equipped?item.name+' removed.':owned?item.name+' equipped.':item.name+' unlocked for '+formatCredits(price)+'.';
       }catch{message.textContent='Could not save this purchase.';}};
       card.append(name,b,detail);gear.append(card);
     }
@@ -229,7 +270,7 @@ export function installCareer(){
     add('p',c.matches+' drops · '+c.kills+' eliminations · Best '+(c.bestRank?'#'+c.bestRank:'—'));
     add('p',c.races+' races · '+c.podiums+' podiums · '+c.cups+' cups');
     add('h3','Finish events  /  UTC');
-    add('p','Today '+Math.min(2,c.daily)+'/2 (+75 CR) · This week '+Math.min(10,c.weekly)+'/10 (+350 CR)');
+    add('p','Today '+Math.min(2,c.daily)+'/2 (+250 CR) · This week '+Math.min(10,c.weekly)+'/10 (+1,250 CR)');
     add('p','Season '+Math.min(1200,c.seasonXP)+'/1200 XP · Champion finish');
     add('h3','Garage & armory');
     add('p',Object.values(c.tunes).reduce((a,b)=>a+b,0)+' upgrades · '+Object.keys(c.kits).length+' weapon kits');
@@ -263,8 +304,9 @@ export function installCareer(){
     try{
       const result=service.award(amount,event);
       render(result.data);
-      const bonus=result.bonus?' ('+amount+' + '+result.bonus+' bonus)':'';
-      return '+'+result.total+' CR'+bonus+' · +'+result.xp+' XP';
+      if(!result.total)return '+0 CR';
+      const bonus=result.bonus?' (includes '+formatCredits(result.bonus)+' bonus)':'';
+      return '+'+formatCredits(result.total)+bonus+' · +'+result.xp+' XP';
     }catch{return 'Progress could not be saved';}
   };
 }

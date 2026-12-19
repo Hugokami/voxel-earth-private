@@ -8,41 +8,41 @@ function fixture(credits){
   return {storage,service:career(storage),db};
 }
 test('upgrades use current wallet, reject stale quotes and cap after three levels',()=>{
-  const {service,storage}=fixture(650);
+  const {service,storage}=fixture(9600);
   const other=career(storage);
-  assert.ok(service.order('tune','car',0));
-  assert.equal(other.order('tune','car',0),false);
-  for(const n of [1,2])assert.ok(other.order('tune','car',n));
-  assert.equal(service.order('tune','car',3),false);
+  assert.ok(service.order('tune','ferrari458',0));
+  assert.equal(other.order('tune','ferrari458',0),false);
+  for(const n of [1,2])assert.ok(other.order('tune','ferrari458',n));
+  assert.equal(service.order('tune','ferrari458',3),false);
   const data=service.load();
   assert.equal(data.credits,0);
   assert.deepEqual(data.levels.train,[1]);
-  const specs=[{id:'car',topSpeed:100,accel:10,statAcc:80}];
+  const specs=[{id:'ferrari458',topSpeed:100,accel:10,statAcc:80}];
   for(let i=0;i<2;i++)tuneFleet(specs,data.career);
   assert.equal(specs[0].topSpeed,106);
   assert.equal(specs[0].accel,11.5);
 });
 test('starter kit charges once, survives rewards, reload and trim changes',()=>{
-  const {service,storage}=fixture(149);
-  assert.equal(service.order('weapon','akm',150),false);
+  const {service,storage}=fixture(7499);
+  assert.equal(service.order('weapon','akm',0),false);
   service.award(151,{mode:'br',kills:0,rank:3});
-  service.order('weapon','akm',150,{scope:'red_dot'});
-  assert.equal(service.order('weapon','akm',150),false);
+  service.order('weapon','akm',4500,{scope:'red_dot'});
+  assert.equal(service.order('weapon','akm',4500),false);
   service.order('weapon','akm',0,{scope:'scope_4x'});
   service.order('plane','viper');
   service.equip(1);
   service.award(250,{mode:'race',rank:1,car:'A',track:'B',discipline:'C',time:42,complete:true});
   const data=career(storage).load();
-  assert.equal(data.credits,325);
+  assert.equal(data.credits,650);
   assert.equal(data.career.kits.akm.scope,'scope_4x');
   assert.equal(data.career.starter,'akm');
   assert.equal(data.career.fleet.plane,'viper');
   assert.equal(data.career.skin,1);
 });
 test('failed write leaves previous balance and inventory intact',()=>{
-  const {service,storage,db}=fixture(200),before=db.get(key);
+  const {service,storage,db}=fixture(5000),before=db.get(key);
   storage.setItem=()=>{throw Error('Quota');};
-  assert.throws(()=>service.order('weapon','akm',150));
+  assert.throws(()=>service.order('weapon','akm',4500));
   assert.equal(db.get(key),before);
 });
 
@@ -65,13 +65,13 @@ test('route rewards credit only first medal and the improvement delta, with a si
   assert.deepEqual(service.load().levels.train,[1]);
 });
 test('wallet purchases validate prices, persist equip, and never double-charge',()=>{
-  const {service,storage}=fixture(280);
+  const {service,storage}=fixture(11000);
   assert.equal(service.orderWalletItem('__proto__',0),false);
   assert.equal(service.orderWalletItem('dockrunner',0),false);
-  assert.deepEqual(service.orderWalletItem('dockrunner',185).career.walletStyles,{car:'dockrunner'});
-  assert.equal(career(storage).orderWalletItem('dockrunner',185),false);
-  assert.equal(service.orderWalletItem('survey',220),false);
-  assert.equal(service.orderWalletItem('meridian',95).credits,0);
+  assert.deepEqual(service.orderWalletItem('dockrunner',7500).career.walletStyles,{car:'dockrunner'});
+  assert.equal(career(storage).orderWalletItem('dockrunner',7500),false);
+  assert.equal(service.orderWalletItem('survey',8000),false);
+  assert.equal(service.orderWalletItem('meridian',3500).credits,0);
   assert.deepEqual(service.orderWalletItem('dockrunner',0).career.walletStyles,{courier:'meridian'});
   assert.deepEqual(career(storage).orderWalletItem('dockrunner',0).career.walletStyles,{car:'dockrunner',courier:'meridian'});
   const settled=service.award(50,{mode:'br',rank:3,kills:0});
