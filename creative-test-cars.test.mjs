@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import {creativeCarOffers,creativeCarSpec} from './js/creative-test-cars.js';
-import {canSelectFleetVehicle,ownsVehicle,soloVehicleSpec,fleetVehicleLabel,vehicleCatalog} from './js/economy-rules.js';
+import {canSelectFleetVehicle,equippedVehicleId,ownsVehicle,soloVehicleSpec,fleetVehicleLabel,vehicleCatalog} from './js/economy-rules.js';
 import {PHANTOM_SPEC} from './js/phantom-spec.js';
 import {appearancePaintHex,equippedVehicleAppearance,stockAppearance} from './js/vehicle-appearance.js';
 
@@ -21,7 +21,7 @@ function runtime(){
   const requests=[],notices=[],writes=[];
   const actor={fallback:{visible:true},body:{add(){},remove(){}}};
   const bridge=createContext({state,vehicles:{car:actor},PHANTOM_SPEC,creativeCarOffers,creativeCarSpec,vehicleCatalog,
-    canSelectFleetVehicle,ownsVehicle,soloVehicleSpec,fleetVehicleLabel,savedCarOwnership:()=>kit,
+    canSelectFleetVehicle,equippedVehicleId,ownsVehicle,soloVehicleSpec,fleetVehicleLabel,savedCarOwnership:()=>kit,
     activeCarIdx:1,savedKit:()=>{writes.push('save');return kit;},
     creativeSandbox:{active:true,jetpack:{active:false}},savedWorldPlaying:()=>false,sandboxSession:false,ruralWorld:false,activeCustomMap:null,
     riding:null,creativeTowerLiftTerrain:false,creativeTowerLift:null,getBlock:()=>0,isSolid:()=>true,getFloorUnder:()=>21,B:{WATER:7},
@@ -45,8 +45,10 @@ function runtime(){
 test('Creative trials include every catalog offer; locked Editions ignore dormant upgrades and use explicit paint',()=>{
   const {run,kit}=runtime();
   const offers=Array.from(run('CREATIVE_CAR_FLEET'));
-  assert.deepEqual(offers.map(x=>x.id),['ferrari458','porsche911','mclaren','aventador','conceptx','eclipse','phantom']);
+  assert.deepEqual(offers.map(x=>x.id),['ferrari458','porsche911','mclaren','mclarenGold','aventador','conceptx','eclipse','phantom']);
   const find=id=>offers.find(x=>x.id===id),eclipse=find('eclipse'),base=find('conceptx');
+  assert.equal(find('mclarenGold').stock,find('mclaren').stock);
+  assert.equal(find('mclarenGold').paint,vehicleCatalog.mclarenGold.paint);
   assert.equal(eclipse.stock,base.stock);
   assert.equal(eclipse.name,vehicleCatalog.eclipse.name);
   assert.equal(eclipse.paint,vehicleCatalog.eclipse.paint);

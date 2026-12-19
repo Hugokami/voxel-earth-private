@@ -57,7 +57,7 @@ import { reticle, getAimSensitivity, setAimSensitivity } from './reticle.js';
 import { createBrFrameBudget, createBrPressBuffer } from './br-frame-pacing.js';
 import { stick } from './challenge-rules.js';
 import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
-import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
+import {soloVehicleSpec,ownsVehicle,vehicleCatalog,equippedVehicleId,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
 import {creativeCarOffers,creativeCarSpec,garageCreativeTrialRoute} from './creative-test-cars.js';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
 import {creativeApronCarStepY} from './creative-apron-car-step.js';
@@ -1891,7 +1891,7 @@ async function equipCarSpec(idx, paintHex = null,allowSoloTune=true,readOnly=fal
   brMatch?.releaseDriverCar();
   activeCarIdx=index;
   const spec=allowSoloTune&&stock.id!=='phantom'&&sandboxSession&&!ruralWorld&&!activeCustomMap?soloVehicleSpec(stock,kit):stock;
-  const edition=stock.id==='conceptx'&&kit.vehicleSelected==='eclipse'&&ownsVehicle(kit,'eclipse');
+  const selectedOffer=equippedVehicleId(stock,kit)??stock.id;
   const c=vehicles.car;
   if(creativeTrialOffer){creativeTrialOffer=null;clearCarModel(c);c.fallback.visible=true;}
   c.spec=spec;c.name=fleetVehicleLabel(stock,kit);c.nitro=spec.nitroCap;
@@ -1899,8 +1899,8 @@ async function equipCarSpec(idx, paintHex = null,allowSoloTune=true,readOnly=fal
   try{
     const m=await loadCachedGLB(spec.url,spec.targetLen||4.65,spec.yawOffset||0,current);
     if(!m||!current())return false;
-    const appearance=equippedVehicleAppearance(kit,edition?'eclipse':stock.id);
-    installCarModel(c,m,spec.id,edition?vehicleCatalog.eclipse.paint:paintHex??appearancePaintHex(appearance),appearance);
+    const appearance=equippedVehicleAppearance(kit,selectedOffer);
+    installCarModel(c,m,spec.id,vehicleCatalog[selectedOffer]?.paint??paintHex??appearancePaintHex(appearance),appearance);
   }catch(error){
     console.warn('Car GLB fallback:',error);
     if(!current())return false;

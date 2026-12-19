@@ -4,11 +4,13 @@ export const vehicleCatalog=Object.freeze({
   ferrari458:{name:"Ferrari 458 Italia",price:0,tuneBasis:12000},
   porsche911:{name:"Porsche 911 GT3",price:15000},
   mclaren:{name:"McLaren P1",price:55000},
+  mclarenGold:{name:"McLaren P1 Gold Edition",base:"mclaren",price:55000,paint:0xf59e0b},
   aventador:{name:"Lamborghini Aventador",price:100000},
   conceptx:{name:"Hyper Concept X",price:180000},
   eclipse:{name:"Eclipse Concept X",base:"conceptx",price:300000,paint:0xb797f2},
   phantom:{name:"Phantom",price:500000}
 });
+export const collectorVehicleOffers=baseId=>Object.entries(vehicleCatalog).filter(([,offer])=>offer.base===baseId);
 const known=id=>typeof id==="string"&&Object.hasOwn(vehicleCatalog,id);
 const amount=n=>Number.isSafeInteger(n)&&n>=0?n:0;
 const digits=new Intl.NumberFormat("en-US");

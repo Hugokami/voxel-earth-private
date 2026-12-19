@@ -31,7 +31,7 @@ export const stockAppearance=Object.freeze({paint:'crimson',rims:'factory',strip
 export const appearanceOption=id=>byId.get(id);
 export function appearanceSlotAllowed(vehicleId,slot){
   return typeof vehicleId==='string'&&Object.hasOwn(vehicleCatalog,vehicleId)&&slots.includes(slot)&&
-    vehicleId!=='phantom'&&!(vehicleId==='eclipse'&&slot==='paint');
+    vehicleId!=='phantom'&&!(Number.isInteger(vehicleCatalog[vehicleId].paint)&&slot==='paint');
 }
 export function ownsAppearance(kit,id){
   const option=appearanceOption(id);

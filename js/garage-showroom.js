@@ -1,5 +1,5 @@
 import {career,savedKit,savedCarOwnership,syncWalletBalance,armoryKitPrice,planeTunePrices} from './career.js';
-import {vehicleCatalog,vehiclePrice,vehicleTunePrice,ownsVehicle,formatCredits} from './economy-rules.js';
+import {collectorVehicleOffers,vehicleCatalog,vehiclePrice,vehicleTunePrice,ownsVehicle,formatCredits} from './economy-rules.js';
 import {ProfileGeometry} from './profile-geometry.js';
 import {appearanceOptions,appearanceOption,appearancePaintHex,equippedVehicleAppearance,stockAppearance} from './vehicle-appearance.js';
 import {garageAppearanceModel,renderGarageAppearance} from './garage-appearance-controls.js';
@@ -72,12 +72,9 @@ export function createGarageShowroom({
   let garTab = 'car', garIdx = 0, garYaw = 0.55, garPitch = 0.24;
   let garDrag = false, garLastX = 0, garLastY = 0, garRaf = 0, garLoadSeq = 0;
   const saved=savedKit();
-  const garageCars=carFleet.map((spec,baseIndex)=>({...spec,baseIndex}));
-  const concept=garageCars.find(spec=>spec.id==='conceptx');
-  if(concept){
-    const index=garageCars.findIndex(spec=>spec.id==='phantom');
-    garageCars.splice(index<0?garageCars.length:index,0,{...concept,id:'eclipse',name:vehicleCatalog.eclipse.name});
-  }
+  const garageCars=carFleet.flatMap((spec,baseIndex)=>[
+    {...spec,baseIndex},...collectorVehicleOffers(spec.id).map(([id,offer])=>({...spec,baseIndex,id,name:offer.name}))
+  ]);
   const fleetTab=document.getElementById('gar-tab-car');
   if(fleetTab)fleetTab.textContent='SUPERCARS ('+garageCars.length+')';
   let activeCarIdx=Math.max(0,garageCars.findIndex(x=>x.id===saved.vehicleSelected));
@@ -539,7 +536,7 @@ export function createGarageShowroom({
 
     items.forEach((it, idx) => {
       const card = document.createElement('div');
-      card.className = 'gar-card' + (idx === garIdx ? ' active' : '') + (['eclipse','phantom'].includes(it.id)?' garage-edition':'');
+      card.className = 'gar-card' + (idx === garIdx ? ' active' : '') + ((it.id==='phantom'||vehicleCatalog[it.id]?.base)?' garage-edition':'');
       if(it.id){card.dataset.vehicleId=it.id;card.dataset.owned=String(it.owned);}
       card.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;">

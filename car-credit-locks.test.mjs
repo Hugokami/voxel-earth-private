@@ -58,6 +58,24 @@ test('Eclipse remains separately owned and shares its chassis only while equippe
   assert.equal(canSelectFleetVehicle(spec('conceptx'),service.order('car','ferrari458').career),false);
 });
 
+
+test('McLaren Gold Edition is independent of the existing car and shares stock pace',()=>{
+  const {service}=fixture({credits:110000});
+  const id='mclarenGold', price=vehicleCatalog[id].price;
+  const before=service.load().career;
+  assert.equal(ownsVehicle(before,id),false);
+  assert.equal(service.order('car',id),false);
+  assert.equal(service.buyVehicle(id,price).credits,110000-price);
+  assert.equal(service.buyVehicle(id,price),false);
+  assert.equal(ownsVehicle(service.load().career,'mclaren'),false);
+  const selected=service.order('car',id).career;
+  assert.equal(selected.fleet.car,'mclaren');
+  assert.equal(equippedVehicleId(spec('mclaren'),selected),id);
+  assert.equal(fleetVehicleLabel(spec('mclaren'),selected),'McLaren P1 Gold Edition');
+  assert.equal(service.order('car','mclaren'),false);
+  assert.equal(canSelectFleetVehicle(spec('mclaren'),service.order('car','ferrari458').career),false);
+});
+
 test('live personal read notices purchases without writing from HUD checks',t=>{
   const {storage,data,writes}=fixture({credits:15000});
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
