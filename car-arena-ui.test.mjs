@@ -413,3 +413,12 @@ test('dedicated Deck styles are loaded, preserve native Arena controls and separ
   assert.match(deployment,/'car-arena-hud\.css'/);
   assert.doesNotMatch(deck,/#car-nitro|\.mode-br|\.mode-race|\.mode-creative/);
 });
+
+test('Arena chrome stays neutral and the touch joystick is an outlined transparent ring',()=>{
+  const deck=readFileSync(new URL('./car-arena-hud.css',import.meta.url),'utf8');
+  assert.match(deck,/--arena-deck-surface:#101010ad/);
+  assert.match(deck,/body\.mode-car-arena #touch-joy \{[\s\S]*?border-radius:50%;[\s\S]*?background:transparent;box-shadow:none/);
+  assert.match(deck,/#car-arena-guard:not\(\[hidden\]\) \{[\s\S]*?color:var\(--arena-deck-gold\)/);
+  assert.match(deck,/\[data-charge=primed\] \.arena-recharge i \{background:var\(--arena-deck-gold\)/);
+  assert.doesNotMatch(deck,/background:\s*#(?:101e26|21343d|1b2b34|443927)/);
+});
