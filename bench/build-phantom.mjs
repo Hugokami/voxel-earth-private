@@ -4,18 +4,21 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const unit=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d);};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-const [PAINT,FACET,CARBON,GLASS,VIOLET,LAMP,TIRE,RIM]=Array.from({length:8},(_,i)=>i);
+const [PAINT,FACET,CARBON,GLASS,VIOLET,LAMP,TIRE,RIM,SEAT,DIAL]=Array.from({length:10},(_,i)=>i);
 const materials=[
   ['Phantom_ObsidianBody',[.033,.041,.081],.55,.27],
   ['Phantom_SweptIndigo',[.081,.057,.168],.48,.32],
   ['Phantom_Carbon',[.023,.027,.040],.12,.73],
-  ['Phantom_SmokedCanopy',[.047,.064,.105],.29,.17],
+  ['Phantom_SmokedCanopy',[.15,.22,.33],.02,.21,null,.32],
   ['Phantom_SpectralViolet',[.37,.085,.72],.18,.38,[.42,.057,.78]],
   ['Phantom_MoonLamp',[.67,.71,1],.15,.32,[.52,.46,.89]],
   ['Phantom_Tyre',[.026,.029,.036],.02,.83],
   ['Phantom_TitaniumRim',[.20,.19,.31],.56,.41],
-].map(([name,color,metallicFactor,roughnessFactor,emissiveFactor])=>({
-  name,pbrMetallicRoughness:{baseColorFactor:[...color,1],metallicFactor,roughnessFactor},...(emissiveFactor?{emissiveFactor}:{}),
+  ['Phantom_OysterUltrasuede',[.29,.24,.44],.03,.77],
+  ['Phantom_DashInstruments',[.31,.61,.66],.08,.44,[.08,.25,.27]],
+].map(([name,color,metallicFactor,roughnessFactor,emissiveFactor,opacity=1])=>({
+  name,pbrMetallicRoughness:{baseColorFactor:[...color,opacity],metallicFactor,roughnessFactor},
+  ...(emissiveFactor?{emissiveFactor}:{}),...(opacity<1?{alphaMode:'BLEND',doubleSided:true}:{}),
 }));
 
 function sculpture(){
@@ -97,9 +100,89 @@ function loft(s,shape,side,roof,base=side){
   ].map(([u,v])=>[x+u,v,z]));
   s.tube(rings,[base,side,side,roof,roof,side,side],side);
 }
-loft(body,[[0,-.91,.60,.62,.67],[0,-.64,.68,.64,.84],[0,-.27,.65,.66,1.13],
-  [0,.12,.64,.67,1.22],[0,.54,.60,.68,1.185],[0,.91,.54,.69,1.03],
-  [0,1.25,.46,.70,.83],[0,1.45,.38,.72,.77]],GLASS,GLASS,CARBON);
+// The glass is one thin analytic skin, split into camera-sortable panes.
+// Where it is nearly edge-on, actual seals and a solid roof carry the silhouette.
+const cabin=[
+  [-.92,.58,.669,.696],[-.73,.647,.674,.829],[-.48,.665,.679,1.004],[-.23,.656,.687,1.152],
+  [.01,.650,.698,1.209],[.31,.636,.715,1.226],[.63,.594,.727,1.168],[.92,.536,.736,1.023],
+  [1.19,.473,.736,.89],[1.40,.395,.736,.786],
+];
+function canopy(section,z){
+  let i=cabin.findIndex(s=>s[0]>=z);
+  if(i<=0)return cabin[i<0?cabin.length-1:0][section];
+  const a=cabin[i-1],b=cabin[i],p=cabin[Math.max(0,i-2)],q=cabin[Math.min(cabin.length-1,i+1)];
+  const dz=b[0]-a[0],t=(z-a[0])/dz,t2=t*t,t3=t2*t;
+  const sa=(b[section]-p[section])/(b[0]-p[0])*dz,sb=(q[section]-a[section])/(q[0]-a[0])*dz;
+  return (2*t3-3*t2+1)*a[section]+(t3-2*t2+t)*sa+(-2*t3+3*t2)*b[section]+(t3-t2)*sb;
+}
+function cabinPoint(z,a){
+  const base=canopy(2,z),crown=canopy(3,z);
+  return [canopy(1,z)*Math.cos(a),base+(crown-base)*Math.sin(a)**.88,z];
+}
+function cabinSample(z,a,offset){
+  const e=.0008,p=cabinPoint(z,a);
+  const along=sub(cabinPoint(z+e,a),cabinPoint(z-e,a));
+  const across=sub(cabinPoint(z,a+e),cabinPoint(z,a-e));
+  const n=unit(cross(across,along));
+  return [p.map((v,i)=>v+n[i]*offset),n];
+}
+function cabinPatch(s,mat,[za,zb,aa,ab,nz,na],offset=0){
+  const rows=Array.from({length:nz+1},(_,i)=>Array.from({length:na+1},(_,j)=>
+    cabinSample(lerp(za,zb,i/nz),lerp(aa,ab,j/na),offset)));
+  for(let i=0;i<nz;i++)for(let j=0;j<na;j++){
+    const [a,an]=rows[i][j],[b,bn]=rows[i][j+1],[c,cn]=rows[i+1][j+1],[d,dn]=rows[i+1][j];
+    s.emit(mat,a,b,c,[an,bn,cn]);s.emit(mat,a,c,d,[an,cn,dn]);
+  }
+}
+const half=Math.PI, edge=.16, roof=.82, front=-.22,rear=.69;
+const pieces=[
+  ['PhantomWindshield',[-.92,front,edge,half-edge,10,16],[0,.92,-.55]],
+  ['PhantomSideGlassR',[front,rear,edge,roof,14,5],[.48,.97,.25]],
+  ['PhantomSideGlassL',[front,rear,half-roof,half-edge,14,5],[-.48,.97,.25]],
+  ['PhantomRearGlass',[rear,1.40,edge,half-edge,9,16],[0,.94,1.05]],
+];
+const panes=pieces.map(([name,patch,center])=>{
+  const pane=sculpture();cabinPatch(pane,GLASS,patch);return {name,pane,center};
+});
+cabinPatch(body,PAINT,[front,rear,roof,half-roof,13,11],.007);
+cabinPatch(body,FACET,[front+.04,rear-.04,1.43,1.71,12,3],.015);
+for(const z of [front,rear])cabinPatch(body,CARBON,[z-.017,z+.019,edge,half-edge,1,16],.016);
+for(const [a,b] of [[edge-.065,edge+.028],[half-edge-.028,half-edge+.065]]){
+  cabinPatch(body,CARBON,[-.91,1.40,a,b,22,1],.012);
+}
+for(const [a,b] of [[roof-.026,roof+.019],[half-roof-.019,half-roof+.026]]){
+  cabinPatch(body,FACET,[front,rear,a,b,13,1],.016);
+}
+for(const [a,b] of [[edge,roof],[half-roof,half-edge]]){
+  cabinPatch(body,CARBON,[.39,.427,a,b,1,5],.015);
+}
+
+// Interior is a low, dark tub with a fascia, separate bucket seats and a left
+// hand wheel. Light upholstery and restrained gauges read through smoke tint.
+loft(body,[[0,-.91,.49,.67,.70],[0,-.71,.53,.67,.783],[0,-.46,.53,.68,.864],
+  [0,-.33,.48,.69,.814]],CARBON,FACET);
+loft(body,[[0,-.25,.10,.68,.75],[0,.051,.108,.68,.80],[0,.61,.091,.69,.799],
+  [0,.85,.087,.70,.774]],CARBON,FACET);
+body.prism(DIAL,0,.86,-.438,.216,.025,.071);
+for(const side of [-1,1]){
+  const x=side*.297;
+  loft(body,[[x,-.14,.168,.70,.771],[x,.03,.196,.70,.795],[x,.28,.199,.70,.801],
+    [x,.49,.162,.70,.769]],FACET,SEAT);
+  loft(body,[[x,.32,.166,.73,.862],[x,.48,.174,.74,1.014],[x,.61,.14,.75,1.119],
+    [x,.73,.102,.76,1.106]],FACET,SEAT);
+  body.prism(CARBON,x,.999,.52,.117,.029,.013);
+  body.prism(DIAL,x*1.30,.842,-.492,.130,.015,.073);
+}
+const hand=[-.33,.929,-.339];
+const spoke=(a,r,d)=>[hand[0]+r*Math.cos(a),hand[1]+r*Math.sin(a),hand[2]+d];
+for(let i=0;i<14;i++){
+  const a=i*Math.PI/7,b=(i+1)*Math.PI/7;
+  body.quad(RIM,spoke(a,.086,.01),spoke(a,.106,.01),spoke(b,.106,.01),spoke(b,.086,.01));
+  body.quad(CARBON,spoke(a,.106,.01),spoke(a,.106,-.014),spoke(b,.106,-.014),spoke(b,.106,.01));
+}
+body.prism(CARBON,hand[0],hand[1]-.009,hand[2]+.009,.156,.017,.028);
+body.prism(RIM,hand[0],hand[1]-.029,hand[2]+.012,.031,.079,.027);
+body.prism(DIAL,hand[0],hand[1]+.009,hand[2]+.031,.039,.015,.011);
 for(const sign of [-1,1]){
   // Narrow swept buttresses and stepped lower diffuser read from behind.
   loft(body,[[sign*.53,.40,.06,.71,.84],[sign*.66,.77,.095,.72,1.045],
@@ -155,10 +238,11 @@ function accessor(array,type,target){
   }
   return accessors.push(options)-1;
 }
-function packed(model,name){
+function packed(model,name,center=null){
   const primitives=Array.from(model.groups,([material,g])=>{
     if(g.v.length/3>=65535)throw Error('Phantom primitive index budget exhausted');
-    return {attributes:{POSITION:accessor(new Float32Array(g.v),'VEC3',34962),
+    const p=new Float32Array(center?g.v.map((v,i)=>v-center[i%3]):g.v);
+    return {attributes:{POSITION:accessor(p,'VEC3',34962),
       NORMAL:accessor(new Float32Array(g.n),'VEC3',34962)},
       indices:accessor(new Uint16Array(g.ix),'SCALAR',34963),material};
   });
@@ -170,6 +254,10 @@ for(const [i,axle] of axles.entries())for(const [side,sign] of [['L',-1],['R',1]
   const j=nodes.length,tag='Wheel'+(i?'Rear':'Front')+side;
   nodes.push({name:tag,translation:[sign*axle.x,axle.r,axle.z],children:[j+1]},
     {name:tag+'Visual',mesh:1,...(sign<0?{rotation:[0,1,0,0]}:{}),...(i?{scale:[1,axle.r/.348,axle.r/.348]}:{})});
+}
+for(const {name,pane,center} of panes){
+  const mesh=meshes.push(packed(pane,name,center))-1;
+  nodes[0].children.push(nodes.push({name,mesh,translation:center})-1);
 }
 const doc={asset:{version:'2.0',generator:'Voxel Earth Phantom sculpt'},
   extras:{model:'Phantom',front:'-Z',up:'+Y',wheelRollAxis:'X',donor:'Quaternius Cars Pack / SportsCar2, CC0 1.0',donorSHA256:donor.sha256},
@@ -184,5 +272,6 @@ const header=Buffer.alloc(12);
 header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);header.writeUInt32LE(12+chunks[0].length+chunks[1].length,8);
 const out=Buffer.concat([header,...chunks]);
 const triangles=(s)=>Array.from(s.groups.values()).reduce((n,g)=>n+g.ix.length/3,0);
-console.log({bytes:out.length,triangles:triangles(body)+4*triangles(wheel),draws:body.groups.size+4*wheel.groups.size});
+console.log({bytes:out.length,triangles:triangles(body)+4*triangles(wheel)+panes.reduce((sum,x)=>sum+triangles(x.pane),0),
+  draws:body.groups.size+4*wheel.groups.size+panes.length});
 writeFileSync(new URL('../assets/models/car_phantom.glb',import.meta.url),out);

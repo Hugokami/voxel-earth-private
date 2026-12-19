@@ -2,7 +2,10 @@
 
 The game-ready model is assets/models/car_phantom.glb. The body, canopy,
 split rear fins, violet strips and all materials were authored for Voxel
-Earth. There are no external textures or required glTF extensions. Nose −Z,
+Earth. The four curved smoke-glass panes use standard glTF alpha blending
+with independent sort centers and no transmission pass. The dash and bucket
+seats are real meshes. There are no external textures or required glTF
+extensions. Nose −Z,
 up +Y, wheel spin axis X. Use model length 4.9 and yaw offset 0. The four
 independent pivots are WheelFrontL, WheelFrontR, WheelRearL and WheelRearR.
 
