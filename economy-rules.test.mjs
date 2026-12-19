@@ -90,7 +90,7 @@ test('Garage ownership, equip and per-vehicle tunes never charge twice, and comp
 });
 
 test('approved car prices format exactly and no complete tuning path costs more than the car',()=>{
-  assert.deepEqual(Object.keys(vehicleCatalog).map(vehiclePrice),[0,15000,55000,55000,100000,180000,300000,500000]);
+  assert.deepEqual(Object.keys(vehicleCatalog).map(vehiclePrice),[0,15000,55000,75000,100000,180000,300000,500000]);
   for(const [id,car] of Object.entries(vehicleCatalog)){
     const costs=[0,1,2].map(i=>vehicleTunePrice(id,i));
     assert.ok(costs.every(n=>n>0&&n<(car.tuneBasis??car.price)));

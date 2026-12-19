@@ -62,6 +62,8 @@ test('Eclipse remains separately owned and shares its chassis only while equippe
 test('McLaren Gold Edition is independent of the existing car and shares stock pace',()=>{
   const {service}=fixture({credits:110000});
   const id='mclarenGold', price=vehicleCatalog[id].price;
+  assert.equal(price,75000);
+  assert.ok(price>vehicleCatalog.mclaren.price);
   const before=service.load().career;
   assert.equal(ownsVehicle(before,id),false);
   assert.equal(service.order('car',id),false);
