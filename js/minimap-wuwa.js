@@ -307,6 +307,13 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
     const tank = availableTank(br);
     if (tankPin && tankPin.hidden === Boolean(tank)) tankPin.hidden = !tank;
     if (br?.active) {
+      if(br.jetpackStash){
+        const [x,y]=toF(br.jetpackStash.x,br.jetpackStash.z);
+        fullCtx.fillStyle='#fff3cc';
+        fullCtx.fillRect(x-4,y-4,3,8);fullCtx.fillRect(x+1,y-4,3,8);
+        fullCtx.fillStyle='#05090de0';fullCtx.fillText('JETPACK',x+1,y+17);
+        fullCtx.fillStyle='#fff3cc';fullCtx.fillText('JETPACK',x,y+16);
+      }
       if(br.delivery){
         const [x,y]=toF(br.delivery.x,br.delivery.z);
         fullCtx.fillStyle='#ffda57';fullCtx.fillRect(x-5,y-5,10,10);fullCtx.fillText('SUPPLY',x,y+18);

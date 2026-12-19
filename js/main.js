@@ -1,3 +1,4 @@
+import {stepBrJetpack} from './br-jetpack.js';
 import {createCreativeBlastFx} from './creative-blast-fx.js';
 import {renderedMuzzle} from './rendered-muzzle.js';
 import {furnish} from './room-details.js';
@@ -3843,9 +3844,11 @@ function updateFoot(dt) {
   state.sneaking = !state.flyMode && (keys.ShiftLeft || keys.ShiftRight || keys.KeyC || state.slideTimer > 0);
   if (fwd <= 0.1) state.sprinting = false;
   const sprinting = (!ruralWorld||(!needs.exhausted&&needs.food>0))&&!state.sneaking && (keys.ControlLeft || keys.ControlRight || state.sprinting);
-  const jp = brMatch?.active && brMatch.phase === 'combat' ? brMatch.loadout?.jetpack : (creativeSandbox?.active ? creativeSandbox.jetpack : null);
+  const brOnFoot = brMatch?.active && brMatch.phase === 'combat';
+  const jp = brOnFoot ? brMatch.loadout?.jetpack : (creativeSandbox?.active ? creativeSandbox.jetpack : null);
   const explorer=state.gameMode==='survival'?survivalStats.speed*(performance.now()<(state.chillUntil||0)?.68:1):1;
   const spd=(state.sneaking?2.8:sprinting?9.8:5.8)*(state.flyMode?2.2:fieldLife.speed)*explorer*(jp?.active ? 1.55 : 1);
+  if(brOnFoot&&jp)jp.active=false;
   const badge = document.getElementById('mc-state-badge');
   if (badge) {
     if (state.flyMode) { badge.style.display = 'inline'; badge.textContent = 'FLIGHT'; badge.style.color = '#e5a93c'; }
@@ -3912,24 +3915,35 @@ function updateFoot(dt) {
     state.vy -= (activeRealm?.id==='void'?12:26) * dt;
     if ((keys.Space || touchState.up) && state.onGround) { state.vy = getBlock(state.px,state.py-.1,state.pz)===B.SLIME?14:8.6; state.onGround = false; }
     if (jp?.equipped) {
-      const wantJet = (keys.KeyQ || touchState.jetpack || (!state.onGround && (keys.Space || touchState.up))) && jp.fuel > 1;
+      const dedicatedJet=Boolean(keys.KeyQ||touchState.jetpack);
+      const wantJet=(dedicatedJet||(!state.onGround&&(keys.Space||touchState.up)))&&jp.fuel>1;
       const ceilY = (activeCustomMap?.maxY ?? 90) + 38;
-      if (wantJet && state.py < ceilY) {
+      const firing=brOnFoot?stepBrJetpack(jp,{dt,requested:dedicatedJet,grounded:state.onGround,canLift:state.py<ceilY}):wantJet&&state.py<ceilY;
+      if (firing) {
         jp.active = true;
-        jp.fuel = Math.max(0, jp.fuel - 24 * dt);
-        jp.regenDelay = 0.65;
+        if(!brOnFoot){jp.fuel=Math.max(0,jp.fuel-24*dt);jp.regenDelay=.65;}
         state.vy = Math.min(10.5, Math.max(state.vy + 42 * dt, 4.5));
         state.onGround = false;
         if (Math.random() < 0.6) spawnParticle(state.px, state.py + 0.85, state.pz, (Math.random() - 0.5) * 2.2, -3.5, (Math.random() - 0.5) * 2.2, 0.35, 0.35);
       } else {
         jp.active = false;
-        jp.regenDelay = Math.max(0, (jp.regenDelay || 0) - dt);
-        if (jp.regenDelay <= 0) jp.fuel = Math.min(jp.maxFuel || 100, jp.fuel + (state.onGround ? 28 : 12) * dt);
+        if(!brOnFoot){
+          jp.regenDelay = Math.max(0, (jp.regenDelay || 0) - dt);
+          if (jp.regenDelay <= 0) jp.fuel = Math.min(jp.maxFuel || 100, jp.fuel + (state.onGround ? 28 : 12) * dt);
+        }
         if (state.vy < -9.5) state.vy = -9.5;
       }
-      badge.style.display = 'inline';
-      badge.textContent = jp.active ? `JETPACK ${Math.round(jp.fuel)}%` : `JETPACK READY (${Math.round(jp.fuel)}%)`;
-      badge.style.color = '#22d3ee';
+      if(brOnFoot){
+        if(badge && (jp.active||jp.exhausted)){
+          badge.style.display='inline';
+          badge.textContent=jp.active?'JETPACK IN FLIGHT':state.onGround?(dedicatedJet?'RELEASE JET TO RECHARGE':'JETPACK RECHARGING'):'LOW FUEL · LAND TO RECHARGE';
+          badge.style.color=jp.exhausted?'#ffd687':'#f7f1e6';
+        }
+      }else if(badge){
+        badge.style.display = 'inline';
+        badge.textContent = jp.active ? `JETPACK ${Math.round(jp.fuel)}%` : `JETPACK READY (${Math.round(jp.fuel)}%)`;
+        badge.style.color = '#22d3ee';
+      }
     }
   }
 

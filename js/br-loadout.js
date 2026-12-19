@@ -158,7 +158,8 @@ export function pickupItem(loadout, item, manual = false) {
     loadout.jetpack.equipped = true;
     loadout.jetpack.fuel = loadout.jetpack.maxFuel || 100;
     loadout.jetpack.regenDelay = 0;
-    return 'TACTICAL JETPACK (FLY & SHOOT)';
+    loadout.jetpack.exhausted = false;
+    return 'TACTICAL JETPACK';
   }
   if (item.kind === 'armor') {
     const tier = item.tier || 1;

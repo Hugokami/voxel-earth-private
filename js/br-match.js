@@ -1,3 +1,4 @@
+import {findBrJetpackStash} from './br-jetpack.js';
 import {newEconomyReceipt,matchCredits,formatCredits} from './economy-rules.js';
 import {districtSigns} from './district-signs.js';
 import {lootRenderer} from './loot-renderer.js';
@@ -384,12 +385,16 @@ export function createBattleRoyaleController({
     if(!pack&&!item.isSupply){mesh.removeFromParent();pickups.register(entry);}
     grid.add(entry);
     lootItems.push(entry);
+    return entry;
   }
 
+  let jetpackStash=null;
   function populateIslandLoot(seed, mapCfg = null) {
     clearLoot();
     const zones = mapCfg?.lootZones?.length ? mapCfg.lootZones : LOOT_ZONES;
-    let idx = 0, jetpackCount = 0;
+    const stash=findBrJetpackStash(mapCfg,groundY,isSolid);
+    jetpackStash=stash?spawnLootItem({kind:'jetpack',rarity:'mythic',label:'TACTICAL JETPACK'},stash.x,stash.z,stash.y):null;
+    let idx=0, jetpackCount=jetpackStash?1:0;
     for (const [cx, cz, spread, count] of zones) {
       for (let i = 0; i < count; i++) {
         idx++;
@@ -402,9 +407,7 @@ export function createBattleRoyaleController({
         const rarity = rarRoll > 0.91 ? 'mythic' : rarRoll > 0.72 ? 'epic' : rarRoll > 0.42 ? 'rare' : 'common';
 
         if (jetpackCount < 3 && rarRoll > 0.955) {
-          jetpackCount++;
-          spawnLootItem({ kind: 'jetpack', rarity: 'mythic', label: 'TACTICAL JETPACK (RARE)' }, x, z);
-          continue;
+          if(spawnLootItem({kind:'jetpack',rarity:'mythic',label:'TACTICAL JETPACK (RARE)'},x,z)){jetpackCount++;continue;}
         }
         let item;
         if (roll < 0.30) {
@@ -474,6 +477,7 @@ export function createBattleRoyaleController({
   }
 
   function clearLoot() {
+    jetpackStash=null;
     pickups.clear();grid.cells.clear();nearby=[];lastLootKey='reset';visibilityDelay=hudDelay=0;
     while (lootItems.length) {
       const it = lootItems.pop();
@@ -662,7 +666,7 @@ export function createBattleRoyaleController({
       // The remaining passengers still need the transport after quick drop.
       playerChute.visible = false;
       state.camFirstPerson = true;
-      showPrompt(activeMap?.name || 'Touchdown',1.45);
+      showPrompt(jetpackStash?'TACTICAL MAP · Jetpack stash marked':activeMap?.name||'Touchdown',jetpackStash?3:1.45);
     } else {
       phase = 'skydive';
       state.px = transportPlane.position.x;
@@ -1001,8 +1005,9 @@ export function createBattleRoyaleController({
     if(it.parts){pickups.show(it,false);pickups.flush();}
     else if(!it.pack||--it.pack.left===0)it.mesh.removeFromParent();
     audio.playRedstoneClick?.();
+    if(it.item.kind==='jetpack')showPrompt(mobile?'JETPACK · Hold JET to fly · Recharge on ground':'JETPACK · Hold Q to fly · Recharge on ground',3.4);
     if(!manual)return msg;
-    showPrompt(`PICKED UP ${msg}`, 1.3);
+    if(it.item.kind!=='jetpack')showPrompt(`PICKED UP ${msg}`, 1.3);
     syncUI();
     return msg;
   }
@@ -1138,7 +1143,7 @@ export function createBattleRoyaleController({
         combatSince=matchTime;
         state.camFirstPerson = true;
         syncBodyClasses();
-        showPrompt('LOOT BUILDINGS & SURVIVE!', 2.5);
+        showPrompt(jetpackStash?'TACTICAL MAP · Jetpack stash marked':'LOOT BUILDINGS & SURVIVE!',jetpackStash?3:2.5);
       }
     }
 
@@ -1358,6 +1363,7 @@ export function createBattleRoyaleController({
     get scoped() { return scoped; },
     get recoil() { return recoil; },
     get fireDelay() { return loadout.reloading||loadout.healing?Infinity:fireCooldown; },
+    get jetpackStash(){return jetpackStash&&!jetpackStash.taken?jetpackStash:null;},
     get chuteOpen() { return playerChute.visible; },
     get dropHeading() { return Math.atan2(dropStart.x-dropEnd.x,dropStart.z-dropEnd.z); },
     startMatch, stopMatch, ejectFromPlane, deployChuteNow, toggleADS, setScopedUI, getTargetFov,
