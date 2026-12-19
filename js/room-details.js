@@ -6,6 +6,7 @@ import {roomTile,doorway,brDoorFurnitureLanes} from './room-layout.js';
 import {isBrEntrywayDoor} from './br-entryways.js';
 import {meridianDoorFix,meridianSharedDoor,meridianDoorFloorCells,meridianDoorCellKey} from './meridian-doors.js';
 import {meridianExteriorDoors} from './meridian-exterior-doors.js';
+import {oldvaleRoomFinishes} from './oldvale-compound-refit.js';
 import {appliedBrMeridianHouses} from './meridian-br-rowhouse.js';
 import {meridianBrRoomPaint,meridianBrCeilingFixtures} from './meridian-br-room-art.js';
 
@@ -183,7 +184,7 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
   }
   function dress(cell,noFurniture){
     const {x,y,z,h,style,walls}=cell;
-    const palette=paint?.(cell)??themes[style];
+    const palette=paint?.(cell)??oldvalePaint?.(cell)??themes[style];
     const [floor,trim,accent,lamp]=palette;
     frame(x+.5,y,z+.5);
     const depot=style==='depot',wood=style==='house'||style==='library';
@@ -216,7 +217,7 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
   }
   const cache=new Map();
   let anchorX,anchorZ,anchorY;
-  let last='',world,sites=[],queue=[],delay=0,paint,ceilingFixtures=[];
+  let last='',world,sites=[],queue=[],delay=0,paint,oldvalePaint,ceilingFixtures=[];
   return {
     physics, renderWarmupSample:panel,
     changed(cx,cz){
@@ -235,6 +236,7 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
         this.reset();world=map;sites=compounds(map);
         const plots=appliedBrMeridianHouses(map);
         paint=meridianBrRoomPaint(map,sites,plots);
+        oldvalePaint=oldvaleRoomFinishes(map);
         ceilingFixtures=meridianBrCeilingFixtures(map,plots);
       }
       physics.showExterior(exterior.update(p,map,exteriorVisible,dt,physics.hasDoor));

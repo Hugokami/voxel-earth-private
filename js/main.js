@@ -195,6 +195,7 @@ import {prepareBrServiceRoad,prepareBrDrivingRoads} from './br-service-road.js';
 import {withMeridianEast,prepareMeridianEast,clampBrArea,meridianHeavyFloor} from './br-meridian-east.js';
 import {withBrEntryways,prepareBrEntryways} from './br-entryways.js';
 import {prepareMeridianDoors} from './meridian-doors.js';
+import {applyOldvaleCompoundRefit} from './oldvale-compound-refit.js';
 import {withCreativeMeridianShop,applyCreativeMeridianShop,sameCreativeMeridianShop} from './meridian-shop-world.js';
 import {BR_MERIDIAN_ROWHOUSE_PILOT,withBrMeridianRowhouse,applyBrMeridianRowhouse,sameBrMeridianRowhouse} from './meridian-br-rowhouse.js';
 import {withMeridianCityRoads,applyMeridianCityRoads,sameMeridianCityRoads} from './meridian-br-city-roads.js';
@@ -244,7 +245,7 @@ async function loadImportedPack(url) {
       postAllWorkers({type:'creativeApron',apron:activeCreativeApron});
     }
     const prepared=activeCustomMap?.packUrl===url?
-      applyMeridianCityRoads(applyBrMeridianRowhouse(applyCreativeMeridianShop(decoded,activeCustomMap),activeCustomMap),activeCustomMap,B):decoded;
+      applyOldvaleCompoundRefit(applyMeridianCityRoads(applyBrMeridianRowhouse(applyCreativeMeridianShop(decoded,activeCustomMap),activeCustomMap),activeCustomMap,B),activeCustomMap):decoded;
     for (const [key, chunk] of prepared) importedChunks.set(key, chunk);
     for (const key of prepared.keys()) {
       pendingMeshUploads.delete(key);
