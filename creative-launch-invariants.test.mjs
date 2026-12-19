@@ -29,7 +29,7 @@ const code=[
 ].join('\n');
 function node(){
   const classes=new Set();
-  return {children:[],append(...children){this.children.push(...children);},replaceChildren(){this.children.length=0;},
+  return {children:[],dataset:{},append(...children){this.children.push(...children);},replaceChildren(){this.children.length=0;},
     classList:{add(...entries){entries.forEach(key=>classes.add(key));},
       remove(...entries){entries.forEach(key=>classes.delete(key));},contains:key=>classes.has(key)}};
 }
@@ -82,10 +82,13 @@ function harness(saved=null){
 test('the real Quick Creative chooser starts three packed aprons and the Metropolis generator exclusively',async()=>{
   const f=harness(),raw=[...BR_MAPS,RACING_WORLD],before=JSON.stringify(raw);
   f.api.picker();
-  const cards=f.element('creative-map-list').children;
-  assert.deepEqual(cards.map(card=>card.id),['creative-map-oldvale','creative-map-cheminecraft','creative-map-mountain_offroad','creative-map-open_world']);
-  for(const [index,card] of cards.entries()){
-    await card.onclick();
+  const ids=f.element('creative-map-list').children.map(card=>card.id);
+  assert.deepEqual(ids,['creative-map-oldvale','creative-map-cheminecraft','creative-map-mountain_offroad','creative-map-open_world']);
+  for(const [index,id] of ids.entries()){
+    // A real pick dismisses the picker; select the next world through a newly opened list.
+    f.api.picker();
+    f.element('creative-map-list').children.find(card=>card.id===id).onclick();
+    await new Promise(resolve=>setImmediate(resolve));
     const [cfg,options]=f.calls.activation[index];
     assert.equal(sameCreativeMeridianShop(cfg,undefined),index!==1,
       'only the built-in packed Meridian card requests the Shop');
