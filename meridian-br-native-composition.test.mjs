@@ -10,6 +10,7 @@ import {prepareBrServiceRoad,prepareBrDrivingRoads} from './js/br-service-road.j
 import {withMeridianEast,prepareMeridianEast,QUAY_CURB} from './js/br-meridian-east.js';
 import {withBrEntryways,prepareBrEntryways,isBrEntrywayDoor} from './js/br-entryways.js';
 import {prepareMeridianDoors} from './js/meridian-doors.js';
+import {findBrJetpackStash} from './js/br-jetpack.js';
 import {applyCreativeMeridianShop,sameCreativeMeridianShop} from './js/meridian-shop-world.js';
 import {BR_MERIDIAN_ROWHOUSE_PILOT,withBrMeridianRowhouse,applyBrMeridianRowhouse,
   sameBrMeridianRowhouse,appliedBrMeridianHouses} from './js/meridian-br-rowhouse.js';
@@ -71,6 +72,12 @@ test('native Meridian launch and warm repeat deploy the four existing houses and
     assert.notEqual(read(x,Math.floor(y)-1,z),B.AIR,'authored loot retains support');
     assert.equal(read(x,Math.floor(y),z),B.AIR,'authored loot is not covered by either overlay');
   }
+  const solid=(x,y,z)=>![B.AIR,B.WATER,B.OAK_LEAVES,B.SPRUCE_LEAVES].includes(read(x,y,z));
+  const ground=(x,z)=>{
+    for(let y=meridian.maxY+12;y>=0;y--)if(solid(Math.floor(x),y,Math.floor(z)))return y+1;
+    return meridian.waterY;
+  };
+  assert.deepEqual(findBrJetpackStash(cold,ground,solid),{name:'East Campus',x:138.5,y:20,z:15.5});
   const sample=importedChunks.get('11,4');
   const warm=world.map(meridian);
   assert.deepEqual(appliedBrMeridianHouses(warm),[],'do not leak preflight state into a new launch');
