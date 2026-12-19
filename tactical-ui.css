@@ -1381,6 +1381,18 @@ body:is(.mode-creative,.mode-br){
 }
 body.mode-creative #creative-hud{position:fixed;inset:0;pointer-events:none;font-family:var(--hud-face);color:white;z-index:31}
 #creative-hud button,#sandbox-toggle-btn{pointer-events:auto;touch-action:manipulation;cursor:pointer}
+#tower-lift-hud{position:absolute;top:calc(var(--hud-top) + 94px);left:50%;translate:-50% 0;max-width:min(77vw,365px);padding:5px 8px;border:1px solid #9adae0a0;border-radius:10px;color:#e5fbff;background:#102b36ed;text-align:center;font:700 12px/1.2 var(--hud-face)}
+#tower-lift-hud:not([hidden]){display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+#tower-lift-hud button{min-height:44px;padding:4px 10px;border:0;border-radius:7px;color:#05303b;background:#9be5dc;font:800 13px var(--hud-face)}
+#tower-lift-floors{background:#cddfe7!important}
+body:has(:is(#sandbox-dock,#quick-pause-modal,#tactical-map-modal).open,dialog[open]) #tower-lift-hud{display:none!important}
+#tower-lift-panel{color:#eaf7fa;background:#102633;border:1px solid #80bfc7;border-radius:14px;width:min(370px,85vw);max-height:min(74dvh,520px);overflow:auto;padding:0 13px 13px}
+#tower-lift-panel::backdrop{background:#011a25a8}
+#tower-lift-panel header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:55px;background:#102633;z-index:1}
+#tower-lift-panel h2{margin:0;font:800 20px var(--hud-face)}
+#tower-lift-panel button{min-height:44px}
+#tower-lift-floor-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#tower-lift-panel #tower-lift-status{margin:4px 0 9px;font:600 13px var(--hud-face)}
 #metro-train-status{position:absolute;top:calc(var(--hud-top) + 94px);left:50%;translate:-50% 0;text-align:center;max-width:min(78vw,360px);padding:4px 8px;border:1px solid #88d8d18c;border-radius:10px;color:#e6fffc;background:#08242bea;font:700 12px/1.25 var(--hud-face)}
 #metro-train-status:not([hidden]){display:grid;justify-items:center;gap:3px}
 #metro-train-action{min-height:44px;min-width:110px;padding:4px 12px;border:0;border-radius:8px;color:#012a2b;background:#a1f3dc;font:900 13px/1.1 var(--hud-face)}

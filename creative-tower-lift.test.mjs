@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {B} from './js/world.js';
+import {METROPOLIS_TWIN_LIFT as definition,getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './js/metropolis-building-interiors.js';
+import {createCreativeTowerLift,towerLandingClear} from './js/creative-tower-lift.js';
+
+const isSolid=(x,y,z)=>![B.AIR,B.WATER,B.OAK_LEAVES,B.SPRUCE_LEAVES].includes(
+  getMetropolisInteriorBlock(x,y,z,getMetropolisInteriorTerrain(x,z,true)));
+const byId=id=>definition.stops.find(s=>String(s.id)===String(id));
+const threshold=definition.shaft.thresholdZ;
+
+test('all 27 real authoring stops have continuous hall support and standing headroom',()=>{
+  assert.equal(definition.stops.length,27);
+  for(const floor of definition.stops){
+    assert.ok(towerLandingClear(definition,floor,isSolid),floor.label);
+    assert.ok(floor.exit.z<threshold-.28,'detached passenger is outside the door sweep');
+    const ruined=(x,y,z)=>x===20&&z===threshold&&y===floor.y-1?false:isSolid(x,y,z);
+    assert.equal(towerLandingClear(definition,floor,ruined),false);
+  }
+});
+
+class Node {
+  constructor(){this.hidden=true;this.open=false;this.dataset={};this.children=[];this.handlers=new Map();this.textContent='';
+    this.ownerDocument={createElement:()=>new Node()};}
+  addEventListener(name,fn){this.handlers.set(name,fn);}
+  fire(name='click'){this.handlers.get(name)?.({stopPropagation(){}});}
+  append(...children){this.children.push(...children);}
+  setAttribute(name,value){this[name]=value;}
+  showModal(){this.open=true;}
+  close(){this.open=false;}
+}
+
+function rig(){
+  const ui=Object.fromEntries(['hud','action','floors','panel','close','list','label','status'].map(id=>[id,new Node()]));
+  const scene=new THREE.Scene();
+  const p={...byId('g').call,y:21,onGround:true,fly:false};
+  const messages=[],arrivals=[];
+  let enabled=true,available=true,gotActor=0,floorCut=null;
+  const lift=createCreativeTowerLift({scene,definition,ui,actor:()=>{gotActor++;return {...p};},enabled:()=>enabled,
+    available:()=>available,solid:(x,y,z)=>isSolid(x,y,z)&&!(floorCut===y&&z===threshold&&x===20),
+    onCarry:y=>{p.y=y;},onExit:pose=>{Object.assign(p,pose);arrivals.push(pose);},prompt:text=>messages.push(text)});
+  function wait(until,max=4000){for(let i=0;i<max;i++){lift.tick(.04);if(until(lift.snapshot()))return;}
+    assert.fail('lift did not reach expected state: '+JSON.stringify(lift.snapshot()));}
+  const level=id=>ui.list.children.find(b=>b.dataset.towerFloor===String(id));
+  function enterGround(){
+    ui.action.fire();
+    wait(s=>s.phase==='open');
+    assert.equal(lift.doorVoxel(20,21,threshold),false);
+    assert.equal(lift.doorVoxel(20,109,threshold),true,'only adjacent shaft entrance opens');
+    assert.equal(lift.action(),true);assert.match(messages.at(-1),/Walk into/);
+    assert.equal(lift.riding,false);
+    Object.assign(p,{x:definition.shaft.x,z:definition.shaft.z});lift.tick(.04);
+    assert.equal(ui.action.textContent,'Board lift');ui.action.fire();
+    assert.equal(lift.riding,true);assert.equal(ui.panel.open,true);
+  }
+  return {lift,ui,p,scene,arrivals,wait,level,enterGround,messages,
+    enable(value){enabled=value;},available(value){available=value;},cut(y){floorCut=y;},get actorReads(){return gotActor;}};
+}
+
+test('real voxel hall, native-equivalent actions and Three cabin ride Ground to Skybridge',()=>{
+  const r=rig(),{lift,p,scene,ui}=r;
+  lift.tick(.04);assert.equal(ui.action.textContent,'Call lift');
+  assert.equal(lift.doorVoxel(20,21,threshold),true);
+  r.enterGround();
+  assert.equal(lift.floorSupport(21,21,31,-.04),21);
+  assert.ok(Math.abs(lift.ceilingStop(21,21,31,.6)-21.22)<1e-8);
+  assert.equal(lift.cabinBlocks(21,21.5,31,.28,1.72,.28),true,'cannot enter shaft void above the physical ceiling');
+  assert.equal(r.level('g').disabled,true);
+  r.level('skybridge').fire();assert.equal(ui.panel.open,false);
+  r.wait(s=>s.phase==='moving');
+  assert.equal(lift.doorVoxel(20,21,threshold),true);
+  assert.equal(lift.doorVoxel(21,109,threshold),true);
+  assert.equal(lift.snapshot().door,0);
+  const before=p.y;
+  r.available(false);lift.tick(.24);assert.equal(p.y,before);r.available(true);
+  r.wait(s=>s.phase==='open'&&s.currentFloor==='skybridge');
+  const cabin=scene.getObjectByName('Twin Spires passenger cabin');
+  assert.equal(cabin.position.y,109);assert.equal(p.y,109);
+  assert.equal(lift.doorVoxel(20,109,threshold),false);
+  assert.equal(lift.doorVoxel(20,21,threshold),true);
+  assert.equal(ui.action.textContent,'Exit lift');ui.action.fire();
+  assert.equal(lift.riding,false);assert.deepEqual(r.arrivals,[{...byId('skybridge').exit,y:109,floorId:'skybridge'}]);
+  assert.ok(p.z<threshold-.28);
+});
+
+test('real structural obstruction seals a remote floor and the player can return',()=>{
+  const r=rig(),{p,lift,ui}=r;
+  lift.tick(.04);r.enterGround();r.level('skybridge').fire();
+  r.wait(s=>s.phase==='moving');r.cut(108);
+  r.wait(s=>s.phase==='closed'&&s.currentFloor==='skybridge');
+  assert.equal(lift.doorVoxel(21,109,threshold),true);
+  assert.equal(lift.riding,true);assert.equal(r.arrivals.length,0);
+  assert.equal(p.y,109);assert.equal(ui.floors.hidden,false);
+  ui.floors.fire();assert.equal(ui.panel.open,true);
+  r.level('skybridge').fire();assert.match(ui.status.textContent,/blocked/);
+  r.level('g').fire();r.wait(s=>s.phase==='open'&&s.y===21);ui.action.fire();
+  assert.equal(r.arrivals[0].floorId,'g');
+});
+
+test('mode and distance changes hide artwork and stop the elevator, never move another mode',()=>{
+  const r=rig(),{lift,ui,scene,p}=r;
+  lift.tick(.04);assert.equal(scene.getObjectByName('Twin Spires lift').visible,true);
+  p.x+=160;lift.tick(.04);assert.equal(scene.getObjectByName('Twin Spires lift').visible,false);
+  assert.equal(lift.activeNearby,false);assert.equal(ui.hud.hidden,true);
+  Object.assign(p,{...byId('g').call,y:21});lift.tick(.04);r.enterGround();
+  r.enable(false);lift.tick(.04);
+  assert.equal(lift.riding,false);assert.equal(ui.panel.open,false);assert.equal(scene.getObjectByName('Twin Spires lift').visible,false);
+  assert.equal(lift.action(),false);assert.equal(r.arrivals.length,0);
+});
