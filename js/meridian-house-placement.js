@@ -13,18 +13,33 @@ const GROUND=new Set([B.GRASS,B.DIRT,B.STONE,B.COBBLE,B.SAND,B.SANDSTONE,B.LIMES
 const BACKING=new Set([...GROUND,B.STEEL,B.BRICK]);
 const STRIDE=CHUNK*CHUNK;
 
-export const MERIDIAN_HOUSE_SURVEY_REVISION=1;
-// One surveyed pilot, not launched by the native loader. Both access routes
-// were read in the existing composed Creative terrain before recording them.
-const SHOP_FRONT=Object.freeze([98,99,100].map(z=>Object.freeze([187,z])));
-const SHOP_REAR=Object.freeze([
-  ...Array.from({length:8},(_,i)=>Object.freeze([187-i,82])),
-  ...Array.from({length:18},(_,i)=>Object.freeze([180,83+i]))
+export const MERIDIAN_HOUSE_SURVEY_REVISION=2;
+function roadRoute(...points){
+  const [first,...rest]=points,out=[Object.freeze(first)];
+  let [x,z]=first;
+  for(const [nx,nz] of rest){
+    const dx=Math.sign(nx-x),dz=Math.sign(nz-z);
+    if(dx&&dz)throw Error('Survey routes must follow orthogonal street cells');
+    while(x!==nx||z!==nz){x+=dx;z+=dz;out.push(Object.freeze([x,z]));}
+  }
+  return Object.freeze(out);
+}
+function surveyed(id,kit,x,z,turn,roadPath,...secondaryRoadPaths){
+  return Object.freeze({id,kit,x,y:19,z,turn,revision:MERIDIAN_HOUSE_SURVEY_REVISION,
+    roadPath,secondaryRoadPaths:Object.freeze(secondaryRoadPaths)});
+}
+// Exact surveyed Creative Meridian lots, with every ingress kept on the
+// original composed ground and terminating at native paved road.
+export const MERIDIAN_HOUSE_SURVEY=Object.freeze([
+  surveyed('glass-verge-shop','shop',181,83,2,
+    roadRoute([187,98],[187,100]),roadRoute([187,82],[180,82],[180,100])),
+  surveyed('glass-verge-row','rowhouse',183,66,2,
+    roadRoute([187,79],[180,79],[180,100])),
+  surveyed('glass-verge-court','courtyard',164,69,2,
+    roadRoute([171,84],[171,100])),
+  surveyed('glass-verge-corner','corner',198,83,3,
+    roadRoute([197,89],[194,89],[194,102],[192,102]),roadRoute([204,96],[204,102],[192,102]))
 ]);
-export const MERIDIAN_HOUSE_SURVEY=Object.freeze([Object.freeze({
-  id:'glass-verge-shop',kit:'shop',x:181,y:19,z:83,turn:2,revision:MERIDIAN_HOUSE_SURVEY_REVISION,
-  roadPath:SHOP_FRONT,secondaryRoadPaths:Object.freeze([SHOP_REAR])
-})]);
 
 function withinStockPack(x,z){
   return x>=-BASE.halfX&&x<BASE.halfX&&z>=-BASE.halfZ&&z<BASE.halfZ;

@@ -1,8 +1,9 @@
-import {MERIDIAN_HOUSE_SURVEY_REVISION,prepareMeridianHousePlacements} from './meridian-house-placement.js';
+import {MERIDIAN_HOUSE_SURVEY,MERIDIAN_HOUSE_SURVEY_REVISION,prepareMeridianHousePlacements} from './meridian-house-placement.js';
 
 const PACK='assets/br_cheminecraft.bin.gz';
-const SITE='glass-verge-shop';
-const OPEN_PREFIX='meridian-kit/'+SITE+'/';
+const SHOP='glass-verge-shop';
+const SITES=Object.freeze(MERIDIAN_HOUSE_SURVEY.map(p=>p.id));
+const OPEN_PREFIXES=Object.freeze(SITES.map(id=>'meridian-kit/'+id+'/'));
 
 // Ephemeral capability for the built-in Creative selection. No map-def or
 // saved-world marker can grant it and no placement state is serialized.
@@ -13,33 +14,40 @@ export function withCreativeMeridianShop(map){
   if(map?.id!=='cheminecraft'||map.packUrl!==PACK||apron?.kind!=='packed'||apron.id!==map.id||
     map.brEntrywaysRevision!=null||map.eastDistrict||map.circuit)return map;
   const copy={...map};
-  const profile=[MERIDIAN_HOUSE_SURVEY_REVISION,apron.revision,apron.baseHalfX,apron.baseHalfZ,
+  const profile=[MERIDIAN_HOUSE_SURVEY_REVISION,...SITES,apron.revision,apron.baseHalfX,apron.baseHalfZ,
     apron.halfX,apron.halfZ,map.waterY,map.borderY,map.borderBlock].join('|');
   shops.set(copy,{profile,applied:false});
   return copy;
 }
 
-// A previous failed preflight is stock terrain, not a successfully installed
-// Shop; never treat it as an identical prepared copy on the next launch.
+// A previous partial or failed preflight did not install the whole block;
+// never treat it as an identical prepared copy on the next launch.
 export function sameCreativeMeridianShop(previous,next){
   const a=shops.get(previous),b=shops.get(next);
   return b?!!a?.applied&&a.profile===b.profile:!a;
+}
+
+function preflight(chunks,map,siteIds){
+  try{
+    const result=prepareMeridianHousePlacements(chunks,map,{mode:'creative',enabled:true,siteIds});
+    return !result.reason&&result.placed.length===siteIds.length?result:null;
+  }catch{
+    // Optional scenery must never cause a valid changed pack to fail to load.
+    return null;
+  }
 }
 
 export function applyCreativeMeridianShop(chunks,map){
   const scope=shops.get(map);
   if(!scope)return chunks;
   scope.applied=false;
-  let result;
-  try{
-    result=prepareMeridianHousePlacements(chunks,map,{mode:'creative',enabled:true,siteIds:[SITE]});
-  }catch{
-    // Optional scenery must never cause a valid changed pack to fail to load.
-    result=null;
-  }
+  const full=preflight(chunks,map,SITES);
+  // Keep the already-released Shop when an additional surveyed lot no
+  // longer fits. No partially stamped residential batch can leak through.
+  const result=full??preflight(chunks,map,[SHOP]);
   const installed=Array.isArray(map.brOpenEntries)?map.brOpenEntries:[];
-  const entries=installed.filter(p=>typeof p?.id!=='string'||!p.id.startsWith(OPEN_PREFIX));
-  if(!result||result.reason||result.placed.length!==1){
+  const entries=installed.filter(p=>typeof p?.id!=='string'||!OPEN_PREFIXES.some(prefix=>p.id.startsWith(prefix)));
+  if(!result){
     if(entries.length!==installed.length)map.brOpenEntries=entries;
     return chunks;
   }
@@ -53,6 +61,6 @@ export function applyCreativeMeridianShop(chunks,map){
   // Reuse the verified aperture exemption: the storefront and service door
   // are real open entrances, not sites for a new auto-discovered door leaf.
   map.brOpenEntries=entries;
-  scope.applied=true;
+  scope.applied=!!full;
   return result.chunks;
 }

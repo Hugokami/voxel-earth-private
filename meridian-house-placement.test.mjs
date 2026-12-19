@@ -11,6 +11,8 @@ import {withBrEntryways,prepareBrEntryways,isBrEntrywayDoor} from './js/br-entry
 import {prepareMeridianDoors} from './js/meridian-doors.js';
 import {creativeExpandedConfig,createCreativeApron} from './js/creative-expanded-terrain.js';
 import {edgeColumns} from './js/architecture.js';
+import {contourBorder} from './js/landscape-mesh.js';
+import {MERIDIAN_HOUSE_KITS,orientMeridianHouse} from './js/meridian-house-kit.js';
 import {doorway} from './js/room-layout.js';
 import {sameCreativeMeridianShop,withCreativeMeridianShop,applyCreativeMeridianShop} from './js/meridian-shop-world.js';
 import {
@@ -135,8 +137,7 @@ function readMeridianPack(){
 }
 
 test('actual packed Shop pilot applies only after the existing Creative road preparation, within its exact lot',()=>{
-  assert.equal(MERIDIAN_HOUSE_SURVEY.length,1);
-  const pilot=MERIDIAN_HOUSE_SURVEY[0],chunks=readMeridianPack();
+  const pilot=MERIDIAN_HOUSE_SURVEY.find(s=>s.id==='glass-verge-shop'),chunks=readMeridianPack();
   assert.deepEqual([pilot.id,pilot.x,pilot.y,pilot.z,pilot.turn],['glass-verge-shop',181,19,83,2]);
   const allowed={mode:'creative',enabled:true,siteIds:[pilot.id]};
   const raw=prepareMeridianHousePlacements(chunks,meridian,allowed);
@@ -203,8 +204,9 @@ test('native Creative authority, open portals, and prepared cache reflect what a
   assert.ok(!sameCreativeMeridianShop(creative,alteredProfile));
   assert.equal(stock.brOpenEntries,undefined);
   assert.equal(br.brOpenEntries,undefined);
-  assert.equal(creative.brOpenEntries.length,2);
-  assert.deepEqual(creative.brOpenEntries.map(v=>[v.y,v.x,v.z,v.nx,v.nz,v.width,v.height]),
+  assert.equal(creative.brOpenEntries.length,6);
+  assert.deepEqual(creative.brOpenEntries.filter(p=>p.id.startsWith('meridian-kit/glass-verge-shop/'))
+    .map(v=>[v.y,v.x,v.z,v.nx,v.nz,v.width,v.height]),
     [[20,186.5,97,0,1,2,3],[20,186.5,83,0,-1,2,3]]);
   const readDoor=(x,y,z)=>read(after,x,y,z);
   for(const z of [97,83]){
@@ -220,17 +222,77 @@ test('native Creative authority, open portals, and prepared cache reflect what a
   }
 
   const changed=nativeMeridianPack(creative);
-  write(changed,190,20,92,B.CURTAIN_GLASS);
-  assert.equal(applyCreativeMeridianShop(changed,creative),changed,'unexpected occupied lot leaves composed map intact');
+  write(changed,186,21,70,B.CURTAIN_GLASS);
+  const shopOnly=prepareMeridianHousePlacements(changed,creative,
+    {mode:'creative',enabled:true,siteIds:['glass-verge-shop']}).chunks;
+  const fallback=applyCreativeMeridianShop(changed,creative);
+  assert.deepEqual(fallback,shopOnly,'a new stale lot cannot remove the already released Shop');
+  assert.equal(creative.brOpenEntries.length,2,'only installed Shop portals remain in the partial fallback');
+  assert.ok(!sameCreativeMeridianShop(creative,next),'Shop-only fallback is not a full-rollout cache hit');
+  assert.deepEqual(applyCreativeMeridianShop(nativeMeridianPack(creative),creative),after,
+    'fresh re-entry after a stale lot deterministically regains the same four-house voxels');
+  assert.ok(sameCreativeMeridianShop(creative,next));
+  assert.equal(creative.brOpenEntries.length,6,'re-entry neither drops nor duplicates portal metadata');
+  const fullyBlocked=nativeMeridianPack(creative);
+  write(fullyBlocked,190,20,92,B.CURTAIN_GLASS);
+  assert.equal(applyCreativeMeridianShop(fullyBlocked,creative),fullyBlocked,'unexpected occupied lot leaves composed map intact');
   assert.deepEqual(creative.brOpenEntries,[]);
   assert.ok(!sameCreativeMeridianShop(creative,next),'fallback must not masquerade as a successful Shop cache');
 });
 
-test('actual chunk worker sees the surveyed Shop only in Creative, and returns byte-exact native BR after switching',async()=>{
+test('all six parcel entrances reach every authored floor over the exact composed world, with no street edits',()=>{
+  assert.deepEqual(MERIDIAN_HOUSE_SURVEY.map(s=>[s.kit,s.x,s.y,s.z,s.turn]),
+    [['shop',181,19,83,2],['rowhouse',183,19,66,2],['courtyard',164,19,69,2],['corner',198,19,83,3]]);
+  const cfg=withCreativeMeridianShop(creativeExpandedConfig(meridian)),stock=nativeMeridianPack(cfg);
+  const liveShop=prepareMeridianHousePlacements(stock,cfg,{mode:'creative',enabled:true,siteIds:['glass-verge-shop']}).chunks;
+  const housing=applyCreativeMeridianShop(stock,cfg);
+  const solid=(x,y,z)=>![B.AIR,B.WATER,B.TORCH,B.SPRUCE_LEAVES,B.OAK_LEAVES].includes(read(housing,x,y,z));
+  const open=(x,y,z)=>read(housing,x,y,z)===B.AIR;
+  const canStand=(x,y,z)=>solid(x,y-1,z)&&open(x,y,z)&&open(x,y+1,z);
+  const reachable=(plan,start)=>{
+    assert.ok(canStand(...start),start.join(',')+' exists on existing ground');
+    const q=[start],seen=new Set([start.join(',')]);
+    for(let i=0;i<q.length;i++){
+      const [x,y,z]=q[i];
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const dy of [0,-1,1]){
+        const a=x+dx,b=y+dy,c=z+dz,key=[a,b,c].join(',');
+        if(a<plan.x-1||a>plan.x+plan.width||c<plan.z-1||c>plan.z+plan.depth||b<plan.y+1||b>plan.y+16)continue;
+        if(dy===1&&!open(x,y+2,z)||dy===-1&&!open(a,b+2,c))continue;
+        if(!seen.has(key)&&canStand(a,b,c)){seen.add(key);q.push([a,b,c]);}
+      }
+    }
+    return seen;
+  };
+  const plans=MERIDIAN_HOUSE_SURVEY.map(s=>{
+    const kit=MERIDIAN_HOUSE_KITS.find(k=>k.id===s.kit);
+    return {s,plan:orientMeridianHouse(kit,s.x,s.y,s.z,s.turn)};
+  });
+  for(const {s,plan} of plans){
+    const paths=[s.roadPath,...s.secondaryRoadPaths];
+    for(const [i,entry] of plan.openings.entries()){
+      for(const [x,y,z] of entry.cells){
+        assert.ok(canStand(x,y,z),s.id+' clear threshold');
+        const reached=reachable(plan,[x+entry.dx,y,z+entry.dz]);
+        for(const foot of plan.kit.feet)assert.ok(reached.has(plan.toWorld(Math.floor(plan.kit.width/2),foot,3).join(',')),
+          [s.id,i,x,y,z,foot].join(','));
+      }
+      for(const [x,z] of paths[i]){
+        assert.ok(canStand(x,20,z),s.id+' continuous original approach');
+        for(let y=18;y<=22;y++)assert.equal(read(housing,x,y,z),read(stock,x,y,z),'road stays byte exact');
+      }
+    }
+  }
+  const shop=plans[0].plan;
+  for(let x=shop.x;x<shop.x+shop.width;x++)for(let z=shop.z;z<shop.z+shop.depth;z++)
+    for(let y=18;y<=38;y++)assert.equal(read(housing,x,y,z),read(liveShop,x,y,z),'Shop-only art is byte exact');
+});
+
+test('actual worker pairs measured housing mesh budgets and byte-exact native BR after switching',async t=>{
   const creative=withCreativeMeridianShop(creativeExpandedConfig(meridian));
   const br=withBrEntryways(withMeridianEast({...meridian,brFacade:true}));
   const stockCreative=nativeMeridianPack(creative);
   const authored=applyCreativeMeridianShop(stockCreative,creative);
+  const shop=prepareMeridianHousePlacements(stockCreative,creative,{mode:'creative',enabled:true,siteIds:['glass-verge-shop']}).chunks;
   const stockBr=nativeMeridianPack(br);
   const unchangedBr=applyCreativeMeridianShop(stockBr,br);
   assert.equal(unchangedBr,stockBr);
@@ -243,24 +305,47 @@ test('actual chunk worker sees the surveyed Shop only in Creative, and returns b
   try{
     await import('./js/chunk-worker.js');
     const send=data=>globalThis.self.onmessage({data});
-    const build=(map,pack,cx,cz)=>{
-      send({type:'build',cx,cz,lodFar:false,lodCoarse:false,region:map.id,brFacade:map.brFacade,
-        imported:pack.get(cx+','+cz).data.slice(),edges:edgeColumns(cx,cz,k=>pack.get(k)?.data)});
+    const build=(map,pack,cx,cz,far=false)=>{
+      const source=k=>pack.get(k)?.data;
+      send({type:'build',cx,cz,lodFar:far,lodCoarse:far,region:map.id,brFacade:map.brFacade,
+        imported:source(cx+','+cz).slice(),edges:edgeColumns(cx,cz,source),border:contourBorder(cx,cz,source)});
       const r=posts.shift();
       assert.equal(r.type,'built');
       assert.ok(r.geo.pos.length>0);
-      return r.data;
+      return r;
     };
     send({type:'customMap',active:true,borderY:creative.borderY,waterY:creative.waterY,borderBlock:creative.borderBlock});
     send({type:'creativeApron',apron:createCreativeApron(creative,stockCreative)});
-    for(const k of ['11,5','12,5','11,6','12,6']){
-      const [cx,cz]=k.split(',').map(Number);
-      assert.deepEqual(build(creative,authored,cx,cz),authored.get(k).data);
+    const keys=[...stockCreative.keys()].filter(k=>stockCreative.get(k)!==authored.get(k));
+    assert.deepEqual(keys,['10,4','11,4','10,5','11,5','12,5','13,5','11,6','12,6']);
+    for(const far of [false,true]){
+      const sums=[];
+      for(const pack of [shop,authored]){
+        const stats={triangles:0,bytes:0,peakBytes:0,peakVertices:0};
+        for(const k of keys){
+          const [cx,cz]=k.split(',').map(Number),r=build(creative,pack,cx,cz,far),g=r.geo;
+          assert.deepEqual(r.data,pack.get(k).data);
+          assert.equal(g.ind.BYTES_PER_ELEMENT,2);
+          assert.equal(g.panes.length,0);
+          assert.equal(g.lInd.length,0);
+          const bytes=Object.values(g).filter(ArrayBuffer.isView).reduce((n,a)=>n+a.byteLength,0);
+          stats.triangles+=g.ind.length/3;
+          stats.bytes+=bytes;
+          stats.peakBytes=Math.max(stats.peakBytes,bytes);
+          stats.peakVertices=Math.max(stats.peakVertices,g.pos.length/3);
+        }
+        sums.push(stats);
+      }
+      t.diagnostic(JSON.stringify({far,shop:sums[0],housing:sums[1]}));
+      assert.ok(sums[1].peakVertices<(far?5000:10000));
+      assert.ok(sums[1].peakBytes<(far?180000:320000));
+      assert.ok(sums[1].triangles<(far?7600:18000),'bounded total actual 8-chunk triangles');
+      assert.ok(sums[1].bytes<(far?580000:1250000),'bounded total actual 8-chunk mesh bytes');
     }
     send({type:'customMap',active:true,borderY:br.borderY,waterY:br.waterY,borderBlock:br.borderBlock});
-    for(const k of ['11,5','12,5','11,6','12,6']){
+    for(const k of keys){
       const [cx,cz]=k.split(',').map(Number);
-      assert.deepEqual(build(br,unchangedBr,cx,cz),stockBr.get(k).data);
+      assert.deepEqual(build(br,unchangedBr,cx,cz).data,stockBr.get(k).data);
     }
     assert.ok(br.brOpenEntries.every(e=>!e.id.startsWith('meridian-kit/')));
   }finally{globalThis.self=previous;}
