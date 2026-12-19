@@ -109,4 +109,3 @@ test('actual Garage controls preview without writing and require a separate pric
   assert.equal(garageAppearanceModel(x.service.peek().career,'ferrari458','gold',2000).affordable,false);
   assert.equal(garageAppearanceModel(x.service.peek().career,'porsche911','gold',2000).active,null);
 });
-

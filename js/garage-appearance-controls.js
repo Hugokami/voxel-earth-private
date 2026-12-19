@@ -54,4 +54,3 @@ export function renderGarageAppearance(wrap,{kit,vehicleId,credits,previewId,una
   actions.append(status);panel.append(actions);
   return model;
 }
-

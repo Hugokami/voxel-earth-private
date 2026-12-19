@@ -78,4 +78,3 @@ export function appearancePaintHex(selection){
   const option=appearanceOption(selection?.paint);
   return option?.slot==='paint'?option.hex:appearanceOption(stockAppearance.paint).hex;
 }
-
