@@ -7,6 +7,8 @@ import {B} from './js/world.js';
 import {BR_MAPS} from './js/custom-maps.js';
 import {reshapeCompounds} from './js/footprints.js';
 import {prepareBrDrivingRoads,prepareBrServiceRoad} from './js/br-service-road.js';
+import {withBrEntryways,prepareBrEntryways,isBrEntrywayDoor} from './js/br-entryways.js';
+import {withMeridianEast,prepareMeridianEast} from './js/br-meridian-east.js';
 import {creativeExpandedConfig} from './js/creative-expanded-terrain.js';
 import {doorway} from './js/room-layout.js';
 import {furnish} from './js/room-details.js';
@@ -28,6 +30,8 @@ function pack(map){
   reshapeCompounds(chunks,map,B);
   prepareBrServiceRoad(chunks,map,B);
   prepareBrDrivingRoads(chunks,map,B);
+  if(map.eastDistrict)assert.ok(prepareMeridianEast(chunks,map,B));
+  if(map.brEntrywaysRevision)map.brOpenEntries=prepareBrEntryways(chunks,map,B);
   const read=(x,y,z)=>{
     const c=chunks.get((x>>4)+','+(z>>4));
     return c&&y>=0&&y<c.height?c.data[(x&15)+(z&15)*16+y*256]:B.AIR;
@@ -145,4 +149,51 @@ test('separated doors in a legitimate vestibule keep their original positions an
   assert.deepEqual(meridianSharedDoor(first,read),first);
   assert.deepEqual(meridianSharedDoor(second,read),second);
   assert.notEqual(first.id,second.id);
+});
+
+
+test('active Meridian BR uses the same passages without altering loot or its authored open entrances',()=>{
+  const map=withBrEntryways(withMeridianEast({...stock,brFacade:true}));
+  const originalLoot=structuredClone(map.interiorLootSpots);
+  const {chunks,read}=pack(map);
+  assert.equal(map.brOpenEntries.length,2);
+  const pre=map.brOpenEntries.map(e=>read(e.x,e.y,e.z));
+  assert.deepEqual(pre,[B.AIR,B.AIR]);
+  assert.equal(prepareMeridianDoors(chunks,map),10);
+  assert.deepEqual(map.interiorLootSpots,originalLoot);
+  assert.deepEqual(map.brOpenEntries.map(e=>read(e.x,e.y,e.z)),pre);
+  for(const e of map.brOpenEntries){
+    const door={x:e.x+.5+e.nx*.5,y:e.y,z:e.z+.5+e.nz*.5,ax:Math.abs(e.nz),width:3};
+    assert.equal(isBrEntrywayDoor(map,door),false);
+    assert.equal(isBrEntrywayDoor(map,{...door,span:2}),true,'a grouped door cannot cover an authored passive cut');
+  }
+  // Opposite-side approach has native support at both authored test sites.
+  for(const a of [16.45,18.72]){
+    let rays=0;
+    const room=furnish(new T.Scene(),read,(origin,direction,reach)=>{
+      rays++;
+      for(let t=0;t<=reach;t+=.05)if(read(Math.floor(origin.x+direction.x*t),
+        Math.floor(origin.y+direction.y*t),Math.floor(origin.z+direction.z*t)))return true;
+      return false;
+    });
+    const p={x:a,y:22.02,z:9},physics=room.physics;
+    for(let i=0;i<8;i++)room.update(p,map,true,.06);
+    const tick=(where=p,dt=.04)=>physics.tick(where,true,dt,[],true);
+    const hinge={x:18,y:p.y,z:p.z},blocked=()=>physics.blocked(hinge.x,hinge.y,hinge.z,.28,1.72);
+    assert.equal(tick(),'Close door');
+    assert.ok(blocked(),'keeps actual sliding animation');
+    for(let i=0;i<14;i++)tick();
+    assert.equal(rays,1,'one opening transition per visit, left or right');
+    assert.equal(blocked(),false);
+    assert.equal(physics.toggle(hinge),'Move clear of the doorway');
+    assert.equal(physics.toggle(p),true);
+    for(let i=0;i<14;i++)tick();
+    assert.ok(blocked(),'manual close is respected without auto-open chatter');
+    assert.equal(rays,1);
+    for(let i=0;i<5;i++)tick({...p,x:a<18?15.3:20.7});
+    for(let i=0;i<14;i++)tick();
+    assert.equal(rays,2);
+    assert.equal(blocked(),false);
+    for(let x=16.5;x<=18.75;x+=.05)assert.equal(physics.obstructsBot(x,p.y,p.z),false);
+  }
 });

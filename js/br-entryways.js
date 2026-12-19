@@ -75,7 +75,9 @@ export function isBrEntrywayDoor(map,d){
     const expectedAxisX=e.nz!==0;
     if((d.ax!==0)!==expectedAxisX||d.y!==e.y)return false;
     const dx=d.x-e.x-.5,dz=d.z-e.z-.5;
-    return Math.abs(dx*e.nx+dz*e.nz)<.1&&
+    // Grouped Meridian leaves sit at the center of their original planes.
+    // The whole thick passage remains passive if any plane is an authored cut.
+    return Math.abs(dx*e.nx+dz*e.nz)<.1+((d.span??1)-1)*.5&&
       Math.abs(dx*e.nz-dz*e.nx)<(d.width+e.width)*.5;
   });
 }

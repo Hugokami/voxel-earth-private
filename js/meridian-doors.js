@@ -11,7 +11,8 @@ const SLITS=[
 ];
 
 export function meridianDoorFix(map){
-  return map?.id==='cheminecraft'&&map.packUrl===PACK&&!map.circuit&&map.creativeApron?.kind==='packed';
+  return map?.id==='cheminecraft'&&map.packUrl===PACK&&!map.circuit&&
+    (map.creativeApron?.kind==='packed'||(map.brEntrywaysRevision??0)>0);
 }
 
 // Same finite native aperture on all five levels in each of the west tower's

@@ -259,10 +259,10 @@ export function furnish(scene,read,wallHit){
       for(const mesh of group.children)mesh.count=0;
       physics.clear();
       const entries=[],known=new Set(),meridian=meridianDoorFix(map);
-      function addDoor(candidate){
+      function addDoor(candidate,authored=false){
         if(!candidate)return;
         const d=meridian?meridianSharedDoor(candidate,read):candidate;
-        if(known.has(d.id))return;
+        if(known.has(d.id)&&(meridian||!authored))return;
         entries.push(d);known.add(d.id);
       }
       for(const {cx,cz,hx,hz,floor} of sites){
@@ -270,7 +270,7 @@ export function furnish(scene,read,wallHit){
         for(const side of [-1,1]){
           const front=doorway(cx-2,floor+1,cz+side*hz,1,0,read);
           const flank=doorway(cx+side*hx,floor+1,cz-1,0,1,read);
-          addDoor(front);addDoor(flank);
+          addDoor(front,true);addDoor(flank,true);
         }
       }
       for(const cells of cache.values())for(const d of cells.entriesHere)addDoor(d);
