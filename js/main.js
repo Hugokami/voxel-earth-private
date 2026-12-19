@@ -30,6 +30,7 @@ import {createCreativeSandboxController} from './creative-sandbox.js';
 import {metroStations,safeMetroPlatform,atMetroPlatform,nearestMetroStation,stoppedMetroTrain,nextMetroStation} from './metropolis-rail.js';
 import {LOOP_COACH_PITCH,metroLoopDistance,metroLoopPose,metroLoopState,metroLoopStops,metroLoopArticulates,stepMetroLoop} from './metropolis-loop.js';
 import {makeMetropolisLoopArt} from './metropolis-loop-art.js';
+import {createMetroCoachCabin,METRO_COACH_DIMENSIONS} from './metropolis-coach-cabin.js';
 import {METROPOLIS_TWIN_LIFT} from './metropolis-building-interiors.js';
 import {createCreativeTowerLift} from './creative-tower-lift.js';
 import {createEnvFx,advanceEnvFx} from './env-fx.js';
@@ -6503,15 +6504,18 @@ for(const train of standardEarth?[false,true]:[]){
     const pearl = new THREE.MeshPhysicalMaterial({ color: 0xf4f6f9, metalness: 0.25, roughness: 0.16, clearcoat: 0.85, clearcoatRoughness: 0.1 });
     const teal = new THREE.MeshPhysicalMaterial({ color: 0x0d7a6f, metalness: 0.35, roughness: 0.2, clearcoat: 0.7 });
     const crimson = new THREE.MeshBasicMaterial({ color: 0xe11d48 });
-    const seatMat = new THREE.MeshStandardMaterial({ color: 0x0f5e6e, roughness: 0.75 });
-    const aisleMat = new THREE.MeshStandardMaterial({ color: 0x333c48, roughness: 0.85 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x285b6b, roughness: 0.86 });
+    const aisleMat = new THREE.MeshStandardMaterial({ color: 0x263f46, roughness: 0.93 });
     const ledMat = new THREE.MeshBasicMaterial({ color: 0xfff3d1 });
     const headGlow = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
     const tailGlow = new THREE.MeshBasicMaterial({ color: 0xff2233 });
-    const trainGlass = new THREE.MeshPhysicalMaterial({ color: 0x0f2738, metalness: 0.2, roughness: 0.06, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
-    const cockpitGlass = new THREE.MeshPhysicalMaterial({ color: 0x08131d, metalness: 0.45, roughness: 0.05, transparent: true, opacity: 0.84 });
+    const trainGlass = new THREE.MeshBasicMaterial({color:0x7aa9ac,transparent:true,opacity:.16,
+      side:THREE.DoubleSide,depthWrite:false,forceSinglePass:true});
+    const cockpitGlass = new THREE.MeshBasicMaterial({color:0x3d7784,transparent:true,opacity:.23,
+      depthWrite:false});
 
-    const carLen = 5.4, pitch = LOOP_COACH_PITCH, hw = 1.12;
+    const {length:carLen,halfWidth:hw}=METRO_COACH_DIMENSIONS, pitch=LOOP_COACH_PITCH;
+    const cabin=createMetroCoachCabin({pearl,teal,dark,seat:seatMat,aisle:aisleMat,led:ledMat,glass:trainGlass});
     for (let j = 0; j < 4; j++) {
       const group=coachSpace(j),cx=-j*pitch;
       // Underbody chassis, side skirts & twin bogies with steel wheels
@@ -6525,25 +6529,14 @@ for(const train of standardEarth?[false,true]:[]){
       }
       // Walk-in cabin floor & dark carpeted center aisle
       group.add(box(carLen, 0.08, hw * 1.88, pearl, cx, 0.38, 0));
-      group.add(box(carLen - 0.1, 0.02, 0.62, aisleMat, cx, 0.43, 0));
-
-      // Passenger seats inside the hollow cabin (facing +X)
-      for (let s = 0; s < 4; s++) {
-        const sx = cx - 1.8 + s * 1.2;
-        for (const sz of [-0.66, 0.66]) {
-          group.add(box(0.42, 0.14, 0.44, seatMat, sx, 0.56, sz));
-          const bk = box(0.12, 0.52, 0.44, seatMat, sx - 0.16, 0.84, sz);
-          bk.rotation.z = 0.12; group.add(bk);
-        }
-      }
+      cabin.fit(group,cx,carLen,hw);
 
       // Lower side walls, crimson livery stripe, and upper eaves
       for (const sz of [-hw, hw]) {
         group.add(box(carLen, 0.48, 0.08, pearl, cx, 0.66, sz));
         group.add(box(carLen, 0.08, 0.09, crimson, cx, 0.86, sz * 1.005));
         group.add(box(carLen, 0.32, 0.08, pearl, cx, 1.84, sz));
-        // Transparent panoramic window ribbon + pillars
-        group.add(box(carLen - 0.24, 0.78, 0.03, trainGlass, cx, 1.29, sz));
+        // Existing outer pillars remain aligned with the interior ribbon.
         for (let p = 0; p <= 4; p++) {
           group.add(box(0.16, 0.82, 0.09, pearl, cx - carLen / 2 + 0.12 + p * ((carLen - 0.24) / 4), 1.30, sz));
         }
@@ -6552,7 +6545,6 @@ for(const train of standardEarth?[false,true]:[]){
       // Sculpted aerodynamic roof + warm interior ceiling LED strip + AC pods
       group.add(box(carLen, 0.12, hw * 1.84, pearl, cx, 2.04, 0));
       group.add(box(carLen * 0.96, 0.10, hw * 1.36, teal, cx, 2.13, 0));
-      group.add(box(carLen - 0.3, 0.04, 0.26, ledMat, cx, 1.97, 0));
       group.add(box(1.5, 0.12, 0.9, dark, cx, 2.22, 0));
 
       // Bulkhead end-walls (with central doorway arch) & flexible gangway bellows between cars
@@ -6561,7 +6553,7 @@ for(const train of standardEarth?[false,true]:[]){
         for (const sz of [-0.68, 0.68]) group.add(box(0.10, 1.56, 0.74, pearl, cx + end * (carLen / 2 - 0.05), 1.18, sz));
         group.add(box(0.10, 0.32, 0.64, pearl, cx + end * (carLen / 2 - 0.05), 1.80, 0));
       }
-      if (j < 3) group.add(box(0.46, 1.62, 1.56, dark, cx - pitch / 2, 1.18, 0));
+      if (j < 3) cabin.gangway(group,cx-pitch/2);
 
       // Roof diamond pantograph on Coach 2
       if (j === 1) {
@@ -6599,10 +6591,9 @@ for(const train of standardEarth?[false,true]:[]){
           group.add(panel(dir * side > 0 ? [...ptsShoulder].reverse() : ptsShoulder, s < 2 ? cockpitGlass : pearl));
         }
       }
-      // Nose tip cap + wraparound cockpit canopy + LED headlights / tail lights
+      // Real framed windshield in the nose opening; no floating canopy prism.
       group.add(box(0.32, 0.18, 0.34, pearl, baseX + dir * 4.42, 0.35, 0));
-      const canopy = box(1.35, 0.34, 1.38, cockpitGlass, baseX + dir * 1.35, 1.56, 0);
-      canopy.rotation.z = -dir * 0.34; group.add(canopy);
+      cabin.windshield(group,baseX,dir);
       const ltMat = dir > 0 ? headGlow : tailGlow;
       for (const lz of [-0.56, 0.56]) {
         group.add(box(0.28, 0.12, 0.22, ltMat, baseX + dir * 3.15, 0.86, lz));
