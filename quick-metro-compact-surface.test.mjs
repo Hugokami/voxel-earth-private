@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {Float16BufferAttribute} from './assets/three-r160/build/three.module.js';
+
+test('the experimental buffer upload is loopback opt-in and requires native typed arrays and WebGL 2',()=>{
+  const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
+  const guard=main.match(/const compactMetroUpload=[^;]*;/)?.[0];
+  assert.ok(guard);
+  const evaluate=(hostname,search,isWebGL2,Float16=value=>value)=>runInNewContext(guard+'\ncompactMetroUpload;',
+    {location:{hostname},worldUrl:{searchParams:new URLSearchParams(search)},renderer:{capabilities:{isWebGL2}},Float16Array:Float16});
+  assert.equal(evaluate('127.0.0.1','metro-compact-surface=1',true),true);
+  assert.equal(evaluate('voxel-earth.vercel.app','metro-compact-surface=1',true),false);
+  assert.equal(evaluate('127.0.0.1','',true),false);
+  assert.equal(evaluate('127.0.0.1','metro-compact-surface=1',false),false);
+  assert.equal(evaluate('127.0.0.1','metro-compact-surface=1',true,null),false);
+  assert.match(main,/new THREE\.Float16BufferAttribute\(g\.surface,4\)/);
+  const vendor=readFileSync(new URL('./assets/three-r160/build/three.module.js',import.meta.url),'utf8');
+  assert.match(vendor,/attribute\.isFloat16BufferAttribute[\s\S]{0,125}if \( isWebGL2 \)[\s\S]{0,85}type = gl\.HALF_FLOAT;/);
+});
+
+test('real hot near mesh halves only its surface payload with bounded decode error and lossless shader tags',async()=>{
+  assert.equal(typeof Float16Array,'function','test runtime needs native half-float support');
+  const original=globalThis.self,native=globalThis.Float16Array,replies=[];
+  globalThis.self={postMessage:reply=>replies.push(reply)};
+  try{
+    await import('./js/chunk-worker.js');
+    const build=(cx,cz,opts={})=>{
+      self.onmessage({data:{type:'build',cx,cz,lodFar:false,lodCoarse:false,creativeOpen:true,...opts}});
+      return replies.shift();
+    };
+    const reference=build(1,1),trial=build(1,1,{compactMetroSurface:true});
+    assert.deepEqual(trial.data,reference.data);
+    assert.equal(trial.geo.surfaceHalf,true);
+    assert.ok(trial.geo.surface instanceof Uint16Array);
+    assert.ok(reference.geo.surface instanceof Float32Array);
+    assert.equal(trial.geo.surface.byteLength*2,reference.geo.surface.byteLength);
+    for(const key of Object.keys(reference.geo))
+      if(key!=='surface')assert.deepEqual(trial.geo[key],reference.geo[key],key+' intact');
+    const attr=new Float16BufferAttribute(trial.geo.surface,4);
+    assert.equal(attr.isFloat16BufferAttribute,true);
+    assert.deepEqual(attr.array,trial.geo.surface);
+    const decoded=new native(attr.array.buffer);
+    assert.equal(attr.getW(100),decoded[403]);
+    let maxAtlasError=0,maxOtherError=0;
+    for(let i=0;i<reference.geo.surface.length;i+=4){
+      const a=reference.geo.surface;
+      assert.equal(decoded[i+3],a[i+3],'negative material tags and night flags stay exact');
+      for(let n=0;n<3;n++){
+        if(Number.isInteger(a[i+n]))assert.equal(decoded[i+n],a[i+n],'integer geometry/lighting parameter');
+        const err=Math.abs(decoded[i+n]-a[i+n]);
+        if(a[i+3]>=0&&n<2)maxAtlasError=Math.max(maxAtlasError,err);
+        else maxOtherError=Math.max(maxOtherError,err);
+      }
+    }
+    assert.ok(maxAtlasError<=1/4096,'atlas origin less than .094px on a 384px atlas');
+    assert.ok(maxOtherError<=.032,'bounded procedural surface coordinates and shades');
+    const outside=build(-2,-2,{compactMetroSurface:true});
+    assert.equal(outside.geo.surfaceHalf,undefined);
+    assert.ok(outside.geo.surface instanceof Float32Array);
+    const notQuick=build(1,1,{creativeOpen:false,compactMetroSurface:true});
+    assert.equal(notQuick.geo.surfaceHalf,undefined);
+    globalThis.Float16Array=undefined;
+    const old=build(1,1,{compactMetroSurface:true});
+    assert.equal(old.geo.surfaceHalf,undefined);
+    assert.deepEqual(old.geo.surface,reference.geo.surface);
+  }finally{globalThis.self=original;globalThis.Float16Array=native;}
+});

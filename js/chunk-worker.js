@@ -8,7 +8,7 @@ import {terrainFor} from './world-presets.js';
 import {creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './creative-expanded-terrain.js';
 import {getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
 import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './metropolis-building-interiors.js';
-import {metroInteriorFaceStyle} from './metropolis-interior-mesh.js';
+import {compactMetroSurface,metroInteriorFaceStyle} from './metropolis-interior-mesh.js';
 
 
 const facings = new Map();
@@ -170,8 +170,9 @@ self.onmessage = (e) => {
       edges[index]=col;
       return col[y]??B.AIR;
     }
-    const geo = buildChunkGeometry(cx, cz, local, chunkHeight, edge, lodFar, Boolean(lodCoarse), facings,msg.region,msg.border,msg.brFacade,
-      metros?metroInteriorFaceStyle(cx,cz):null);
+    const metroFaces=metros?metroInteriorFaceStyle(cx,cz):null;
+    const geo = buildChunkGeometry(cx, cz, local, chunkHeight, edge, lodFar, Boolean(lodCoarse), facings,msg.region,msg.border,msg.brFacade,metroFaces);
+    if(metroFaces&&msg.compactMetroSurface===true)compactMetroSurface(geo);
     const transfers = [
       local.buffer, geo.pos.buffer, geo.norm.buffer, geo.uv.buffer, geo.surface.buffer, geo.ind.buffer,
       geo.lPos.buffer, geo.lNorm.buffer, geo.lUv.buffer, geo.lOrigin.buffer, geo.lInd.buffer,

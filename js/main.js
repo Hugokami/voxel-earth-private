@@ -825,6 +825,9 @@ function readContour(key){
   return loadedChunks.get(key)?.data??importedChunks.get(key)?.data;
 }
 const brFacadeDetail=()=>activeCustomMap?.brFacade?(graphics.level===0?1:2):0;
+// Performance experiment only, with the default production path unchanged.
+const compactMetroUpload=location.hostname==='127.0.0.1'&&worldUrl.searchParams.get('metro-compact-surface')==='1'&&
+  renderer.capabilities.isWebGL2&&typeof Float16Array==='function';
 function requestChunkBuild(cx, cz, lodFar, lodCoarse = false) {
   const key = `${cx},${cz}`;
   const resident = stalePackChunks.has(key) ? null : loadedChunks.get(key);
@@ -832,7 +835,7 @@ function requestChunkBuild(cx, cz, lodFar, lodCoarse = false) {
   const imported = (resident?.data ?? importedChunks.get(key)?.data)?.slice();
   const worker = chunkWorkers.reduce((a, b) => b.pending.size < a.pending.size ? b : a);
   worker.pending.add(key);
-  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, creativeOpenResident:creativeOpenTerrain&&!!resident, creativeTowerLift:creativeOpenTerrain&&creativeTowerLiftTerrain, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
+  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, creativeOpenResident:creativeOpenTerrain&&!!resident, creativeTowerLift:creativeOpenTerrain&&creativeTowerLiftTerrain, compactMetroSurface:creativeOpenTerrain&&compactMetroUpload, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
     imported ? [imported.buffer] : []);
 }
 
@@ -941,7 +944,7 @@ function applyBuiltChunk(cx, cz, local, g, lodFar = false, lodCoarse = false) {
     geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(g.norm, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
-    geo.setAttribute('aSurface', new THREE.BufferAttribute(g.surface, 4));
+    geo.setAttribute('aSurface', g.surfaceHalf===true?new THREE.Float16BufferAttribute(g.surface,4):new THREE.BufferAttribute(g.surface,4));
     geo.setIndex(new THREE.BufferAttribute(g.ind, 1));
     mesh = new THREE.Mesh(geo, voxelMat);
     mesh.castShadow = !lodFar; mesh.receiveShadow = true;

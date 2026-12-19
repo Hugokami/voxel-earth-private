@@ -25,3 +25,11 @@ export function metroInteriorFaceStyle(cx,cz){
     return ay>20&&(ay<roofs[i]||bridge[i]===1&&ay>=109&&ay<=112);
   };
 }
+
+export function compactMetroSurface(geo){
+  if(typeof Float16Array!=='function'||!(geo.surface instanceof Float32Array)||!geo.surface.length)return;
+  // The native half-float bit pattern is bound unchanged by Three r160's
+  // Float16BufferAttribute, which uses gl.HALF_FLOAT on WebGL 2.
+  geo.surface=new Uint16Array(new Float16Array(geo.surface).buffer);
+  geo.surfaceHalf=true;
+}
