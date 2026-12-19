@@ -77,30 +77,42 @@ vec3 brFacadeSurface(float kind, vec2 grid, vec2 footprint, float grain, float n
     inside=mix(inside,gasket*.27,overhead*.74);
     face=mix(face,bevel*.80,smoothstep(.12,.29,-reveal.x)*recess*detail*.34);
   }
-  float horizon=smoothstep(-.10,.36,p.y);
-  vec3 glass=mix(vec3(.016,.049,.063),vec3(.096,.227,.282),horizon);
-  if(curtain)glass=mix(glass,vec3(.164,.314,.37),.35);
-  if(old||brick)glass=mix(glass,vec3(.026,.068,.079),.47);
-  glass*=.83+cellTone*.28;
-  float divider=brFacadeRect(p,vec2(.023,.39),aa);
-  float transom=brFacadeRect(p-vec2(0.,.14),vec2(.38,.014),aa)*(old||brick?1.:.4);
-  glass=mix(glass,gasket,max(divider,transom)*detail);
-  if(brick||old){
-    float frame=brFacadeRect(p+vec2(.009,.010),vec2(.036,.39),aa);
-    float rail=brFacadeRect(p-vec2(0.,.106),vec2(.38,.023),aa);
-    float bevelLight=brFacadeRect(p+vec2(.030,.010),vec2(.012,.39),aa);
-    glass=mix(glass,mix(gasket*.58,bevel*.48,bevelLight),max(frame,rail)*detail);
+  // A sealed backing, not a lit room. Broad sky tint stays stable across
+  // bays; dark edges reinforce the existing reveal without claiming depth.
+  float skyTint=smoothstep(-.25,.30,p.y);
+  vec3 sealed=mix(vec3(.037,.052,.055),vec3(.127,.157,.161),skyTint);
+  if(curtain)sealed=mix(sealed,vec3(.115,.159,.178),.35);
+  if(old)sealed=mix(sealed,vec3(.089,.080,.061),.41);
+  sealed*=.93+cellTone*.12;
+  float panelEdge=smoothstep(.68,1.,max(abs(p.x)/span.x,abs(p.y)/span.y));
+  sealed=mix(sealed,gasket*.72,panelEdge*.54);
+  if(brick){
+    // Coated steel relief behind the masonry. Remove the repeated slats
+    // before their projected period becomes too small to resolve.
+    float slatFade=1.0-smoothstep(.012,.045,footprint.y);
+    float seam=fract((p.y+.42)*11.0);
+    float relief=smoothstep(.08,.26,seam)*(1.-smoothstep(.26,.68,seam));
+    float slatShadow=1.-smoothstep(.02,.21,seam);
+    vec3 coated=mix(vec3(.082,.082,.073),vec3(.155,.150,.131),skyTint);
+    sealed=coated*(.89+slatFade*(.15*relief-.14*slatShadow));
+    float track=smoothstep(.68,.94,abs(p.x)/span.x);
+    sealed=mix(sealed,gasket*.59,track*.64);
+  }else{
+    vec2 edge=vec2(.017,.39);
+    float mullion=brFacadeRect(p,edge,aa);
+    float transom=brFacadeRect(p-vec2(0.,.13),vec2(.39,.013),aa);
+    sealed=mix(sealed,gasket*.86,max(mullion,transom*.77)*detail);
   }
-  glass=mix(glass,vec3(.022,.039,.047),night*.33);
+  sealed=mix(sealed,sealed*.59,night*.65);
   float inner=brFacadeRect(reveal,span-vec2(.027,.035),aa);
-  face=mix(face,mix(inside,glass,aperture),inner);
+  face=mix(face,mix(inside,sealed,aperture),inner);
   float sill=brFacadeRect(p+vec2(0.,span.y+.007),vec2(span.x+.051,.036),aa);
   float undertow=brFacadeRect(p+vec2(0.,span.y+.063),vec2(span.x+.044,.033),aa);
   face=mix(face,body*.47,undertow*.64*detail);
   face=mix(face,bevel*.90,sill*detail);
   float header=brFacadeRect(p-vec2(0.,span.y+.03),vec2(span.x+.027,.025),aa);
   face=mix(face,bevel*.70,header*detail*(curtain?.36:1.));
-  litPane=aperture*step(.84,cellTone);
+  litPane=0.0;
   return face;
 }
 `;
