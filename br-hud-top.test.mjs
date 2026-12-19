@@ -22,7 +22,7 @@ test('top telemetry holds safe-area reservations and keeps the touch feed hidden
  assert.match(css,/@media\(max-width:680px\)[\s\S]*top:calc\(var\(--br-safe-t\) \+ 39px\)/);
  assert.match(css,/\.br-in-plane,\.br-skydiving\) #br-hud #br-heading\{display:none\}/);
  for(const w of [320,390,680,812,920,1080,1440]){
-   const phone=w<=920,right=phone?56:58,map=100,badge=Math.min(phone?226:265,w-right-map);
+   const phone=w<=920,right=phone?56:58,map=100,badge=Math.min(phone?195:220,w-right-map);
    assert.ok(badge>=164&&badge+right+map<=w,w+'px fits beside map and pause reservations');
  }
 });

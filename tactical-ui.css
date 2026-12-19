@@ -1813,3 +1813,53 @@ body.creative-test-drive #creative-recovery-cue{bottom:max(112px,calc(env(safe-a
 #desktop-cursor-status{position:fixed;left:16px;bottom:16px;z-index:28;pointer-events:none;padding:6px 10px;border:1px solid #8193aa;border-radius:8px;color:#f0f5ff;background:#102035e8;font:650 12px/1.25 var(--hud-face)}
 body.desktop-cursor-free #desktop-cursor-status{color:#ffe6aa;border-color:#e8bd6f}
 @media(pointer:coarse){#desktop-cursor-status{display:none!important}}
+
+/* BR overlay chrome: compact paint, unchanged thumb hit boxes and anchors. */
+body.mode-br #br-hud>#br-pack-toggle{
+  isolation:isolate;color:#f4f1eb!important;background:transparent!important;border-color:transparent!important;
+  box-shadow:none!important;font-size:11px;text-shadow:0 1px 2px #000;
+}
+body.mode-br #br-hud>#br-pack-toggle::after{
+  content:"";position:absolute;inset:5px;border:1px solid #e7e3da72;border-radius:5px;
+  background:rgba(16,16,16,.32);pointer-events:none;z-index:-1;
+}
+body.mode-br #br-hud>#br-pack-toggle:is([aria-expanded=true],:active)::after{background:rgba(31,31,30,.68);border-color:#f3eee3}
+body.mode-br #br-hud>#br-pack-toggle:focus-visible{outline-color:#f0ebde}
+body.mode-br #br-hud #br-pack-panel{background:rgba(16,16,16,.70)!important;border-color:#eee8dc50!important;box-shadow:0 3px 10px #0005!important}
+body.mode-br #br-hud #br-pack-panel .br-pack-header{background:rgba(17,17,17,.28);border-color:#eee5d82e}
+body.mode-br #br-hud #br-pack-panel :is(.br-pack-header>.br-pack-icon,.br-pack-active,#br-pack-list .br-pack-line dd){color:#f4eddb}
+body.mode-br #br-hud #br-pack-panel :is(#br-pack-level,.br-pack-live,.br-pack-slot-label,.br-pack-mag,.br-pack-attachments){color:#e2ded5}
+body.mode-br #br-hud #br-pack-list .br-pack-weapon{background:rgba(244,239,226,.05);border-color:#e4ddcf32}
+body.mode-br #br-hud #br-pack-list .br-pack-weapon[data-selected=true]{background:rgba(218,216,211,.15);border-color:#e7e3db84}
+body.mode-br #br-hud #br-pack-close{color:#f4eddb;border-color:#eee5d35c;background:rgba(17,17,17,.30)}
+body.mode-br #btn-quick-pause{background:rgba(16,16,16,.36)!important;border-color:#eee7da66!important;box-shadow:none!important}
+body.mode-br #btn-quick-pause svg{width:17px;color:#f3eee3}
+#t-atk .br-compact-fire-icon{display:none}
+@media(pointer:coarse){
+  body.mode-br:not(.in-vehicle) #touch-actions :is(button.t-btn,#t-atk,#t-scope),
+  body.mode-br:not(.in-vehicle) #touch-actions :is(button.t-btn,#t-atk,#t-scope):is(:active,.held,.down){
+    isolation:isolate;background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+    color:#f5f2ed!important;text-shadow:0 1px 3px #000;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions button.t-btn::after{
+    content:"";position:absolute;inset:6px;border:1px solid #e5e1d986;border-radius:50%;
+    background:rgba(16,16,16,.30);pointer-events:none;z-index:-1;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk::after{inset:8px;border-color:#f3eee5b5;background:rgba(25,25,25,.44)}
+  body.mode-br:not(.in-vehicle) #touch-actions button.t-btn:is(:active,.held,.down)::after{border-color:#fff5e7;background:rgba(120,118,112,.47)}
+  body.mode-br:not(.in-vehicle) #touch-actions button.t-btn svg{width:17px!important;height:17px!important;filter:drop-shadow(0 1px 2px #0008)}
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk svg:not(.br-compact-fire-icon){display:none}
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk .br-compact-fire-icon{display:block;width:23px!important;height:23px!important;color:#fff}
+  body.mode-br:not(.in-vehicle) #touch-actions .t-lbl{font-size:7.5px;letter-spacing:.015em}
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk .t-lbl{display:none}
+  body.mode-br:not(.in-vehicle) #touch-joy{
+    background:radial-gradient(circle,transparent 0 48%,#e3e0d947 49% 50%,rgba(16,16,16,.16) 51% 64%,transparent 66%);
+    border-color:#ede9e04a;box-shadow:none;
+  }
+  body.mode-br:not(.in-vehicle) #touch-joy::before{inset:9%;opacity:.55}
+  body.mode-br:not(.in-vehicle) #touch-joy::after{opacity:.66}
+  body.mode-br:not(.in-vehicle) #touch-knob,body.mode-br:not(.in-vehicle) #touch-joy.held #touch-knob{
+    background:rgba(216,214,208,.47);border-color:#f1eee6a3;box-shadow:0 1px 3px #0005;
+  }
+  body.mode-br:not(.in-vehicle) #touch-joy.held #touch-knob{background:rgba(235,233,226,.69)}
+}
