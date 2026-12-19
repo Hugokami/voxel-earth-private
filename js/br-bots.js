@@ -49,7 +49,7 @@ export async function preparePassengers(){
   }
 }
 
-export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, audio, spawnParticle, onKillFeed, onGunshotPing, onSpawnDeathCrate }) {
+export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, audio, spawnParticle, onKillFeed, onGunshotPing, onSpawnDeathCrate, practice=null }) {
   const bots = [];
   const tracers = [], spare=[], trail=new Extrusion(.035,.035,1),delta=new THREE.Vector3();
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 });
@@ -142,6 +142,30 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
     }
   }
 
+  // Grounded practice actors have no plane/air pose, global placement, or
+  // stale landing parameters. Battle Royale still uses spawnMatchBots above.
+  function spawnPracticeBots(points, seed=0){
+    if(!practice||!points.length)return 0;
+    clear();
+    const count=Math.min(10,points.length);
+    for(let i=0;i<count;i++){
+      const {x,y,z,yaw}=points[i],rig=makeBotRig(i);
+      rig.root.position.set(x,y+.025,z);
+      rig.root.rotation.y=yaw;
+      rig.root.visible=true;rig.chute.visible=false;
+      rig.pose(0,0,false,0,0,false);
+      scene.add(rig.root);
+      bots.push({
+        id:i+1,name:BOT_NAMES[i],alive:true,hp:80,maxHp:80,armorTier:i%5===0?2:1,
+        pos:rig.root.position,yaw,vy:0,skydiving:false,aboard:false,practiceFloor:y,
+        weaponId:rig.gunId,fireCd:1.2+(i%5)*.25,engageDelay:.75,
+        style:['runner','scout','roamer'][(i+seed)%3],aiTimer:(i%6)*.06,
+        strafeDir:i%2===0?1:-1,target:null,hitFlash:0,lastDamager:null,rig
+      });
+    }
+    return count;
+  }
+
   function damageBot(b, rawDmg, kx = 0, kz = 0, attacker = 'YOU', weaponName = 'M416', isPlayer = false) {
     if (!b || !b.alive || b.aboard) return false;
     const red = b.armorTier === 2 ? 0.72 : 0.85;
@@ -149,8 +173,11 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
     b.hp = Math.max(0, b.hp - dmg);
     b.hitFlash = 0.14;
     b.lastDamager = { attacker, weaponName, isPlayer };
-    b.pos.x = Math.max(-495, Math.min(495, b.pos.x + kx * 0.12));
-    b.pos.z = Math.max(-495, Math.min(495, b.pos.z + kz * 0.12));
+    if(b.practiceFloor!=null)practice.push(b,kx*.12,kz*.12);
+    else{
+      b.pos.x = Math.max(-495, Math.min(495, b.pos.x + kx * 0.12));
+      b.pos.z = Math.max(-495, Math.min(495, b.pos.z + kz * 0.12));
+    }
     if (b.hp <= 0) {
       b.alive = false;
       b.collapse=1.35;
@@ -339,7 +366,7 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
           const origin = _v1.set(b.pos.x, b.pos.y + 1.45, b.pos.z);
           const ty = b.target.isPlayer ? py + 1.25 : b.target.bot.pos.y + 1.15;
           const aimDir = _v2.set(tx - origin.x, ty - origin.y, tz - origin.z).normalize();
-          const wallBlocked = b.target.isPlayer && raycastDir && Boolean(raycastDir(origin, aimDir, Math.max(1, d - 1.2)));
+          const wallBlocked = (b.target.isPlayer||b.practiceFloor!=null) && raycastDir && Boolean(raycastDir(origin, aimDir, Math.max(1, d - 1.2)));
           if (wallBlocked) {
             b.fireCd = 0.45;
           } else {
@@ -388,26 +415,38 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
 
       spd*=pace*(runner?1.12:scout?.88:1);
       const xTry=b.pos.x+moveX*spd*dt,zTry=b.pos.z+moveZ*spd*dt;
-      let xNext,zNext;
-      if(eastArea&&brMapContains(eastArea,xTry,zTry,2)){xNext=xTry;zNext=zTry;}
-      else if(eastArea)[xNext,zNext]=clampBrArea(eastArea,xTry,zTry,2);
-      else{
-        xNext=THREE.MathUtils.clamp(xTry,-mapHalfX,mapHalfX);
-        zNext=THREE.MathUtils.clamp(zTry,-mapHalfZ,mapHalfZ);
-      }
-      // Sample only after crossing a cell. Keep the old position when the
-      // adjacent floor is inaccessible so characters don't slide through walls.
-      const colX=Math.floor(xNext),colZ=Math.floor(zNext);
-      if(b.cellX!==colX||b.cellZ!==colZ){
-        b.cellX=colX;b.cellZ=colZ;b.floor=Math.max(b.sea-.38,groundY(xNext,zNext,b.pos.y));
-      }
-      if(b.floor-b.pos.y<=1.6&&!interior?.obstructsBot(xNext,b.pos.y,zNext)){
-        if(houseNav)b.housePathBlocked=false;
-        b.pos.x=xNext;b.pos.z=zNext;
-        b.pos.y+=(b.floor-b.pos.y)*Math.min(1,dt*12);
+      if(b.practiceFloor!=null){
+        const next=practice.step(b,xTry,zTry,dt);
+        if(next){
+          if(next.x===b.pos.x&&next.z===b.pos.z)spd=0;
+          b.pos.set(next.x,next.y,next.z);b.practiceFloor=next.floor;
+        }else{
+          b.practiceTurn=Math.max(0,(b.practiceTurn||0)-dt);
+          if(!b.practiceTurn){b.strafeDir*=-1;b.practiceTurn=.35;}
+          spd=0;
+        }
       }else{
-        if(houseNav)b.housePathBlocked=Boolean(neighborhood?.plan);
-        b.strafeDir*=-1;spd=0;
+        let xNext,zNext;
+        if(eastArea&&brMapContains(eastArea,xTry,zTry,2)){xNext=xTry;zNext=zTry;}
+        else if(eastArea)[xNext,zNext]=clampBrArea(eastArea,xTry,zTry,2);
+        else{
+          xNext=THREE.MathUtils.clamp(xTry,-mapHalfX,mapHalfX);
+          zNext=THREE.MathUtils.clamp(zTry,-mapHalfZ,mapHalfZ);
+        }
+        // Sample only after crossing a cell. Keep the old position when the
+        // adjacent floor is inaccessible so characters don't slide through walls.
+        const colX=Math.floor(xNext),colZ=Math.floor(zNext);
+        if(b.cellX!==colX||b.cellZ!==colZ){
+          b.cellX=colX;b.cellZ=colZ;b.floor=Math.max(b.sea-.38,groundY(xNext,zNext,b.pos.y));
+        }
+        if(b.floor-b.pos.y<=1.6&&!interior?.obstructsBot(xNext,b.pos.y,zNext)){
+          if(houseNav)b.housePathBlocked=false;
+          b.pos.x=xNext;b.pos.z=zNext;
+          b.pos.y+=(b.floor-b.pos.y)*Math.min(1,dt*12);
+        }else{
+          if(houseNav)b.housePathBlocked=Boolean(neighborhood?.plan);
+          b.strafeDir*=-1;spd=0;
+        }
       }
 
       // Preserve simulation while budgeting skeletal work by distance.
@@ -430,5 +469,5 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
     }
   }
 
-  return { bots, tracers, spawnMatchBots, clear, damageBot, raycast, aliveCount, update };
+  return { bots, tracers, spawnMatchBots, spawnPracticeBots, clear, damageBot, raycast, aliveCount, update };
 }

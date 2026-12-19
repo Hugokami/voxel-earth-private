@@ -8090,6 +8090,7 @@ function prepareCreativeTowerLift(){
 creativeSandbox = createCreativeSandboxController({
   scene, audio, state, vehicles, carFleet: CREATIVE_CAR_FLEET, planeFleet: PLANE_FLEET,
   canTestDriveCars,equipCarSpec:equipCreativeTrial,equipPlaneSpec,
+  botGround:{read:getBlock,solid:isStaticVoxelSolid,blocked:boxCollidesWorld,bounds:activePlayBounds},
   loadTankGLB: () => loadCachedGLB('assets/models/tank_bastion.glb', 7.4, 0),
   groundY: (x,z,floor) => getFloorUnder(x,z,floor??(activeCustomMap ? activeCustomMap.maxY + 12 : 60)),
   interior:roomDetails.physics,raycastDir, explodeAt, spawnParticle, enterMode, showPrompt,

@@ -4,6 +4,7 @@ import {Extrusion} from './profile-geometry.js';
 import * as THREE from 'three';
 import { BR_WEAPONS, buildDetailedWeaponMesh, buildHeavyTankMesh } from './gunplay-models.js';
 import { createBRBotSystem } from './br-bots.js';
+import {createCreativeBotGround} from './creative-bot-ground.js';
 
 const WEAPON_IDS = [
   'm416', 'akm', 'scar_l', 'vector', 'mp5', 'm249',
@@ -16,7 +17,7 @@ export function createCreativeSandboxController({
   interior,groundY, raycastDir, explodeAt, spawnParticle, enterMode,
   showPrompt, getAimRay, tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
   setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = [],
-  metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true
+  metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true, botGround=null
 }) {
   let active = false;
   let activeMap = null;
@@ -37,7 +38,8 @@ export function createCreativeSandboxController({
   const rocketMat = new THREE.MeshStandardMaterial({ color: 0xe5a93c, metalness: 0.5, roughness: 0.35 });
 
   let _kbTimer = 0;
-  const botSys = createBRBotSystem({interior,
+  const practice=botGround?createCreativeBotGround(botGround):null;
+  const botSys = createBRBotSystem({interior,practice,
     scene,
     groundY,
     raycastDir,
@@ -320,27 +322,16 @@ export function createCreativeSandboxController({
   }
 
   function spawnSquadBots(count = 5) {
-    const half = Math.min(activeMap?.halfX ?? 340, activeMap?.halfZ ?? 340) - 24;
-    const spawned = [];
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-      const dist = 24 + Math.random() * 18;
-      const bx = Math.max(-half, Math.min(half, state.px + Math.cos(a) * dist));
-      const bz = Math.max(-half, Math.min(half, state.pz + Math.sin(a) * dist));
-      const gy = groundY(bx, bz);
-      spawned.push({ x: bx, y: gy + 0.1, z: bz });
+    if(!active||!practice)return;
+    if(state.flyMode||jetpack.active||state.mode==='plane'||state.mode==='heli'){
+      showPrompt('Land before spawning bots.',1.8);return;
     }
-    botSys.spawnMatchBots(count, Math.floor(Math.random() * 999), activeMap);
-    // Position bots around player on ground for sandbox combat testing
-    for (let i = 0; i < botSys.bots.length; i++) {
-      const b = botSys.bots[i];
-      const sp = spawned[i % spawned.length];
-      b.skydiving = false;
-      b.rig.chute.visible = false;
-      b.pos.set(sp.x, sp.y, sp.z);
-    }
+    const seed=Math.floor(Math.random()*0x100000000);
+    const points=practice.plan({x:state.px,y:state.py,z:state.pz},count,seed);
+    if(!points.length){showPrompt('No clear ground nearby for bots.',1.8);return;}
+    const spawned=botSys.spawnPracticeBots(points,seed);
     syncHud();
-    showPrompt(`SPAWNED ${count} TACTICAL TARGET BOTS`, 1.8);
+    showPrompt(spawned===count?`Spawned ${spawned} tactical targets`:`Room for ${spawned} of ${count} tactical targets`,1.8);
   }
 
   function setDockOpen(open) {
