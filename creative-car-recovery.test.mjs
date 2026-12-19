@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './js/creative-car-recovery.js';
+import {LEGACY_PLAY_BOUNDS,insidePlayBounds} from './js/creative-expanded-bounds.js';
 
 const pose=(x=0,y=21.02,z=0,yaw=0)=>({x,y,z,yaw});
 const terrain={
@@ -56,6 +57,7 @@ test('actual Creative HUD recovery stays seated, stops motion and Phase, and can
     brakeMat:{opacity:.95}};
   let now=0,releases=0,interrupts=0,snaps=0;
   const ctx=createContext({creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue,IS_MOBILE:false,activeCustomMap:null,
+    activePlayBounds:()=>LEGACY_PLAY_BOUNDS,LEGACY_PLAY_BOUNDS,insidePlayBounds,
     state:{mode:'car',invOpen:false,homeX:0,homeY:21,homeZ:0},canTestDriveCars:()=>!ctx.competitive,
     currentPersonalCarAllowed:()=>true,vehicles:{car},vehicleList:[car],creativeSandbox:{bots:[]},mobSys:{mobs:[]},
     getFloorUnder:(x,z)=>z<-7?16:21,isSolid:()=>true,getBlock:(x,y,z)=>z<-7?5:1,

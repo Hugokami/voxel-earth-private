@@ -52,6 +52,7 @@ import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVe
 import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
 import {createControlTap,isControlCode} from './desktop-cursor.js';
+import {LEGACY_PLAY_BOUNDS,creativePlayBounds,clampPlayAxis,insidePlayBounds,allowPlayChunk} from './creative-expanded-bounds.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -1188,12 +1189,21 @@ function dispatchChunkJobs() {
   }
 }
 
+// Save-backed Creative is a separate world policy. The four quick Creative
+// worlds can expand without changing authored save coordinates or competition.
+function activePlayBounds(){
+  return !sandboxSession&&!ruralWorld&&creativeSandbox?.active&&!brMatch?.active&&
+    !racingCtrl?.active&&!carArena?.active
+    ? creativePlayBounds(activeCustomMap):LEGACY_PLAY_BOUNDS;
+}
+
 function updateInfiniteChunks(focusX, focusZ, heading = null, speed = 0) {
   const onTrain = Boolean(typeof riding !== 'undefined' && riding && riding.train);
   const airborne = state.mode === 'plane' || state.mode === 'heli' || (state.mode === 'foot' && (state.flyMode||brMatch?.phase==='plane'||brMatch?.phase==='skydive'));
   const fastCar = state.mode === 'car' && Math.abs(vehicles.car.speed) > 22;
   const rp = getRenderRadii();
   const rad = onTrain ? rp.train : (airborne ? rp.flight : (fastCar ? Math.max(rp.foot, rp.flight) : rp.foot));
+  const bounds=activePlayBounds();
   const cx = Math.floor(focusX / CHUNK), cz = Math.floor(focusZ / CHUNK);
   const movingFast = (fastCar || airborne) && heading !== null;
   streamFocus = {cx,cz,movingFast,airborne};
@@ -1221,6 +1231,7 @@ function updateInfiniteChunks(focusX, focusZ, heading = null, speed = 0) {
     const aheadWeight = onTrain ? 3.2 : (airborne ? 2.9 : (fastCar ? 2.8 : 0.95));
     if (forward) {
       for (const [key, chunk] of forward) {
+        if(bounds!==LEGACY_PLAY_BOUNDS&&!allowPlayChunk(bounds,chunk.cx,chunk.cz,rad,CHUNK))continue;
         const distanceSq = (chunk.cx-cx)**2 + (chunk.cz-cz)**2;
         if (!needsChunkBuild(key,distanceSq,airborne)) continue;
         seen.add(key);
@@ -1254,7 +1265,7 @@ function updateInfiniteChunks(focusX, focusZ, heading = null, speed = 0) {
       for (let dx = -rad; dx <= rad; dx++) {
         if (dx*dx + dz*dz > rad*rad) continue;
         const ncx = cx + dx, ncz = cz + dz;
-        if (standardEarth && (Math.abs(ncx) > 35 || Math.abs(ncz) > 35)) continue;
+        if (standardEarth&&!allowPlayChunk(bounds,ncx,ncz,rad,CHUNK))continue;
         const nkey = ncx + ',' + ncz;
         if (!needsChunkBuild(nkey, dx*dx + dz*dz, airborne) || seen.has(nkey)) continue;
         seen.add(nkey);
@@ -2854,7 +2865,8 @@ function constrainHeavyVehicle(x,z){
     activeTank.speed=0;
     return {x:p.x,z:p.z};
   }
-  return {x:Math.max(-496,Math.min(496,x)),z:Math.max(-496,Math.min(496,z))};
+  const bounds=activePlayBounds();
+  return {x:clampPlayAxis(x,bounds.halfX),z:clampPlayAxis(z,bounds.halfZ)};
 }
 function currentVehicle(){
   return state.mode==='tank'?activeTank:vehicles[state.mode];
@@ -4066,10 +4078,19 @@ function clearCreativeRecoveryCue(){
 }
 const canRecoverCreativeCar=()=>state.mode==='car'&&canTestDriveCars()&&
   !vehicles.car.brVisual&&currentPersonalCarAllowed();
+function creativeTerrainCovers(x,z){
+  if(!activeCustomMap)return true;
+  if(activeCustomMap.creativeApron)return creativePackedSupport(x,z);
+  return importedChunks.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK));
+}
 const creativeRecoveryWorld={
   contains(x,z){
-    if(activeCustomMap)return Math.abs(x)<activeCustomMap.halfX-1&&Math.abs(z)<activeCustomMap.halfZ-1&&
-      importedChunks.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK));
+    const bounds=activePlayBounds();
+    if(bounds!==LEGACY_PLAY_BOUNDS&&!insidePlayBounds(bounds,x,z,1.1))return false;
+    if(activeCustomMap){
+      if(!activeCustomMap.creativeApron&&(Math.abs(x)>=activeCustomMap.halfX-1||Math.abs(z)>=activeCustomMap.halfZ-1))return false;
+      return creativeTerrainCovers(x,z);
+    }
     // The Overworld can sample actual procedural/saved blocks before their mesh streams in.
     return Number.isFinite(x)&&Number.isFinite(z);
   },
@@ -4153,8 +4174,7 @@ const phaseButton=document.getElementById('car-phase');
 const phaseText=phaseButton.querySelector('.phase-state');
 const phantomWorld={
   contains(x,z){
-    return Math.abs(x)<=494.9&&Math.abs(z)<=494.9&&(!activeCustomMap||
-      importedChunks.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK)));
+    return insidePlayBounds(activePlayBounds(),x,z,1.1)&&creativeTerrainCovers(x,z);
   },
   overlaps:pos=>boxCollidesWorld(pos.x,pos.y+.35,pos.z,1.05,1.35),
   floor(x,z,reference){
@@ -6513,7 +6533,10 @@ const RADAR_POIS = landscape?[]:ruralWorld?[{...starterVillage,c:'#86e9ad',l:sta
 async function warpPoint(point,active){
   if(ruralWorld||state.gameMode!=='creative')throw Error('Travel is available in Creative.');
   const x=Math.floor(point.x),z=Math.floor(point.z);
-  if(!Number.isSafeInteger(x)||!Number.isSafeInteger(z)||Math.max(Math.abs(x),Math.abs(z))>1e6)throw Error('Destination outside world bounds.');
+  const bounds=activePlayBounds();
+  if(!Number.isSafeInteger(x)||!Number.isSafeInteger(z)||Math.max(Math.abs(x),Math.abs(z))>1e6||
+    bounds!==LEGACY_PLAY_BOUNDS&&!insidePlayBounds(bounds,x+.5,z+.5,1.1))
+    throw Error('Destination outside world bounds.');
   if(standardEarth)for(const [id,d] of Object.entries(PACK_DEFS)){
     if(x>=d.x0&&x<d.x1&&z>=d.z0&&z<d.z1&&!await ensureCityPack(id))throw Error('City unavailable. Tap Travel here to retry.');
   }
@@ -6807,10 +6830,14 @@ function animate() {
     else if (state.mode === 'boat') curSpeed = updateBoat(dt, t);
   }
 
-  state.px = Math.max(-496, Math.min(496, state.px));
-  state.pz = Math.max(-496, Math.min(496, state.pz));
-  const curVeh = currentVehicle();
-  if (curVeh && state.mode !== 'foot') { curVeh.pos.x = Math.max(-496, Math.min(496, curVeh.pos.x)); curVeh.pos.z = Math.max(-496, Math.min(496, curVeh.pos.z)); }
+  const playable=activePlayBounds();
+  state.px=clampPlayAxis(state.px,playable.halfX);
+  state.pz=clampPlayAxis(state.pz,playable.halfZ);
+  const curVeh=currentVehicle();
+  if(curVeh&&state.mode!=='foot'){
+    curVeh.pos.x=clampPlayAxis(curVeh.pos.x,playable.halfX);
+    curVeh.pos.z=clampPlayAxis(curVeh.pos.z,playable.halfZ);
+  }
   const focus = state.mode === 'foot' ? _focusVec.set(state.px, state.py, state.pz) : curVeh.pos;
   // The zone, loot and opponents must follow the occupied vehicle.
   if(curVeh && state.mode!=='foot' && (brMatch?.active||creativeSandbox?.active)){

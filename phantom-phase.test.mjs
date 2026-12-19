@@ -5,6 +5,7 @@ import {createContext,runInContext} from 'node:vm';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './js/phantom-phase.js';
 import {canSelectFleetVehicle,fleetVehicleLabel} from './js/economy-rules.js';
 import {PHANTOM_SPEC} from './js/phantom-spec.js';
+import {METROPOLIS_CREATIVE_BOUNDS,insidePlayBounds} from './js/creative-expanded-bounds.js';
 
 const source=readFileSync(new URL('./js/main.js',import.meta.url),'utf8').replace(/\r\n/g,'\n');
 function track({left=3,right=4,boundary=40,shore=Infinity}={}){
@@ -93,6 +94,7 @@ test('the actual Phase button and keyboard branch use the gated ability; dismoun
     brMatch:null,racingCtrl:null,raceLaunching:false,carArena:null,arenaLaunching:false,neighborhood:null,neighborhoodLoading:false,
     challenges:{active:false},driftRun:{active:false},fieldLife:{paused:()=>false},survivalWorld:{paused:()=>false},
     creativeTrialOffer:null,liveCreativeTrial:()=>creativeTrialAllowed,canRecoverCreativeCar:()=>false,visibleFleetCar:()=>owned,blocked:()=>!safeInput,audio:{init(){},playNoteBlock(){}},showPrompt:copy=>prompts.push(copy),
+    activePlayBounds:()=>METROPOLIS_CREATIVE_BOUNDS,insidePlayBounds,creativeTerrainCovers:()=>true,
     isSolid:(_,y)=>y===19,boxCollidesWorld:(x,_,z)=>x>2&&x<10&&Math.abs(z)<5,
     enterMode:(...args)=>exits.push(args)});
   const span=(first,last)=>source.slice(source.indexOf(first),source.indexOf(last,source.indexOf(first)));
