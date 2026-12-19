@@ -8,6 +8,7 @@ import {fleetSites} from './js/fleet-sites.js';
 import {reshapeCompounds} from './js/footprints.js';
 import {packedCarFloor,brCarBounds,brCarSupport,brCarLeadClear,brChaseFraction} from './js/br-car-support.js';
 import {MERIDIAN_LOOP,meridianRoadLine,prepareBrServiceRoad,prepareBrDrivingRoads,BR_DRIVE_ROADS} from './js/br-service-road.js';
+import {prepareMeridianEast,withMeridianEast} from './js/br-meridian-east.js';
 
 function readMap(cfg){
   const b=gunzipSync(readFileSync(cfg.packUrl)),chunks=new Map();let at=24;
@@ -136,10 +137,12 @@ test('the new avenue skips a damaged packed lane rather than paving across a hol
   assert.notEqual(read(chunks,8,19,-19),B.ASPHALT);
 });
 test('all 28 car bays and both tank pads have an unobstructed dry 25m departure on the authored heading',()=>{
-  for(const map of BR_MAPS){
+  for(const baseMap of BR_MAPS){
+    const map=withMeridianEast(baseMap);
     const chunks=readMap(map),ground=usePacked(chunks);
     prepareBrServiceRoad(chunks,map,B);
     prepareBrDrivingRoads(chunks,map,B);
+    if(map.eastDistrict)assert.ok(prepareMeridianEast(chunks,map,B));
     const {carSpots,rareSpawns}=fleetSites[map.id];
     assert.equal(carSpots.length,14);
     const tank=rareSpawns.tank;

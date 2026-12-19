@@ -45,21 +45,22 @@ export const fleetSites={
     }
   },
   "cheminecraft": {
+    // One bay per pocket; headings face the validated departure lane.
     "carSpots": [
-      [-92.5, 43.5, 1.5707963267948966],
-      [48.5, -16.5, 1.5707963267948966],
-      [-133.5, -54.5, -1.5707963267948966],
-      [88.5, -16.5, 1.5707963267948966],
-      [28.5, -21.5, -1.5707963267948966],
-      [-105.5, -51.5, 3.141592653589793],
-      [-138.5, 43.5, -1.5707963267948966],
-      [141.5, -48.5, 1.5707963267948966],
-      [-13.5, -21.5, -1.5707963267948966],
-      [67.5, -21.5, -1.5707963267948966],
-      [-92.5, -28.5, 1.5707963267948966],
-      [155.5, 105.5, -1.5707963267948966],
-      [155.5, 124.5, -1.5707963267948966],
-      [-134.5, 102.5, 1.5707963267948966]
+      [-134.5, 44.5, -Math.PI/2],  // West Boulevard
+      [52.5, -16.5, -Math.PI/2],   // Quartz Towers
+      [-160.5, -109.5, 0],        // Turbine Hall drive
+      [139.5, 20.5, -Math.PI/2],  // East Campus
+      [-24.5, -75.5, -Math.PI/2], // North Parkway
+      [-186.5, -49.5, 0],         // Northwest green
+      [-37.5, -16.5, -Math.PI/2], // Meridian Plaza
+      [132.5, -116.5, 0],         // Signal House drive
+      [8.5, 38.5, Math.PI],       // Civic green
+      [11.5, 92.5, -Math.PI/2],   // South commons
+      [6.5, -103.5, Math.PI/2],   // Relay Station apron
+      [155.5, 105.5, -Math.PI/2], // Glass Quarter, keeps the existing Quay preload bay
+      [237.5, 102.5, Math.PI/2],  // East Quay
+      [-149.5, 102.5, -Math.PI/2] // Freight precinct
     ],
     "rareSpawns": {
       "plane": {
@@ -79,10 +80,11 @@ export const fleetSites={
         "name": "HAWK-9 HELICOPTER"
       },
       "tank": {
-        "x": -40.5,
+        // Separate south depot, clear of the civilian bays.
+        "x": -62.5,
         "y": 20.05,
-        "z": -17.5,
-        "yaw": -1.5707963267948966,
+        "z": 123.5,
+        "yaw": 0,
         "maxHp": 1150,
         "name": "M1X TITAN HEAVY TANK"
       }
