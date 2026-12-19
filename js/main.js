@@ -62,6 +62,7 @@ import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
 import {soloVehicleSpec,ownsVehicle,vehicleCatalog,equippedVehicleId,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
 import {creativeCarOffers,creativeCarSpec,garageCreativeTrialRoute} from './creative-test-cars.js';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
+import {createTankRecoveryControls} from './tank-recovery-controls.js';
 import {creativeApronCarStepY} from './creative-apron-car-step.js';
 import {createControlTap,isControlCode} from './desktop-cursor.js';
 import {LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,creativePlayBounds,clampPlayAxis,insidePlayBounds,allowPlayChunk} from './creative-expanded-bounds.js';
@@ -4241,6 +4242,26 @@ function recoverCreativeCar(){
 }
 creativeRecoverButton.addEventListener('pointerdown',event=>event.stopPropagation());
 creativeRecoverButton.addEventListener('click',event=>{event.stopPropagation();recoverCreativeCar();});
+const tankRecoveryPauseMenu=document.getElementById('quick-pause-modal');
+const tankRecoveryControls=createTankRecoveryControls({
+  cue:document.getElementById('tank-recovery-cue'),
+  detail:document.getElementById('tank-recovery-detail'),
+  hint:document.getElementById('tank-recovery-hint'),
+  button:document.getElementById('tank-recover'),
+  pauseButton:document.getElementById('qp-recover-tank'),
+  status:document.getElementById('tank-recovery-status'),
+  pauseMenu:tankRecoveryPauseMenu
+},{
+  mobile:IS_MOBILE,
+  reason:()=>{
+    if(!state.started||state.loading||state.mode!=='tank'||state.invOpen||!activeTank||activeTank.destroyed||
+      !(brMatch?.active?brMatch.phase==='combat':creativeSandbox?.active)||
+      document.getElementById('travel-map').open||fieldLife.paused()||survivalWorld.paused()||
+      (!tankRecoveryPauseMenu.classList.contains('open')&&blocked()))return '';
+    return tankRecoveryCue();
+  },
+  recover:()=>!blocked()&&recoverActiveTank()
+});
 const phaseButton=document.getElementById('car-phase');
 const phaseText=phaseButton.querySelector('.phase-state');
 const phantomWorld={
@@ -4862,6 +4883,7 @@ window.addEventListener('keydown', (e) => {
     if(!e.repeat&&!e.target.closest?.('input,select,textarea,a')){e.preventDefault();recoverCreativeCar();}
     return;
   }
+  if(k==='KeyR'&&tankRecoveryControls.key(e))return;
   if (k === 'Backspace' || k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
   keys[k] = true;
   if (k === 'Space' && state.gameMode==='creative' && state.mode === 'foot' && !brMatch?.active && !racingCtrl?.active) {
@@ -7168,6 +7190,7 @@ function animate() {
     if (promptBannerEl.textContent !== hint) promptBannerEl.textContent = hint;
   }
 
+  tankRecoveryControls.sync();
   tickRail(dt);
   updateMetroTrainHud();
   if(creativeTowerLift&&(creativeTowerLift.activeNearby||creativeTowerLift.riding||creativeTowerLiftTerrain&&
@@ -8073,8 +8096,9 @@ document.getElementById('btn-quick-pause')?.addEventListener('click', (e) => {
   if (document.pointerLockElement) document.exitPointerLock();
   _qpModal?.classList.toggle('open');
   creativeRecoverPause.hidden=!canRecoverCreativeCar();
+  tankRecoveryControls.sync();
 });
-document.getElementById('qp-resume')?.addEventListener('click', () => _qpModal?.classList.remove('open'));
+document.getElementById('qp-resume')?.addEventListener('click',()=>{_qpModal?.classList.remove('open');tankRecoveryControls.sync();});
 creativeRecoverPause.onclick=()=>{
   if(!canRecoverCreativeCar())return;
   _qpModal?.classList.remove('open');

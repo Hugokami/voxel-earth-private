@@ -1333,6 +1333,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
     <button id="qp-world-inventory" class="inv-act" type="button" hidden>Inventory</button>
     <button id="qp-test-drive" class="inv-act" type="button" aria-haspopup="dialog" hidden>Free car test drives</button>
     <button id="qp-recover-car" class="inv-act" type="button" hidden>Recover car</button>
+    <button id="qp-recover-tank" class="inv-act" type="button" hidden>Recover tank</button>
     <button id="qp-garage" class="inv-act" type="button" style="padding:10px;">GARAGE &amp; ARMORY</button>
     <button id="qp-settings" class="inv-act" type="button" style="padding:10px;">CONTROLS &amp; AUDIO</button>
     <button id="qp-music" class="inv-act" type="button" style="padding:10px;">MY MUSIC</button>
@@ -1405,6 +1406,14 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   <button id="creative-recover-car" type="button" aria-keyshortcuts="R" hidden>Recover car</button>
 </div>
 <span id="creative-recovery-status" role="status" aria-live="polite" aria-atomic="true"></span>
+<div id="tank-recovery-cue" hidden>
+  <div class="tank-recovery-copy">
+    <small id="tank-recovery-detail"></small>
+    <strong id="tank-recovery-hint"></strong>
+  </div>
+  <button id="tank-recover" type="button" aria-keyshortcuts="R" aria-describedby="tank-recovery-detail">Recover tank</button>
+</div>
+<span id="tank-recovery-status" role="status" aria-live="polite" aria-atomic="true"></span>
 <div id="veh-gauge">
   <span id="creative-test-drive-badge">CREATIVE TEST DRIVE</span>
   <div class="gauge-head">

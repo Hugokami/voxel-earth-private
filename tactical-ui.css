@@ -1903,3 +1903,16 @@ body.mode-br #btn-quick-pause svg{width:17px;color:#f3eee3}
   }
   body.mode-br:not(.in-vehicle) #touch-joy.held #touch-knob{background:rgba(235,233,226,.69)}
 }
+
+/* The selected tank alone can receive a manual recovery action. Keep the
+   center clear during normal driving and leave the side controls untouched. */
+#tank-recovery-cue[hidden],#qp-recover-tank[hidden],body:not(.in-tank) #tank-recovery-cue{display:none!important}
+body:has(:is(#quick-pause-modal,#garage-modal,#tactical-map-modal,#br-result-modal,#sandbox-dock).open,dialog[open]) #tank-recovery-cue{display:none!important}
+#tank-recovery-cue{position:fixed;left:50%;bottom:max(95px,calc(env(safe-area-inset-bottom) + 90px));translate:-50% 0;z-index:29;box-sizing:border-box;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:9px;padding:5px 6px 5px 10px;border:1px solid #e6c587aa;border-radius:11px;color:#fff0ce;background:#201d18eb;pointer-events:none}
+.tank-recovery-copy{display:grid;gap:2px;font:12px/1.2 var(--hud-face)}
+.tank-recovery-copy small{color:#f4cb88;font-size:11px}
+#tank-recover{min-height:44px;padding:0 10px;border:1px solid #ffe7bb;border-radius:7px;color:#201d18;background:#ffdfaa;cursor:pointer;pointer-events:auto;touch-action:manipulation;font:800 13px/1.15 var(--hud-face);white-space:nowrap}
+#tank-recover:focus-visible,#qp-recover-tank:focus-visible{outline:2px solid white;outline-offset:2px}
+#tank-recovery-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#qp-recover-tank{min-height:44px}
+@media(pointer:coarse) and (orientation:portrait){#tank-recovery-cue{bottom:max(169px,calc(env(safe-area-inset-bottom) + 159px))}}
