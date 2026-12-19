@@ -4,7 +4,7 @@ import {prepareBrMeridianHousing,BR_MERIDIAN_ROWHOUSE_SURVEY} from './meridian-b
 export {BR_MERIDIAN_ROWHOUSE_SURVEY};
 export const BR_MERIDIAN_ROWHOUSE_PILOT=true;
 // Enable in a staged candidate only after its clustered bot navigation is ready.
-export const BR_MERIDIAN_REMAINING_HOUSES=false;
+export const BR_MERIDIAN_REMAINING_HOUSES=true;
 const PACK='assets/br_cheminecraft.bin.gz', PREFIX='meridian-kit/br-glass-verge-';
 const scope=new WeakMap(),NONE=Object.freeze([]);
 const box={x0:183,x1:192,z0:66,z1:79},FLOOR=20;

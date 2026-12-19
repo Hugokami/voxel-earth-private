@@ -171,7 +171,7 @@ test('only original roof-bound bot landings are redirected, after all seeded pla
 });
 
 
-const district=withBrMeridianRowhouse(stock,true,{remaining:true});
+const district=withBrMeridianRowhouse(stock,true);
 const housing=applyBrMeridianRowhouse(original,district);
 
 test('exact Meridian district installs four surveyed footprints and six passive portals only',()=>{
