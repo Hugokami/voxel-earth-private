@@ -54,6 +54,7 @@ import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
 import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
 import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
+import {creativeApronCarStepY} from './creative-apron-car-step.js';
 import {createControlTap,isControlCode} from './desktop-cursor.js';
 import {LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,creativePlayBounds,clampPlayAxis,insidePlayBounds,allowPlayChunk} from './creative-expanded-bounds.js';
 import {creativeExpandedConfig} from './creative-expanded-terrain.js';
@@ -159,7 +160,8 @@ const loadedChunks = new Map(); // "cx,cz" -> { cx, cz, data: Uint8Array, mesh, 
 const pistonFacings = new Map();
 const importedChunks = new Map(); // "cx,cz" -> { height, data: Uint8Array }
 let activeCreativeApron=null,creativeOpenTerrain=false;
-import {createCreativeApron,creativeApronContains,creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './creative-expanded-terrain.js';
+import {createCreativeApron,creativeApronContains,creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk,
+  creativeApronCarStepArea} from './creative-expanded-terrain.js';
 function creativePackedSupport(x,z){
   return creativeApronContains(activeCreativeApron,x,z)||importedChunks.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK));
 }
@@ -4001,6 +4003,20 @@ function clearVehicleOverlap(pos, bottom, radius, height, vertical = true) {
     }
   }
 }
+function loadedCreativeApronCarStep(x,z,floor){
+  for(const dx of [-1.05,0,1.05])for(const dz of [-1.05,0,1.05]){
+    const bx=Math.floor(x+dx),bz=Math.floor(z+dz);
+    if(!loadedChunks.get(Math.floor(bx/CHUNK)+','+Math.floor(bz/CHUNK))?.data)continue;
+    if(activeCreativeApron){
+      if(!creativeApronCarStepArea(activeCreativeApron,bx,bz))continue;
+    }else{
+      const apron=getMetropolisCreativeTerrain(bx,bz).metropolisApron;
+      if(!apron?.road||apron.top+1!==floor)continue;
+    }
+    if(getFloorUnder(bx,bz,floor-1)===floor)return true;
+  }
+  return false;
+}
 function setDrift(enabled) {
   const car = vehicles.car;
   car.drift = enabled; car.travelYaw = car.yaw;
@@ -4334,19 +4350,24 @@ function updateCar(dt) {
       return best > -900 ? best : getFloorUnder(px, pz, curY);
     };
 
+    let wheelFloor=null;
     const reach=(cs.targetLen??4.65)*.5+.15;
     const nx = c.pos.x + dx;
     const floorX=brSupport?brSupport(nx,c.pos.z,c.pos.y)?.height:stepFloor(nx,c.pos.z,c.pos.y);
     if(brSupport&&(floorX==null||!brCarLeadClear(brMap,nx,c.pos.z,c.pos.y,dx,0,reach,brPackedFloor)))hitBoundary=true;
     else if(floorX>=(activeCustomMap?.waterY??WATER_Y)+.5&&floorX<=c.pos.y+1.45&&
-      !boxCollidesWorld(nx,Math.max(c.pos.y,floorX)+.35,c.pos.z,1.05,1.35))c.pos.x=nx;
+      !boxCollidesWorld(nx,Math.max(c.pos.y,floorX)+.35,c.pos.z,1.05,1.35)){
+      c.pos.x=nx;wheelFloor=floorX;
+    }
     else hitWall=true;
 
     const nz = c.pos.z + dz;
     const floorZ=brSupport?brSupport(c.pos.x,nz,c.pos.y)?.height:stepFloor(c.pos.x,nz,c.pos.y);
     if(brSupport&&(floorZ==null||!brCarLeadClear(brMap,c.pos.x,nz,c.pos.y,0,dz,reach,brPackedFloor)))hitBoundary=true;
     else if(floorZ>=(activeCustomMap?.waterY??WATER_Y)+.5&&floorZ<=c.pos.y+1.45&&
-      !boxCollidesWorld(c.pos.x,Math.max(c.pos.y,floorZ)+.35,nz,1.05,1.35))c.pos.z=nz;
+      !boxCollidesWorld(c.pos.x,Math.max(c.pos.y,floorZ)+.35,nz,1.05,1.35)){
+      c.pos.z=nz;wheelFloor=floorZ;
+    }
     else hitWall=true;
 
     if(hitWall||hitBoundary){
@@ -4359,7 +4380,14 @@ function updateCar(dt) {
     }
 
     driftRun.tick(c,dt,c.drift,hitWall);
-    const settled=brSupport?brSupport(c.pos.x,c.pos.z,c.pos.y)?.height:getFloorUnder(c.pos.x,c.pos.z,c.pos.y);
+    let settled=brSupport?brSupport(c.pos.x,c.pos.z,c.pos.y)?.height:getFloorUnder(c.pos.x,c.pos.z,c.pos.y);
+    if(!brMap&&wheelFloor===settled+1&&(activeCreativeApron||creativeOpenTerrain)&&
+      state.gameMode==='creative'&&creativeSandbox?.active){
+      const step=creativeApronCarStepY(c.pos.y,settled,wheelFloor,
+        y=>boxCollidesWorld(c.pos.x,y+.35,c.pos.z,1.05,1.35),
+        y=>loadedCreativeApronCarStep(c.pos.x,c.pos.z,y));
+      if(step!==null){c.pos.y=Math.max(c.pos.y,step+.02);settled=step;}
+    }
     if(settled!=null)c.pos.y+=(settled+.02-c.pos.y)*(1-Math.exp(-18*dt));
     else if(brMap)recoverBrCar(c,brMap,brSupport);
   }
