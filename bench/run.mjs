@@ -1,6 +1,7 @@
 // Disposable Chrome profile. Production route probes run only in this local browser.
 import {files,read as localRead,build} from './runtime.mjs';
 import {carArenaProofSource,proveCarArena} from './car-arena-proof.mjs';
+import {proveMobileEconomy} from './economy-mobile-proof.mjs';
 import {cinderProofSource,proveCinder} from './cinder-isle-proof.mjs';
 import {raceCourseProofSource,proveRaceCourses} from './race-course-proof.mjs';
 import {edgeFixtureSource,verifyBrEdge} from './br-edge-case.mjs';
@@ -39,9 +40,13 @@ if(brInteractionProof&&(route!=='clean'||!copy||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&key!=='VOXEL_BR_INTERACTION_PROOF'&&
     /^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
   throw Error('BR interaction proof requires an exclusive, verified local clean run');
+const economyProof=process.env.VOXEL_ECONOMY_MOBILE_PROOF==='1';
+if(economyProof&&(route!=='clean'||!touch||!copy||process.env.VOXEL_PREVIEW||
+  Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
+  throw Error('Economy proof requires an exclusive verified local clean touch run');
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
-  if(!copy||path==='/index.html'&&!brInteractionProof)return localRead(path);
+  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof)return localRead(path);
   const bytes=readFileSync(join(copy,path));
   if(createHash('sha256').update(bytes).digest('hex')!==files.get(path).sha256)throw Error('Revision mismatch '+path);
   return bytes;
@@ -327,7 +332,9 @@ try{
       }
       await shot('failure');throw Error(folder+' failed '+expression);
     };
-    if(brInteractionProof){
+    if(economyProof){
+      result={folder,...await proveMobileEconomy({call,evaluate,navigate,waitFor,shot,touch,base,verified:true})};
+    }else if(brInteractionProof){
       const ctx={call,evaluate,wait,waitFor,shot,press,touch};
       const opened=id=>'document.getElementById('+JSON.stringify(id)+')?.classList.contains("open")';
       await press('btn-start');await waitFor(opened('br-map-modal'));
