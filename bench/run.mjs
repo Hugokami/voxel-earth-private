@@ -1,6 +1,7 @@
 // Disposable Chrome profile. Production route probes run only in this local browser.
 import {files,read as localRead,build} from './runtime.mjs';
 import {carArenaProofSource,proveCarArena} from './car-arena-proof.mjs';
+import {raceContactProofSource,proveRaceContact} from './race-contact-proof.mjs';
 import {obstacleProofSource,proveObstacleRun} from './obstacle-run-proof.mjs';
 import {phantomProofSource,provePhantom} from './phantom-proof.mjs';
 import {proveMobileEconomy} from './economy-mobile-proof.mjs';
@@ -77,12 +78,13 @@ if(phantomProof&&(!['all','ownership'].includes(phantomProof)||route!=='clean'||
   Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
   throw Error('Phantom proof requires an exclusive, byte-verified local clean run');
 const obstacleProof=process.env.VOXEL_OBSTACLE_PROOF==='1';
-if(obstacleProof&&(phantomProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
+const raceContactProof=process.env.VOXEL_RACE_CONTACT_PROOF==='1';
+if((obstacleProof||raceContactProof)&&((obstacleProof&&raceContactProof)||phantomProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
-  throw Error('Obstacle proof requires an exclusive, byte-verified local clean run');
+  throw Error('Contact/Obstacle proof requires an exclusive, byte-verified local clean run');
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
-  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof)return localRead(path);
+  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof&&!raceContactProof)return localRead(path);
   const bytes=readFileSync(join(copy,path));
   if(createHash('sha256').update(bytes).digest('hex')!==files.get(path).sha256)throw Error('Revision mismatch '+path);
   return bytes;
@@ -96,7 +98,9 @@ const server=createServer((req,res)=>{
   res.setHeader('Content-Type',mime[extname(path)]||'application/octet-stream');
   if(route==='clean'||route==='neighborhood'){
     const bytes=read(path);
-    if(obstacleProof&&path==='/js/main.js'){
+    if(raceContactProof&&path==='/js/main.js'){
+      res.end(bytes.toString()+raceContactProofSource);
+    }else if(obstacleProof&&path==='/js/main.js'){
       res.end(bytes.toString()+obstacleProofSource);
     }else if(phantomProof&&path==='/js/main.js'){
       res.end(bytes.toString()+phantomProofSource);
@@ -382,6 +386,8 @@ try{
     };
     if(localAudit){
       result={folder,...await localAudit.run({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,errors})};
+    }else if(raceContactProof){
+      result={folder,...await proveRaceContact({call,evaluate,waitFor,press,shot,touch})};
     }else if(obstacleProof){
       result={folder,...await proveObstacleRun({call,evaluate,waitFor,press,shot,touch})};
     }else if(phantomProof){
