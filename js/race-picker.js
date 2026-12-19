@@ -53,7 +53,7 @@ export function racePicker(tracks,cars,active,launch,previousRules='classic',{ca
     const profile=carSignature(cars[Number(car.value)]?.id);
     $('race-rules').textContent=sig
       ? profile.detail+'. '+profile.ability.name+': '+profile.ability.detail+'. Charge at clean gates. The diamond gate loads the course ability.'
-      : (format==='Championship'?'Round '+(cup+1)+' / 4 · ':'')+formats[format]+' Line up with amber gates to charge Pixel Blink, then jump forward instantly on clear pavement. Hold brake and steer to drift.';
+      : (format==='Championship'?'Round '+(cup+1)+' / 4 · ':'')+formats[format]+' Cross one amber lane to charge Pixel Blink, then jump forward instantly on clear pavement. Hold brake and steer to drift.';
     list.replaceChildren();
     tracks.forEach((track,index)=>{
       if(!raceCourseSupportsFormat(track,format)||format==='Touge'&&track.id!=='ridge'||format==='Hyperloop'&&track.id!=='aurora'||format==='Championship'&&index!==cup)return;

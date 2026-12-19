@@ -142,7 +142,7 @@ test('Market exit chime uses the effects bus, respects mix and mute, and does no
   assert.ok(nodes[1][2]>nodes[0][2]);
 });
 
-test('the Market controller cues only an earned, usable second charge at the signature exit',()=>{
+test('the Market controller cues only an earned, usable single charge at the signature exit',()=>{
   let appReduce=false,osReduce=false;
   globalThis.matchMedia=query=>({get matches(){return query.includes('reduced-motion')&&osReduce;}});
   globalThis.localStorage={getItem:()=>null,setItem(){}};
@@ -170,16 +170,26 @@ test('the Market controller cues only an earned, usable second charge at the sig
       controller.update(.05,0,player,false);
     }
   };
-  for(const args of [[false,true,false],[true,false,false],[true,true,true]]){
+  for(const args of [[false,false,false],[true,false,false],[false,true,true]]){
     race(...args);assert.equal(sounds,0);
     assert.equal(ui['race-exit-status'].textContent,'');
   }
-  race(true,true,false);
+  race(false,true,false);
   assert.equal(sounds,1);
   assert.ok(ui['race-shift-copy'].textContent.includes('Exit Blink'));
   assert.equal(ui['race-exit-status'].textContent,'Pixel Blink ready at Lantern Exit');
   assert.ok(!prompts.includes('PIXEL BLINK READY'));
   assert.equal(controller.coachesMarketTurn(player),true);
+  assert.equal(ui['race-shift-meter'].max,1);
+  assert.equal(ui['race-shift-meter'].value,1);
+  const safe={pos:player.pos.clone(),yaw:player.yaw,idx:player._splineIdx};
+  const blocked=gates[5];
+  player.pos.copy(blocked.pos).addScaledVector(blocked.tan,-.7);
+  player.yaw=blocked.yaw;player._splineIdx=blocked.idx;
+  assert.equal(controller.activateShift(player),false);
+  assert.equal(ui['race-shift-meter'].value,1);
+  assert.ok(prompts.includes('SHIFT BLOCKED · CHARGE KEPT'));
+  player.pos.copy(safe.pos);player.yaw=safe.yaw;player._splineIdx=safe.idx;
   const from=player.pos.clone(),speed=player.speed;
   assert.equal(controller.activateShift(player),true);
   assert.equal(ui['race-exit-status'].textContent,'');

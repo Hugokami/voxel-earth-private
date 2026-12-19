@@ -1,7 +1,7 @@
 import {newEconomyReceipt,matchCredits,formatCredits} from './economy-rules.js';
 import {ProfileGeometry,Extrusion} from './profile-geometry.js';
-import {projectedSample,shiftLane,earnShift,shiftAvailable,SHIFT_MAX} from './track-rewards.js';
-import {firePixelBlink,planPixelBlink,PIXEL_BLINK_COOLDOWN} from './pixel-blink.js';
+import {projectedSample,shiftLane,earnShift,SHIFT_MAX} from './track-rewards.js';
+import {firePixelBlink,planPixelBlink,pixelBlinkAvailable,PIXEL_BLINK_COOLDOWN,PIXEL_BLINK_MAX} from './pixel-blink.js';
 import {pixelBlinkArt} from './pixel-blink-art.js';
 import {circuitPoints} from './circuit-bed.js';
 import {courseTheme,courseScenery} from './race-course-scenery.js';
@@ -174,6 +174,7 @@ export function createRacingController({
       shiftButton.setAttribute('aria-label','Signature: '+(signature.active??next).name);
       shiftButton.dataset.state=signature.active?'active':ready?'ready':'charging';
       if(shiftMeter.getAttribute?.('aria-label')!=='Signature ability charge')shiftMeter.setAttribute?.('aria-label','Signature ability charge');
+      shiftMeter.max=SHIFT_MAX;
       shiftMeter.value=signature.charge;
       const title=(signature.active??next).name;
       if(shiftTitle&&shiftTitle.textContent!==title)shiftTitle.textContent=title;
@@ -185,11 +186,12 @@ export function createRacingController({
     if(shiftAriaDefault!=null&&shiftButton.getAttribute?.('aria-label')!==shiftAriaDefault)shiftButton.setAttribute('aria-label',shiftAriaDefault);
     if(shiftAriaDefault==null&&shiftButton.getAttribute?.('aria-label')!=null)shiftButton.removeAttribute?.('aria-label');
     if(meterAriaDefault!=null&&shiftMeter.getAttribute?.('aria-label')!==meterAriaDefault)shiftMeter.setAttribute?.('aria-label',meterAriaDefault);
-    const ready=shiftAvailable(shift,car,statePhase!=='racing'||wrongWay);
+    const ready=pixelBlinkAvailable(shift,car,statePhase!=='racing'||wrongWay);
     shiftButton.setAttribute('aria-disabled',String(!ready));
     shiftButton.dataset.state=shift.time>0?'active':ready?'ready':'charging';
+    shiftMeter.max=PIXEL_BLINK_MAX;
     shiftMeter.value=shift.charge;
-    const copy=shift.time>0?(lastBlinkDistance?'Blink '+lastBlinkDistance+' m':'Blink cooldown'):ready?(marketExit>0?(touch.matches?'Tap · Exit Blink':'F · Exit Blink'):(touch.matches?'Tap to blink':'F · Blink ready')):shift.charge===SHIFT_MAX?'Accelerate to blink':`${shift.charge}/${SHIFT_MAX} · Amber gates`;
+    const copy=shift.time>0?(lastBlinkDistance?'Blink '+lastBlinkDistance+' m':'Blink cooldown'):ready?(marketExit>0?(touch.matches?'Tap · Exit Blink':'F · Exit Blink'):(touch.matches?'Tap to blink':'F · Blink ready')):shift.charge===PIXEL_BLINK_MAX?'Accelerate to blink':`${shift.charge}/${PIXEL_BLINK_MAX} · Amber gates`;
     if(shiftCopy.textContent!==copy)shiftCopy.textContent=copy;
   }
 
@@ -201,7 +203,7 @@ export function createRacingController({
       shiftHUD(car);
       return true;
     }
-    if(!shiftAvailable(shift,car,wrongWay)||!Number.isFinite(car.speed))return false;
+    if(!pixelBlinkAvailable(shift,car,wrongWay))return false;
     const plan=planPixelBlink({car,samples:splineSamples,nearest:nearestSplineSample,width:track.width||24,
       gates,rivals:event.solo?[]:bots,obstacles:obstacleRun?.sections,
       hazard:chassis?(x,z)=>volcanicHazardAt(x,z):undefined});
@@ -912,8 +914,8 @@ export function createRacingController({
     if (passed) {
       if(finishGate&&event.format==='Checkpoint Rush')elapsed-=dt*(1-fraction);
       const signatureEarn=signature?earnSignature(signature,gate,fromGate,drivenTo,fraction,playerCar):null;
-      const earned=!signature&&earnShift(shift,gate.shiftLane,fromGate,drivenTo,gate,fraction,playerCar);
-      const exitReady=earned&&marketLayout&&gate.shiftLane.signature&&shiftAvailable(shift,playerCar,wrongWay);
+      const earned=!signature&&shift.charge<PIXEL_BLINK_MAX&&earnShift(shift,gate.shiftLane,fromGate,drivenTo,gate,fraction,playerCar);
+      const exitReady=earned&&marketLayout&&gate.shiftLane.signature&&pixelBlinkAvailable(shift,playerCar,wrongWay);
       if(signatureEarn){
         if(signatureEarn==='course'&&exitStatus)exitStatus.textContent=signature.course.name+' loaded';
         shiftHUD(playerCar);

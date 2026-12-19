@@ -11,7 +11,7 @@ const nearest=(x,z)=>samples[Math.min(60,Math.max(0,Math.round(z)))];
 function fixture(x=0,yaw=Math.PI){
   return {car:{pos:{x,y:.06,z:20},speed:26,yaw,travelYaw:yaw,steer:.18},samples,nearest,width:22};
 }
-const charge=()=>({charge:2,time:0,uses:0});
+const charge=()=>({charge:1,time:0,uses:0});
 test('blink is a real same-call 9m displacement without speed or steering mutation',()=>{
  const p=fixture(),shift=charge(),plan=planPixelBlink(p);
  assert.equal(plan.distance,9);

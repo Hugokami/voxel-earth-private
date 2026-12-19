@@ -1,9 +1,14 @@
-import {projectedSample,shiftAvailable} from './track-rewards.js';
+import {projectedSample} from './track-rewards.js';
 import {gateFraction} from './race-events.js';
 import {obstacleCrossing} from './race-obstacles.js';
 
 export const PIXEL_BLINK_DISTANCE=9;
 export const PIXEL_BLINK_COOLDOWN=.68;
+export const PIXEL_BLINK_MAX=1;
+export function pixelBlinkAvailable(shift,car,blocked=false){
+  return !blocked&&shift.charge>=PIXEL_BLINK_MAX&&shift.time<=0&&!!car&&
+    Number.isFinite(car.speed)&&car.speed>=14&&!car.braking&&!car.airVy;
+}
 
 // A bounded half-metre sweep; all positions refer to the same road ribbon.
 export function planPixelBlink({car,samples,nearest,width,gates=[],rivals=[],obstacles=[],hazard=()=>false}){
@@ -39,7 +44,7 @@ export function planPixelBlink({car,samples,nearest,width,gates=[],rivals=[],obs
 }
 
 export function firePixelBlink(shift,car,blocked,plan){
-  if(!shiftAvailable(shift,car,blocked)||!Number.isFinite(car.speed)||!plan)return false;
+  if(!pixelBlinkAvailable(shift,car,blocked)||!plan)return false;
   Object.assign(car.pos,plan.to);
   car._splineIdx=plan.index;
   shift.charge=0;shift.time=PIXEL_BLINK_COOLDOWN;shift.uses++;
