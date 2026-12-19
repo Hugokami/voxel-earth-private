@@ -33,7 +33,11 @@ test('both licensed exteriors keep stock-scale visible bodies and an authored fa
     const m=model.getObjectByName('VisualMuzzle');
     assert.ok(m&&m.position.z<b.min.z&&b.min.z-m.position.z<.005);
     assert.ok(m.position.y>b.min.y&&m.position.y<b.max.y&&m.position.x>=b.min.x&&m.position.x<=b.max.x);
-    assert.ok(geom.attributes.color.array.some((v,i)=>i%3===1&&v>geom.attributes.color.array[i-1]));
+    const vertices=geom.attributes.color.array,paints=new Set();
+    for(let i=0;i<vertices.length;i+=3)paints.add(vertices.slice(i,i+3).join(','));
+    const shown=id==='m416'?[0xc4d9de,0x172d37,0x577980,0x47e3d0]:[0xdcccb4,0x262634,0x716276,0xffa56f];
+    const expected=new Set(shown.map(hex=>new THREE.Color(hex).toArray().map(v=>Math.round(v*255)).join(',')));
+    assert.deepEqual(paints,expected,id+' four original material regions retain their distinct new colors');
   }
 });
 

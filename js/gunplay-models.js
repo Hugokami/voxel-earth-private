@@ -1,6 +1,7 @@
 import {Extrusion,ProfileGeometry} from './profile-geometry.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {buildCompactFieldProp} from './compact-field-props.js';
 
 export const RARITIES = {
   common: { id: 'common', label: 'COMMON', color: '#94a3b8', hex: 0x94a3b8, mult: 1.0 },
@@ -302,47 +303,10 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
     return finish();
   }
 
-  if(spec.id==='rpg'){
-    g.userData.tip=[0,.02,-.85];
-    g.userData.visualMuzzle=[0,.023,-.813];
-    p(FRAME,.104,.104,.90,0,.02,-.14,0,true);
-    p(hue,.154,.132,.33,0,.022,-.34,0,true);
-    p(PANEL,.169,.119,.095,0,.022,-.53,0,true);
-    p(FRAME,.13,.088,.21,0,.022,-.70,0,true);
-    p(hue,.120,.102,.115,0,.021,.245,0,true);
-    p(FRAME,.061,.168,.094,0,-.074,-.03,.18);
-    for(const side of [-1,1]){
-      q('z','crest',true,ceramic,.034,.064,.264,side*.073,.016,-.28);
-      d(FRAME,.001,.033,.163,side*.088,.017,-.264);
-      d(inlay,.001,.022,.05,side*.089,.025,-.207);
-      s(light,.004,.017,.125,side*.090,.021,-.294);
-    }
-    s(light,.059,.057,.012,0,.023,-.807,0,true);
-    return finish();
-  }
-
-  if(spec.cat==='pistol'){
-    g.userData.tip=[0,.032,longShell?-.43:-.28];
-    g.userData.visualMuzzle=[0,.032,longShell?-.431:-.276];
-    q('z','fold',true,dark,.080,.076,.265,0,.022,-.071);
-    q('y','heel',true,FRAME,.060,.143,.091,0,-.068,.019,.24);
-    q('z','crest',true,ceramic,.090,.045,.117,0,.051,-.145);
-    q('z','shoulder',false,hue,.076,.032,.105,0,.059,-.073);
-    p(FRAME,.052,.047,.049,0,.028,-.246);
-    s(light,.035,.028,.006,0,.032,-.273);
-    for(const side of [-1,1]){
-      d(inlay,.001,.023,.069,side*.037,.036,-.082);
-      d(FRAME,.001,.021,.035,side*.037,.03,-.035);
-      s(light,.004,.012,.068,side*.038,.051,-.078);
-    }
-    d(hue,.032,.001,.058,0,.0615,-.167);
-    if(longShell){
-      p(FRAME,.071,.063,.164,0,.032,-.344,0,true);
-      s(light,.038,.036,.008,0,.032,-.427,0,true);
-    }
-    if(tallCell)p(hue,.051,.073,.071,0,-.14,.043,.24);
-    return finish();
-  }
+  if(buildCompactFieldProp(spec.id,g,{frame:FRAME,dark,ceramic,inlay},{solid:p,sculpt:q,paint:d,signal:s},{
+    longShell,tallCell,lowerPad,
+    badge:paint=>buildFieldBadge(p,s,attachments.scope||spec.defaultScope,paint)
+  }))return finish();
 
   const slender=spec.cat==='sniper'||spec.cat==='dmr';
   const compact=spec.cat==='smg', wide=spec.cat==='shotgun', heavy=spec.cat==='lmg';
