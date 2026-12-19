@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="rim" x2=".8" y2="1">
+      <stop stop-color="#ffefae"/><stop offset=".46" stop-color="#edac48"/><stop offset="1" stop-color="#8d501f"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".18" y2="1">
+      <stop stop-color="#72502e"/><stop offset="1" stop-color="#302219"/>
+    </linearGradient>
+  </defs>
+  <path fill="#1b2230" d="M14 2h20v4h7v7h5v22h-5v7h-7v4H14v-4H7v-7H2V13h5V6h7z"/>
+  <path fill="url(#rim)" d="M15 4h18v4h6v6h5v20h-5v6h-6v4H15v-4H9v-6H4V14h5V8h6z"/>
+  <path fill="#fff2bd" opacity=".7" d="M15 6h18v3H15v3H9V9h6zM6 15h3v12H6z"/>
+  <path fill="#ad6123" d="M12 33h4v4h16v-4h5v-4h4v5h-5v5h-5v3H17v-3h-5z"/>
+  <path fill="url(#face)" stroke="#572e17" d="M17 10h14v3h5v5h4v12h-4v5h-5v3H17v-3h-5v-5H8V18h4v-5h5z"/>
+  <path fill="#ffe2a0" d="M16 17h15v4H20v3h8v4h-8v4h-4zm14 7h4v4h-4z"/>
+  <path fill="#e49b41" d="M12 21h2v8h-2zm22-4h2v4h-2zm0 13h2v3h-2z"/>
+</svg>
