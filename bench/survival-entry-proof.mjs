@@ -122,8 +122,9 @@ export async function proveSurvivalEntry({call,evaluate,wait,waitFor,press,shot,
   if(touch)await press('t-act');else await nativeCanvas('right');
   await waitFor('JSON.stringify('+proof('snap().camp')+')==='+JSON.stringify(JSON.stringify(bedAt)));
   await shot('survival-sleeping-bag');
+  const pausedDocument=await evaluate('performance.timeOrigin');
   await click('btn-quick-pause');await waitFor(open('quick-pause-modal'));await click('qp-menu');
-  await waitFor(`location.search===""&&${el('worlds-open')}!==null&&${visible('worlds-open')}`,250);
+  await waitFor(`performance.timeOrigin!==${pausedDocument}&&location.search===""&&typeof window.veSurvivalEntry?.snap==="function"&&!!document.querySelector(".mode-card.chosen")&&${el('worlds-open')}!==null&&${visible('worlds-open')}`,250);
   await press('worlds-open');await waitFor(el('world-library')+'.open&&!'+el('slot-play')+'.disabled');
   await evaluate(`(()=>{const s=${el('slots')};s.value=${slotList}.find(b=>b.textContent.includes(${JSON.stringify(named)})).value;s.dispatchEvent(new Event("change"))})()`);
   await click('slot-play');await waitFor(ready,350);
