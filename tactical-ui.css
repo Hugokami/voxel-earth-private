@@ -1235,12 +1235,51 @@ body.mode-creative #sandbox-dock {
 #br-hud .br-slot-icon{display:block;width:min(100%,32px);height:11px;fill:currentColor;color:#b4e9f2;pointer-events:none}
 #br-hud .br-slot.active .br-slot-icon{color:var(--gold)}
 #br-hud .br-slots-row .br-slot :is(.br-slot-name,.br-slot-ammo){min-width:0;max-width:100%;line-height:10px!important}
-#br-pack-toggle,#br-pack-panel button{cursor:pointer;display:grid;place-items:center;border:none;background:#ffffff1c;color:white;border-radius:5px;width:34px;height:30px;font-size:20px}
-#br-pack-panel{position:absolute;pointer-events:auto;left:max(14px,env(safe-area-inset-left));bottom:114px;width:clamp(185px,23vw,315px);max-height:56dvh;overflow:auto;padding:12px;z-index:10;color:white}
-#br-pack-panel header,#br-pack-list div{display:flex;align-items:center;justify-content:space-between}
-#br-pack-panel header{font:italic 800 24px BarlowRace,sans-serif;text-transform:uppercase}
-#br-pack-list div{font:600 13px var(--hud-face);text-transform:capitalize;color:#d3e1ee;border-bottom:1px solid #ffffff1c;padding:7px 2px}
-#br-pack-list b{color:var(--aqua)}
+#br-pack-toggle[hidden],#br-pack-panel[hidden]{display:none!important}
+#br-pack-toggle,#br-pack-close{box-sizing:border-box;cursor:pointer;touch-action:manipulation;min-width:44px;min-height:44px;border:1px solid #70cdb96e;border-radius:7px;background:#183b43;color:#e2fff6;padding:4px 8px;font:800 12px/1.1 var(--hud-face)}
+#br-pack-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;white-space:nowrap}
+#br-pack-toggle kbd{font:700 11px var(--hud-face);border:1px solid currentColor;border-radius:3px;padding:1px 3px;opacity:.82}
+#br-pack-toggle .br-pack-icon{width:17px;height:17px}
+#br-pack-panel :focus-visible,#br-pack-toggle:focus-visible{outline:2px solid #a9ffe3;outline-offset:2px}
+#br-pack-panel{position:absolute;z-index:12;left:max(14px,env(safe-area-inset-left));bottom:max(120px,calc(116px + env(safe-area-inset-bottom)));width:min(440px,calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:min(570px,calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;pointer-events:auto;overflow:hidden;color:#edf7ff}
+#br-pack-panel .br-pack-header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;border-bottom:1px solid #91c6ed2e;padding:8px 10px;background:#172d3e}
+#br-pack-panel .br-pack-header>.br-pack-icon{width:29px;height:29px;color:#a9f4dc}
+#br-pack-panel h2{margin:0;color:#fff;font:italic 850 clamp(21px,3vw,27px)/1 BarlowRace,sans-serif}
+#br-pack-level,#br-pack-panel .br-pack-live{margin:0;color:#b9d6e4;font:700 11px/1.35 var(--hud-face)}
+#br-pack-panel .br-pack-live{padding:5px 10px;border-top:1px solid #91c6ed2e}
+#br-pack-list{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0;padding:9px 10px 12px;scrollbar-width:thin;font:650 12px/1.3 var(--hud-face)}
+#br-pack-list>section+section{margin-top:12px}
+#br-pack-list h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0 0 5px;color:#e4f1ff;font:800 13px/1.25 var(--hud-face)}
+#br-pack-list h3>span{color:#b2c9da;font-size:11px}
+#br-pack-list :is(ul,dl){list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#br-pack-list .br-pack-weapon{min-width:0;min-height:57px;padding:6px 7px;background:#ffffff08;border:1px solid #9acdeb36;border-radius:6px;overflow-wrap:anywhere}
+#br-pack-list .br-pack-weapon[data-selected=true]{border-color:#61d5b8;background:#684c2a36}
+.br-pack-slot-label,.br-pack-weapon-name{display:flex;align-items:center;gap:5px;min-width:0}
+.br-pack-slot-label{font-weight:750;color:#bfd6e8;justify-content:space-between}
+.br-pack-active{color:#a5ffe1;font-size:10px}
+.br-pack-weapon-name{margin-top:2px;color:#f0f8ff}
+.br-pack-weapon-name svg{width:30px;height:12px;fill:#c2e9f4;flex:none}
+.br-pack-weapon-name strong{font-size:12px;font-weight:850}
+.br-pack-mag,.br-pack-empty{margin:3px 0 0;color:#cedce9;font-size:11px}
+.br-pack-rarity,.br-pack-attachments{display:block;margin-top:3px;font-size:10px}
+.br-pack-attachments{color:#b9d4e3}
+#br-pack-list .br-pack-line{display:flex;justify-content:space-between;gap:5px;align-items:baseline;min-width:0;padding:5px 6px;border:1px solid #9acdeb24;border-radius:4px;overflow-wrap:anywhere}
+#br-pack-list .br-pack-line[data-ammo]{border-left:3px solid var(--pack-ammo-color)}
+#br-pack-list .br-pack-line[data-empty=true]{border-left-color:#335368}
+#br-pack-list .br-pack-line dd{flex:none;margin:0;color:#d5f8f0;font-variant-numeric:tabular-nums}
+@media(pointer:coarse){#br-pack-toggle kbd{display:none}}
+@media(pointer:coarse),(max-width:960px){
+ #br-pack-panel{top:max(52px,calc(env(safe-area-inset-top) + 43px));left:max(105px,calc(env(safe-area-inset-left) + 99px));bottom:auto;width:min(410px,calc(100vw - 214px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 147px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
+@media(orientation:portrait) and (max-width:780px){
+ #br-pack-panel{top:max(105px,calc(env(safe-area-inset-top) + 101px));left:max(8px,env(safe-area-inset-left));width:min(460px,calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:min(540px,calc(100dvh - 258px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.pref-reduced) #br-pack-panel:not([hidden]){animation:br-pack-unzip .18s ease-out both}
+ body:not(.pref-reduced) #br-pack-panel:not([hidden]) .br-pack-flap{transform-origin:50% 45%;animation:br-pack-flap .22s ease-out both}
+ @keyframes br-pack-unzip{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+ @keyframes br-pack-flap{from{transform:translateY(2px) scaleY(.77)}to{transform:translateY(-1px) scaleY(1.04)}}
+}
 #br-hud #br-loot-strip{left:auto;right:3vw;bottom:28%;transform:none;flex-direction:column;flex-wrap:nowrap;padding:8px;width:min(224px,30vw);max-height:44dvh;overflow:auto;justify-content:flex-start;gap:4px}
 #br-hud #br-loot-strip:before{content:attr(data-title);color:#ffdc7e;letter-spacing:.1em;font:italic 800 16px BarlowRace,sans-serif}
 #br-hud #br-loot-strip button{border:none!important;border-left:3px solid var(--rarity)!important;background:#ffffff12!important;min-height:35px;text-align:left;font:650 12px var(--hud-face);flex:none}

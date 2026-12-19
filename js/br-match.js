@@ -8,6 +8,7 @@ import {districts,islandSchedule,islandReplay} from './island-events.js';
 import {placement,blocked as competitionBlocked} from './competition.js';
 import {createBrCarBotImpact} from './br-car-bot-impact.js';
 import {syncBrWeaponGlyph} from './br-weapon-hud.js';
+import {createBrBackpack} from './br-backpack.js';
 import {placeMuzzleTracer,visualLaunchOffset,updateLaunchVisual} from './rendered-muzzle.js';
 import * as THREE from 'three';
 import { hash2 } from './world.js';
@@ -622,7 +623,7 @@ export function createBattleRoyaleController({
     for(const s of localTracers)s.mesh.removeFromParent();
     localTracers.length=smokes.length=0;
     phase = 'idle';
-    setKit(false);
+    backpack.reset();
     scoped = false;
     syncBodyClasses();
     setScopedUI(false);
@@ -1010,6 +1011,7 @@ export function createBattleRoyaleController({
     if (phase === 'ended') return;
     const wasCombat=phase==='combat';
     phase = 'ended';
+    backpack.reset();
     scoped = false;
     setScopedUI(false);
     releaseControls?.();
@@ -1220,41 +1222,14 @@ export function createBattleRoyaleController({
     if(hudDelay<=0){hudDelay=.066;syncUI();}
   }
 
-  const kit=document.getElementById('br-pack-panel');
-  const toggleKit=document.getElementById('br-pack-toggle');
+  const backpack=createBrBackpack({
+    loadout:()=>loadout,available:()=>active&&phase==='combat',
+    blocked:()=>competitionBlocked()||!!document.querySelector('dialog[open]'),release:releaseControls
+  });
   const heading=document.querySelector('#br-heading b');
-  let lastKit='';
-  function setKit(open){
-    kit.hidden=!open;
-    toggleKit.setAttribute('aria-expanded',String(open));
-    if(open)syncUI();
-  }
-  toggleKit.onclick=()=>setKit(kit.hidden);
-  kit.querySelector('button').onclick=()=>setKit(false);
-  document.addEventListener('keydown',e=>{
-    if(!active||phase!=='combat'||e.repeat||e.target.matches('input,select,textarea'))return;
-    if(e.code==='KeyB'||(e.key==='Escape'&&!kit.hidden)){
-      e.stopImmediatePropagation();setKit(e.code==='KeyB'&&kit.hidden);
-    }
-  },true);
   function syncUI() {
+    backpack.sync();
     if (!active) return;
-    if(!kit.hidden){
-      if(phase!=='combat')setKit(false);
-      const rows=[
-        ...['helmet','vest','backpack'].map(key=>[key,'Lv '+loadout.armor[key]+(loadout.armor[key+'Hp']>0?' · '+Math.ceil(loadout.armor[key+'Hp'])+' HP':'')]),
-        ...Object.entries(loadout.meds).map(([key,value])=>[MED_ITEMS[key]?.name||key,value]),
-        ...Object.entries(loadout.ammo).filter(([,v])=>v>0).map(([key,value])=>[AMMO_TYPES[key]?.name||key,value])
-      ];
-      const key=JSON.stringify(rows);
-      if(key!==lastKit){
-        lastKit=key;
-        document.getElementById('br-pack-list').replaceChildren(...rows.map(([name,value])=>{
-          const row=document.createElement('div'),count=document.createElement('b');
-          row.textContent=name;count.textContent=value;row.append(count);return row;
-        }));
-      }
-    }
     const angle=(Math.round(-state.yaw*180/Math.PI)%360+360)%360;
     const label=['N','NE','E','SE','S','SW','W','NW'][Math.round(angle/45)%8]+'  '+String(angle).padStart(3,'0')+'°';
     if(heading.textContent!==label){
