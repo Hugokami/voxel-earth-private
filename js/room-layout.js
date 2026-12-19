@@ -55,3 +55,20 @@ export function doorway(x,y,z,ax,az,read){
   if(!jamb(-2)&&!jamb(width+1))return null;
   return {x:x+.5+ax*(width-1)/2,y,z:z+.5+az*(width-1)/2,ax,az,width,h,id:[x,y,z,ax].join(),autoOpen:true};
 }
+
+// Keep placed furniture out of the real aperture and its two adjoining floor
+// cells on either side. Coordinates come from the native door scan or an
+// already-applied passive opening; this does not create, move or unlock doors.
+export function brDoorFurnitureLanes(doors,openings=[]){
+  const key=(x,y,z)=>x*4194304+y*2048+z;
+  const reserved=new Set();
+  function mark(x,y,z,ax,az,width,span){
+    const startX=Math.floor(x-ax*(width-1)/2-az*(span-1)/2);
+    const startZ=Math.floor(z-az*(width-1)/2-ax*(span-1)/2);
+    for(let n=-2;n<span+2;n++)for(let t=0;t<width;t++)
+      reserved.add(key(startX+az*n+ax*t,y,startZ+ax*n+az*t));
+  }
+  for(const d of doors)mark(d.x,d.y,d.z,d.ax,d.az,d.width,d.span??1);
+  for(const e of openings)mark(e.x+.5,e.y,e.z+.5,Math.abs(e.nz),Math.abs(e.nx),e.width,1);
+  return (x,y,z)=>reserved.has(key(x,y,z));
+}

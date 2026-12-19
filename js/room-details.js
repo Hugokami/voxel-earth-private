@@ -2,7 +2,7 @@ import {compounds} from './footprints.js';
 import {interiorPhysics} from './interior-physics.js';
 import * as T from 'three';
 import {ProfileGeometry} from './profile-geometry.js';
-import {roomTile,doorway} from './room-layout.js';
+import {roomTile,doorway,brDoorFurnitureLanes} from './room-layout.js';
 import {isBrEntrywayDoor} from './br-entryways.js';
 import {meridianDoorFix,meridianSharedDoor,meridianDoorFloorCells,meridianDoorCellKey} from './meridian-doors.js';
 import {meridianExteriorDoors} from './meridian-exterior-doors.js';
@@ -236,7 +236,8 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
       const x=Math.floor(p.x/8),z=Math.floor(p.z/8);
       let y=Math.floor(p.y+.12);
       while(y>p.y-2&&!read(Math.floor(p.x),y-1,Math.floor(p.z)))y--;
-      const key=[x,y,z].join();
+      const brLanes=exteriorVisible&&(map?.brEntrywaysRevision??0)>0;
+      const key=[x,y,z,brLanes].join();
       anchorX=p.x;anchorZ=p.z;
       if(!read(Math.floor(p.x),y-1,Math.floor(p.z))&&Math.abs(anchorY-p.y)<4)y=anchorY;
       anchorY=y;
@@ -281,8 +282,10 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
       }
       for(const cells of cache.values())for(const d of cells.entriesHere)addDoor(d);
       const clear=meridian&&meridianDoorFloorCells(entries);
+      const nativeLane=brLanes&&brDoorFurnitureLanes(entries,map.brOpenEntries);
       for(const cells of cache.values())for(const cell of cells)
-        dress(cell,clear&&clear.has(meridianDoorCellKey(cell.x,cell.y,cell.z)));
+        dress(cell,(clear&&clear.has(meridianDoorCellKey(cell.x,cell.y,cell.z)))||
+          (nativeLane&&nativeLane(cell.x,cell.y,cell.z)));
       physics.rebuild(map?.brOpenEntries?.length?entries.filter(d=>!isBrEntrywayDoor(map,d)):entries);
       for(const mesh of group.children){
         mesh.visible=mesh.count>0;
