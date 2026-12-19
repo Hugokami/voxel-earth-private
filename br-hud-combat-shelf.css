@@ -1,0 +1,167 @@
+/* Battle Royale combat shelf. The steering and action rails reserve their own space. */
+body.mode-br #br-hud .br-bottom.br-combat-shelf {
+  --shelf-ink:#eaf4ff;
+  --shelf-soft:#b4c7d9;
+  --shelf-edge:#536b83;
+  --shelf-hot:#ffcf77;
+  position:fixed; left:50%!important; right:auto!important; bottom:max(8px,env(safe-area-inset-bottom))!important;
+  transform:translateX(-50%)!important; width:min(656px,calc(100vw - 32px))!important;
+  display:flex; flex-direction:column; gap:4px!important; padding:0!important;
+  border:0!important; border-radius:0!important; box-shadow:none!important;
+  background:none!important; backdrop-filter:none; pointer-events:none;
+  font-family:var(--hud-face,system-ui); color:var(--shelf-ink);
+}
+
+body.mode-br #br-hud .br-combat-shelf .br-slots-row {
+  display:grid; grid-template-columns:1.35fr 1.35fr .83fr .74fr; align-items:stretch;
+  gap:4px; padding:0; margin:0; overflow:visible; min-width:0;
+}
+body.mode-br #br-hud .br-combat-shelf .br-slot {
+  position:relative; display:grid; grid-template:"glyph glyph" minmax(14px,1fr) "name ammo" auto / minmax(0,1fr) auto;
+  align-items:end; justify-items:start; gap:2px 3px; min-width:0!important; min-height:50px!important;
+  padding:4px 7px 5px!important; color:var(--shelf-ink)!important;
+  background:linear-gradient(168deg,#294159f7,#101d2cf5 68%)!important;
+  border:1px solid var(--shelf-edge)!important; border-radius:5px!important;
+  box-shadow:inset 0 -2px 0 var(--br-slot-rarity,#30445b),0 2px 3px #060c16a0;
+  pointer-events:auto; touch-action:manipulation; text-align:left;
+}
+body.mode-br #br-hud .br-combat-shelf .br-slot[aria-pressed=true] {
+  background:linear-gradient(168deg,#39546bf7,#142334fa 70%)!important;
+  border-color:var(--shelf-hot)!important;
+  box-shadow:inset 0 2px 0 var(--shelf-hot),0 2px 5px #050a14bb;
+}
+body.mode-br #br-hud .br-combat-shelf .br-slot[data-kind=empty] .br-slot-icon {opacity:.3}
+body.mode-br #br-hud .br-combat-shelf .br-slot-icon {
+  grid-area:glyph; width:min(100%,78px); height:19px; justify-self:center; align-self:center;
+  margin:0; color:var(--shelf-ink); fill:currentColor; pointer-events:none; filter:none;
+}
+body.mode-br #br-hud .br-combat-shelf .br-slot-name {
+  grid-area:name; align-self:end; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  max-width:100%; color:var(--shelf-soft)!important;
+  font:760 10px/1.15 var(--hud-face,system-ui)!important; letter-spacing:.025em; text-transform:uppercase;
+}
+body.mode-br #br-hud .br-combat-shelf .br-slot[aria-pressed=true] .br-slot-name {color:var(--shelf-ink)!important}
+body.mode-br #br-hud .br-combat-shelf .br-slot-ammo {
+  grid-area:ammo; justify-self:end; display:inline-flex; align-items:baseline; gap:3px;
+  color:var(--shelf-soft)!important; white-space:nowrap; font:650 10px/1 var(--hud-face,system-ui)!important;
+  font-variant-numeric:tabular-nums;
+}
+body.mode-br #br-hud .br-combat-shelf .br-slot-ammo b {font-size:14px;color:var(--shelf-ink);line-height:1}
+body.mode-br #br-hud .br-combat-shelf .br-slot[aria-pressed=true] .br-slot-ammo b {color:var(--shelf-hot)}
+body.mode-br #br-hud .br-combat-shelf .br-slot-ammo i {font-style:normal;opacity:.8}
+body.mode-br #br-hud .br-combat-shelf .br-slot:not([data-kind=firearm]) .br-slot-ammo :is(i,[data-ammo-reserve]) {display:none}
+body.mode-br #br-hud .br-combat-shelf .br-shelf-key {
+  position:absolute; inset:4px auto auto 5px; color:var(--shelf-soft);
+  font:760 9px/1 var(--hud-face,system-ui);
+}
+
+body.mode-br #br-hud .br-combat-shelf .br-combat-lower {
+  display:grid; grid-template-columns:minmax(112px,1fr) minmax(110px,max-content); align-items:center; gap:4px; min-width:0;
+}
+body.mode-br #br-hud .br-combat-shelf .br-vitals-row {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px;
+  min-width:0; min-height:44px; padding:4px 6px; background:#111f2eea; border:1px solid #536b8370; border-radius:5px;
+}
+body.mode-br #br-hud .br-combat-shelf .br-hp-wrap {
+  display:grid; grid-template-columns:1.7fr 1fr 1fr; gap:5px; min-width:0; align-items:center;
+}
+body.mode-br #br-hud .br-combat-shelf .br-shelf-vital,
+body.mode-br #br-hud .br-combat-shelf #br-jetpack-wrap {
+  min-width:0; display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:3px;
+  font:760 10px/1 var(--hud-face,system-ui); letter-spacing:.01em; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+body.mode-br #br-hud .br-combat-shelf #br-jetpack-wrap[hidden] {display:none!important}
+body.mode-br #br-hud .br-combat-shelf .br-hp-wrap:has(#br-jetpack-wrap[hidden]) {grid-template-columns:1.65fr 1fr}
+body.mode-br #br-hud .br-combat-shelf #br-hp-txt {
+  min-width:0; color:var(--shelf-ink)!important; font:820 10px/1 var(--hud-face,system-ui)!important;
+}
+body.mode-br #br-hud .br-combat-shelf .br-shelf-energy {color:#ffd687}
+body.mode-br #br-hud .br-combat-shelf #br-jetpack-wrap {color:#90e4ff}
+body.mode-br #br-hud .br-combat-shelf :is(.br-hp-track,.br-boost-track,.br-jp-track) {
+  flex:none; width:100%; height:4px!important; min-width:0; overflow:hidden; border:0;
+  background:#c2d3e638!important; border-radius:3px!important;
+}
+body.mode-br #br-hud .br-combat-shelf .br-hp-track {height:6px!important}
+body.mode-br #br-hud .br-combat-shelf #br-hp-fill {height:100%;background:#e1f4ff!important}
+body.mode-br #br-hud .br-combat-shelf #br-hp-fill.critical {background:#ff7e75!important}
+body.mode-br #br-hud .br-combat-shelf #br-boost-fill {height:100%;background:#ffba60!important}
+body.mode-br #br-hud .br-combat-shelf #br-jetpack-fill {height:100%;background:#81defc!important}
+body.mode-br #br-hud .br-combat-shelf .br-gear-chips {
+  display:flex!important; gap:3px; justify-content:space-between; align-items:center; min-width:0;
+}
+body.mode-br #br-hud .br-combat-shelf .br-shelf-gear {
+  display:inline-flex; align-items:center; justify-content:center; gap:2px;
+  background:transparent!important; border:0!important; padding:0 1px!important;
+  color:var(--shelf-soft)!important; font:760 9px/1 var(--hud-face,system-ui)!important;
+  font-variant-numeric:tabular-nums;
+}
+body.mode-br #br-hud .br-combat-shelf .br-shelf-gear svg {width:13px;height:13px;fill:currentColor;flex:none}
+body.mode-br #br-hud .br-combat-shelf .br-shelf-gear[data-level="0"] {opacity:.88}
+
+body.mode-br #br-hud .br-combat-shelf .br-supply-row {
+  display:flex; min-width:0; align-items:stretch; gap:3px; overflow-x:auto; touch-action:pan-x;
+  overscroll-behavior-x:contain; scrollbar-width:none; pointer-events:auto;
+}
+body.mode-br #br-hud .br-combat-shelf .br-supply-row::-webkit-scrollbar {display:none}
+body.mode-br #br-hud .br-combat-shelf .br-supply-row button {
+  display:grid; place-content:center; justify-items:center; gap:2px; min-width:44px; min-height:44px;
+  flex:none; padding:3px 5px!important; border:1px solid #536b8399!important; border-radius:5px!important;
+  background:#172637f1!important; color:var(--shelf-ink)!important; touch-action:manipulation;
+  font:720 9px/1 var(--hud-face,system-ui)!important; letter-spacing:.015em; text-transform:uppercase;
+}
+body.mode-br #br-hud .br-combat-shelf .br-supply-row button b {font-size:13px;color:#e0effa}
+body.mode-br #br-hud .br-combat-shelf button:focus-visible {outline:2px solid #a5eaff;outline-offset:-3px}
+body.mode-br #br-hud .br-combat-shelf #br-ammo-readout.br-shelf-sr {
+  display:block!important; position:absolute; width:1px; height:1px; padding:0;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; pointer-events:none;
+}
+
+/* Until the independent Bag moves to its own rail, its desktop button stays usable. */
+body.mode-br #br-hud .br-combat-shelf .br-vitals-row>#br-pack-toggle {position:absolute;right:calc(100% + 7px);bottom:0;pointer-events:auto}
+body.mode-br.in-vehicle #br-hud .br-combat-shelf .br-supply-row {display:none!important}
+body.mode-br.in-vehicle #br-hud .br-combat-shelf .br-combat-lower {grid-template-columns:minmax(0,1fr)}
+body.mode-br.in-vehicle #br-hud .br-bottom.br-combat-shelf {bottom:calc(82px + env(safe-area-inset-bottom))!important}
+body.mode-br:is(.br-in-plane,.br-skydiving) #br-hud .br-bottom.br-combat-shelf {display:none!important}
+
+@media(pointer:coarse) {
+  body.mode-br #br-hud .br-combat-shelf .br-shelf-key {display:none}
+  body.mode-br #br-hud .br-combat-shelf .br-slot {min-height:44px!important;padding:3px 5px 4px!important}
+  body.mode-br #br-hud .br-combat-shelf .br-slot-icon {height:17px;width:min(100%,66px)}
+  body.mode-br #br-hud .br-combat-shelf .br-slot-name {font-size:9px!important;letter-spacing:0}
+  body.mode-br #br-hud .br-combat-shelf .br-slot-ammo {gap:2px;font-size:9px!important}
+  body.mode-br #br-hud .br-combat-shelf .br-slot-ammo b {font-size:12px}
+  body.mode-br #br-hud .br-combat-shelf .br-supply-row button {padding-inline:4px!important}
+  body.mode-br:not(.in-vehicle) #br-hud .br-bottom.br-combat-shelf {bottom:max(5px,env(safe-area-inset-bottom))!important}
+}
+@media(pointer:coarse) and (orientation:landscape) {
+  body.mode-br:not(.in-vehicle) #br-hud .br-bottom.br-combat-shelf {
+    --shelf-move:calc(var(--br-touch-stick,clamp(94px,25dvh,110px)) + 9px);
+    --shelf-actions:calc(var(--br-touch-action-width,168px) + 9px);
+    left:calc(var(--hud-left) + var(--shelf-move))!important;right:calc(var(--hud-right) + var(--shelf-actions))!important;
+    transform:none!important;width:auto!important;
+  }
+  body.mode-br.pref-left:not(.in-vehicle) #br-hud .br-bottom.br-combat-shelf {
+    left:calc(var(--hud-left) + var(--shelf-actions))!important;right:calc(var(--hud-right) + var(--shelf-move))!important;
+  }
+}
+@media(pointer:coarse) and (orientation:portrait) {
+  body.mode-br:not(.in-vehicle) #br-hud .br-bottom.br-combat-shelf {
+    left:calc(max(8px,env(safe-area-inset-left)) + 68px)!important;right:max(8px,env(safe-area-inset-right))!important;
+    transform:none!important;width:auto!important;
+  }
+  body.mode-br.pref-left:not(.in-vehicle) #br-hud .br-bottom.br-combat-shelf {
+    left:max(8px,env(safe-area-inset-left))!important;right:calc(max(8px,env(safe-area-inset-right)) + 68px)!important;
+  }
+  body.mode-br #br-hud .br-combat-shelf .br-slots-row {grid-template-columns:1.15fr 1.15fr .96fr .9fr}
+  body.mode-br #br-hud .br-combat-shelf .br-vitals-row {grid-template-columns:minmax(0,1fr);gap:2px;padding:3px 5px}
+  body.mode-br #br-hud .br-combat-shelf .br-hp-wrap {gap:2px 4px;grid-template-columns:1fr 1fr}
+  body.mode-br #br-hud .br-combat-shelf .br-hp-wrap:has(#br-jetpack-wrap[hidden]) {grid-template-columns:1fr}
+  body.mode-br #br-hud .br-combat-shelf .br-shelf-life {grid-column:1/-1}
+  body.mode-br #br-hud .br-combat-shelf .br-shelf-vital,
+  body.mode-br #br-hud .br-combat-shelf #br-jetpack-wrap {
+    display:grid;grid-template-columns:auto minmax(6px,1fr);align-items:center;gap:2px;font-size:8px;
+  }
+  body.mode-br #br-hud .br-combat-shelf #br-hp-txt {font-size:10px!important}
+  body.mode-br #br-hud .br-combat-shelf .br-shelf-gear svg {width:11px;height:11px}
+  body.mode-br #br-hud .br-combat-shelf .br-shelf-gear {font-size:8px!important}
+}

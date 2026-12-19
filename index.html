@@ -1008,6 +1008,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
 <link rel="stylesheet" href="./survival.css">
 <link rel="stylesheet" href="./tactical-ui.css">
 <link rel="stylesheet" href="./br-hud-top.css">
+<link rel="stylesheet" href="./br-hud-combat-shelf.css">
 </head>
 <body class="top-collapsed">
 <div id="canvas-wrap"></div>
@@ -1058,22 +1059,34 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   </div>
   <div id="br-cast-wrap"><span id="br-cast-txt">RELOADING</span><div id="br-cast-track"><div id="br-cast-fill"></div></div></div>
   <div id="br-loot-strip"></div>
-  <div class="br-bottom">
-    <div class="br-vitals-row">
-      <div class="br-hp-wrap"><span id="br-hp-txt">100 HP</span><div class="br-hp-track"><div id="br-hp-fill"></div></div><div class="br-boost-track" title="Energy Boost"><div id="br-boost-fill"></div></div><div id="br-jetpack-wrap" title="Jetpack Fuel (Q / Hold Space)"><span style="letter-spacing:0.06em;">JET</span><div class="br-jp-track"><div id="br-jetpack-fill"></div></div></div></div>
-      <div class="br-gear-chips"><span id="br-armor-helm">HELM Lv0</span><span id="br-armor-vest">VEST Lv0</span><span id="br-armor-bag">BAG Lv1</span></div>
+  <div class="br-bottom br-combat-shelf">
+    <div class="br-slots-row" role="group" aria-label="Weapons">
+      <button id="br-slot-primary1" class="br-slot" type="button" aria-keyshortcuts="1" aria-pressed="false" data-kind="empty"><span class="br-shelf-key" aria-hidden="true">1</span><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">Empty</span><span class="br-slot-ammo" aria-hidden="true"><b data-ammo-loaded>–</b><i>/</i><span data-ammo-reserve>–</span></span></button>
+      <button id="br-slot-primary2" class="br-slot" type="button" aria-keyshortcuts="2" aria-pressed="false" data-kind="empty"><span class="br-shelf-key" aria-hidden="true">2</span><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">Empty</span><span class="br-slot-ammo" aria-hidden="true"><b data-ammo-loaded>–</b><i>/</i><span data-ammo-reserve>–</span></span></button>
+      <button id="br-slot-sidearm" class="br-slot active" type="button" aria-keyshortcuts="3" aria-pressed="true" data-kind="firearm"><span class="br-shelf-key" aria-hidden="true">3</span><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">P18C</span><span class="br-slot-ammo" aria-hidden="true"><b data-ammo-loaded>17</b><i>/</i><span data-ammo-reserve>34</span></span></button>
+      <button id="br-slot-melee" class="br-slot" type="button" aria-keyshortcuts="4" aria-pressed="false" data-kind="melee"><span class="br-shelf-key" aria-hidden="true">4</span><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">Katana</span><span class="br-slot-ammo" aria-hidden="true"><b data-ammo-loaded>—</b><i>/</i><span data-ammo-reserve>—</span></span></button>
     </div>
-    <div class="br-slots-row">
-      <button id="br-slot-primary1" class="br-slot" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">EMPTY</span><span class="br-slot-ammo">--</span></button>
-      <button id="br-slot-primary2" class="br-slot" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">EMPTY</span><span class="br-slot-ammo">--</span></button>
-      <button id="br-slot-sidearm" class="br-slot active" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">P18C</span><span class="br-slot-ammo">17/17</span></button>
-      <button id="br-slot-melee" class="br-slot" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">KATANA</span><span class="br-slot-ammo">MELEE</span></button>
-      <span id="br-ammo-readout">17 / 34</span>
-      <button id="br-med-first_aid" class="br-med-btn" type="button">AID <b>0</b></button>
-      <button id="br-med-bandage" class="br-med-btn" type="button">BND <b>2</b></button>
-      <button id="br-med-energy_drink" class="br-med-btn" type="button">ENR <b>1</b></button>
-      <button id="br-throw-btn" type="button">FRAG (0)</button>
+    <div class="br-combat-lower">
+      <div class="br-vitals-row">
+        <div class="br-hp-wrap">
+          <div class="br-shelf-vital br-shelf-life"><span id="br-hp-txt">100 HP</span><div class="br-hp-track" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="br-hp-fill"></div></div></div>
+          <div class="br-shelf-vital br-shelf-energy"><span>Boost <b id="br-boost-txt">0%</b></span><div class="br-boost-track" role="progressbar" aria-label="Boost" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="br-boost-fill"></div></div></div>
+          <div class="br-shelf-vital" id="br-jetpack-wrap" hidden><span>Jet <b id="br-jetpack-txt">100%</b></span><div class="br-jp-track" role="progressbar" aria-label="Jet fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="br-jetpack-fill"></div></div></div>
+        </div>
+        <div class="br-gear-chips" role="group" aria-label="Protective gear">
+          <span class="br-shelf-gear" role="img" aria-label="Helmet level 0"><svg viewBox="0 0 20 18" aria-hidden="true"><path d="M2 12V8l3-5 5-2 5 2 3 5v4l-6 2v3H7l-2-5H2zm4-3 2 3h6l2-3z" fill-rule="evenodd"/></svg><b id="br-armor-helm" aria-hidden="true">L0</b></span>
+          <span class="br-shelf-gear" role="img" aria-label="Vest level 0"><svg viewBox="0 0 20 18" aria-hidden="true"><path d="M6 1h2l2 3 2-3h2l4 4-2 4v8H4V9L2 5zm1 7v2h6V8zm0 4v2h6v-2z" fill-rule="evenodd"/></svg><b id="br-armor-vest" aria-hidden="true">L0</b></span>
+          <span class="br-shelf-gear" role="img" aria-label="Backpack level 1"><svg viewBox="0 0 20 18" aria-hidden="true"><path d="M7 3V1h6v2l4 3v10l-2 1H5l-2-1V6zm2 0h2V2H9zM5 9l2 2h6l2-2zm2 4v2h6v-2z" fill-rule="evenodd"/></svg><b id="br-armor-bag" aria-hidden="true">L1</b></span>
+        </div>
+      </div>
+      <div class="br-supply-row" role="group" aria-label="Combat supplies">
+        <button id="br-med-first_aid" class="br-med-btn" type="button"><span>Aid</span><b>0</b></button>
+        <button id="br-med-bandage" class="br-med-btn" type="button"><span>Wrap</span><b>2</b></button>
+        <button id="br-med-energy_drink" class="br-med-btn" type="button"><span>Drink</span><b>1</b></button>
+        <button id="br-throw-btn" type="button"><span>Frag</span><b>0</b></button>
+      </div>
     </div>
+    <span id="br-ammo-readout" class="br-shelf-sr">17 loaded, 34 reserve</span>
   </div>
 </div>
 

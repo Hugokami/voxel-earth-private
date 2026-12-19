@@ -7,7 +7,7 @@ import {FieldGrid,fieldReachDistance} from './field-grid.js';
 import {districts,islandSchedule,islandReplay} from './island-events.js';
 import {placement,blocked as competitionBlocked} from './competition.js';
 import {createBrCarBotImpact} from './br-car-bot-impact.js';
-import {syncBrWeaponGlyph} from './br-weapon-hud.js';
+import {createBrCombatShelf} from './br-hud-combat-shelf.js';
 import {createBrBackpack} from './br-backpack.js';
 import {placeMuzzleTracer,visualLaunchOffset,updateLaunchVisual} from './rendered-muzzle.js';
 import * as THREE from 'three';
@@ -16,7 +16,7 @@ import {dropRoute} from './drop-route.js';
 import {clampBrArea,meridianZone} from './br-meridian-east.js';
 import { BR_WEAPONS, BR_THROWABLES, RARITIES, ATTACHMENTS, AMMO_TYPES, buildDetailedWeaponMesh } from './gunplay-models.js';
 import {
-  MED_ITEMS, createBRLoadout, getActiveWeapon, getEffectiveStats, getMagCapacity,
+  MED_ITEMS, createBRLoadout, getActiveWeapon, getEffectiveStats,
   canAutoPickup, pickupItem, startReload, tickReload, consumeAmmo,
   startHeal, tickHeal, tickBoost, applyArmorDamage
 } from './br-loadout.js';
@@ -1226,6 +1226,7 @@ export function createBattleRoyaleController({
     loadout:()=>loadout,available:()=>active&&phase==='combat',
     blocked:()=>competitionBlocked()||!!document.querySelector('dialog[open]'),release:releaseControls
   });
+  const combatShelf=createBrCombatShelf(document,{weapons:BR_WEAPONS,rarities:RARITIES,throwables:BR_THROWABLES,meds:MED_ITEMS});
   const heading=document.querySelector('#br-heading b');
   function syncUI() {
     backpack.sync();
@@ -1239,9 +1240,6 @@ export function createBattleRoyaleController({
     const aliveEl = document.getElementById('br-alive-val');
     const killsEl = document.getElementById('br-kills-val');
     const zoneEl = document.getElementById('br-zone-val');
-    const hpBar = document.getElementById('br-hp-fill');
-    const hpTxt = document.getElementById('br-hp-txt');
-    const boostBar = document.getElementById('br-boost-fill');
     if (aliveEl) aliveEl.textContent = String(botSys.aliveCount() + (loadout.hp > 0 ? 1 : 0));
     if (killsEl) killsEl.textContent = String(loadout.kills);
     if (zoneEl) {
@@ -1250,37 +1248,7 @@ export function createBattleRoyaleController({
       if(zoneEl.dataset.outside!==outside)zoneEl.dataset.outside=outside;
       zoneEl.textContent = storm.outside && phase === 'combat' ? 'OUTSIDE ZONE' : zone.shrinking ? `SHRINKING ${zSec}S` : `SAFE P${zone.phase + 1} · ${zSec}S`;
     }
-    if (hpBar) hpBar.style.width = `${Math.max(0, Math.min(100, (loadout.hp / loadout.maxHp) * 100))}%`;
-    hpBar?.classList.toggle('critical',loadout.hp<30);
-    if (hpTxt) hpTxt.textContent = `${Math.ceil(loadout.hp)} HP`;
-    if (boostBar) boostBar.style.width = `${Math.max(0, Math.min(100, loadout.boost))}%`;
-
-    const helm = document.getElementById('br-armor-helm');
-    const vest = document.getElementById('br-armor-vest');
-    const bag = document.getElementById('br-armor-bag');
-    if (helm) helm.textContent = `HELM Lv${loadout.armor.helmet}`;
-    if (vest) vest.textContent = `VEST Lv${loadout.armor.vest}`;
-    if (bag) bag.textContent = `BAG Lv${loadout.armor.backpack}`;
-
-    // Weapon slots
-    const activeW = getActiveWeapon(loadout);
-    for (const sk of ['primary1', 'primary2', 'sidearm', 'melee']) {
-      const el = document.getElementById(`br-slot-${sk}`);
-      if (!el) continue;
-      const w = loadout.slots[sk];
-      el.classList.toggle('active', loadout.activeSlot === sk);
-      syncBrWeaponGlyph(el.querySelector('.br-slot-icon path'),w?.id);
-      el.querySelector('.br-slot-name').textContent = w ? BR_WEAPONS[w.id].name.split(' ')[0] : 'EMPTY';
-      const sub = w && BR_WEAPONS[w.id].magSize ? `${w.mag}/${getMagCapacity(w)}` : (w ? 'MELEE' : '--');
-      el.querySelector('.br-slot-ammo').textContent = sub;
-      el.style.borderColor = w ? RARITIES[w.rarity].color : 'rgba(255,255,255,0.14)';
-    }
-
-    const ammoRead = document.getElementById('br-ammo-readout');
-    if (ammoRead && activeW) {
-      const spec = BR_WEAPONS[activeW.id];
-      ammoRead.textContent = spec.ammo ? `${activeW.mag} / ${loadout.ammo[spec.ammo] || 0}` : '∞';
-    }
+    combatShelf.update(loadout);
 
     // Cast bar (reload / heal)
     const castWrap = document.getElementById('br-cast-wrap');
@@ -1321,12 +1289,8 @@ export function createBattleRoyaleController({
     }
 
     // Jetpack fuel bar & mobile JET button visibility
-    const jpWrap = document.getElementById('br-jetpack-wrap');
-    const jpFill = document.getElementById('br-jetpack-fill');
     const hasJp = Boolean(loadout.jetpack?.equipped);
     document.body.classList.toggle('br-has-jetpack', Boolean(active && hasJp && phase === 'combat'));
-    if (jpWrap) jpWrap.style.display = hasJp ? 'flex' : 'none';
-    if (jpFill && hasJp) jpFill.style.width = `${Math.max(0, Math.min(100, Math.round(loadout.jetpack.fuel)))}%`;
 
     // Kill feed (cached so DOM doesn't thrash at 60 FPS)
     const kfEl = document.getElementById('br-killfeed');
@@ -1370,14 +1334,6 @@ export function createBattleRoyaleController({
         }
       }
     }
-
-    // Med counts
-    for (const mid of ['first_aid', 'bandage', 'energy_drink']) {
-      const btn = document.getElementById(`br-med-${mid}`);
-      if (btn) btn.querySelector('b').textContent = String(loadout.meds[mid] || 0);
-    }
-    const grBtn = document.getElementById('br-throw-btn');
-    if (grBtn) grBtn.textContent = `${loadout.activeThrowable.toUpperCase()} (${loadout.throwables[loadout.activeThrowable] || 0})`;
 
     // Flashbang whiteout
     const fb = document.getElementById('br-flash-overlay');
