@@ -89,7 +89,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   const reservesBay=towerLiftBayReservation(definition);
   const doors=new Map();
   for(const f of definition.stops)for(let dy=0;dy<3;dy++)doors.set(f.y+dy,String(f.id));
-  let machine,frame,near=false,lastLabel='',lastAction='',buttonFloor=null,buttonDoors=null;
+  let machine,frame,near=false,lastLabel='',lastAction='',buttonFloor=null,buttonDoors=null,exitedFloor=null;
   const floorButtons=new Map();
   function doorwayClear(floor){
     const p=actor();
@@ -102,6 +102,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   }
   const clearLanding=floor=>towerLandingClear(definition,floor,solid,roomBlocked);
   function reset(){
+    exitedFloor=null;
     machine=createPassengerElevator({shaft,stops:definition.stops,initialFloor:definition.initialFloor,speed:8.4,
       landingClear:clearLanding,doorwayClear});
     frame=machine.snapshot();geometry.sync(frame);
@@ -113,9 +114,16 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   const fullyOpen=()=>frame.phase==='open'&&frame.door===1;
   const standInCabin=p=>p?.onGround&&!p.fly&&fullyOpen()&&nearLevel(p,floorsById.get(frame.currentFloor))&&
     Math.hypot(p.x-shaft.x,p.z-shaft.z)<=.85;
+  const inCallRange=(p,f)=>Math.hypot(p.x-f.call.x,p.z-f.call.z)<=1.65;
+  const openingHere=f=>frame.currentFloor===f.id&&(frame.phase==='opening'||frame.phase==='reopening');
   function callFloor(p){
     if(!p||p.fly||!p.onGround)return null;
-    return machine.floors.find(f=>nearLevel(p,f)&&Math.hypot(p.x-f.call.x,p.z-f.call.z)<=1.65)??null;
+    return machine.floors.find(f=>nearLevel(p,f)&&inCallRange(p,f))??null;
+  }
+  function leaveExitApproach(p){
+    // Let an exiting passenger look around or hop without immediately asking
+    // them to turn around. Moving into the cabin still enables boarding.
+    if(exitedFloor&&(!p||Math.abs(p.y-exitedFloor.y)>2.4||!inCallRange(p,exitedFloor)))exitedFloor=null;
   }
   function hide(){
     if(!roles.hud.hidden)roles.hud.hidden=true;
@@ -135,18 +143,20 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     if(!permitted())return false;
     if(frame.riding){
       const p=machine.exit();
-      if(p){sample();onExit(p);return true;}
+      if(p){exitedFloor=floorsById.get(p.floorId);sample();onExit(p);return true;}
       if(frame.phase==='closed'||frame.blockedFloor){
         prompt('Landing blocked. Choose another floor.');openFloors();
       }else prompt('You can exit once the doors open.');
       return true;
     }
     const p=actor();
+    leaveExitApproach(p);
     if(p&&standInCabin(p)&&machine.board(p)){
-      sample();onAttach(true);openFloors();return true;
+      exitedFloor=null;sample();onAttach(true);openFloors();return true;
     }
     const floor=callFloor(p);
-    if(!floor)return false;
+    if(!floor||floor===exitedFloor)return false;
+    if(openingHere(floor))return true;
     if(fullyOpen()&&frame.currentFloor===floor.id){prompt('Walk into the cabin, then board.');return true;}
     if(!machine.call(floor.id,p)){prompt('The lift is not available at this landing yet.');return true;}
     sample();return true;
@@ -180,9 +190,11 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
       text=at.label;button='Board lift';
     }else if(p&&!p.fly){
       const floor=callFloor(p);
-      if(floor){
-        text=fullyOpen()&&at===floor?'Walk into the cabin':next?'Lift on its way':floor.label;
-        if(!next&&!(fullyOpen()&&at===floor))button='Call lift';
+      if(floor&&floor!==exitedFloor){
+        if(openingHere(floor))text='Lift doors opening';
+        else if(fullyOpen()&&at===floor)text='Walk into the cabin';
+        else if(next)text='Lift on its way';
+        else{text=floor.label;button='Call lift';}
       }
     }
     roles.hud.hidden=!text;
@@ -202,11 +214,12 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     const within=enabled()&&(frame.riding||p&&Math.abs(p.x-shaft.x)<32&&Math.abs(p.z-shaft.z)<32&&
       p.y>=definition.stops[0].y-5&&p.y<=definition.stops.at(-1).y+6);
     if(!within){
-      if(near){near=false;geometry.art.visible=false;hide();}
+      if(near){near=false;exitedFloor=null;geometry.art.visible=false;hide();}
       if(frame.riding&&!enabled())reset();
       return;
     }
     if(!near){near=true;geometry.art.visible=true;}
+    leaveExitApproach(p);
     if(available()&&!roles.panel.open){
       if(!['closed','open'].includes(frame.phase)){machine.tick(dt);sample();}
       if(frame.riderPose)onCarry(frame.riderPose.y);

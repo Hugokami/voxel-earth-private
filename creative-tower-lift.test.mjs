@@ -135,3 +135,46 @@ test('mode and distance changes hide artwork and stop the elevator, never move a
   assert.equal(lift.riding,false);assert.equal(ui.panel.open,false);assert.equal(scene.getObjectByName('Twin Spires lift').visible,false);
   assert.equal(lift.action(),false);assert.equal(r.arrivals.length,0);
 });
+
+for(const control of ['desktop interaction','touch HUD button'])test(control+': opening and intentional exit show the right contextual cues',()=>{
+  const r=rig(),{lift,p,ui}=r,skybridge=byId('skybridge');
+  const press=control==='desktop interaction'?()=>lift.action():()=>ui.action.fire();
+  lift.tick(.04);assert.equal(ui.action.textContent,'Call lift');
+  press();lift.tick(.04);
+  assert.equal(lift.snapshot().phase,'opening');
+  assert.equal(ui.label.textContent,'Lift doors opening');
+  assert.equal(ui.action.hidden,true);
+  const motion=lift.snapshot();
+  press();press();   // queued duplicate click or held interact key
+  assert.deepEqual(lift.snapshot(),motion);
+  assert.deepEqual(r.messages,[]);
+  r.wait(s=>s.phase==='open');
+  assert.equal(ui.label.textContent,'Walk into the cabin');
+  Object.assign(p,{x:definition.shaft.x,z:definition.shaft.z});
+  lift.tick(.04);assert.equal(ui.action.textContent,'Board lift');press();
+  assert.equal(ui.panel.open,true);
+  r.level('skybridge').fire();
+  r.wait(s=>s.phase==='open'&&s.currentFloor==='skybridge');
+  assert.equal(ui.action.textContent,'Exit lift');press();lift.tick(.04);
+  assert.equal(lift.riding,false);
+  assert.equal(p.z,skybridge.exit.z);
+  assert.ok(p.z<threshold-.28);
+  assert.equal(ui.hud.hidden,true,'exit does not immediately say to come back');
+  assert.equal(ui.action.hidden,true);
+  assert.equal(lift.action(),false,'nearby non-lift interactions can fall through');
+  p.onGround=false;p.y+=.75;lift.tick(.04);
+  p.onGround=true;p.y=skybridge.y;lift.tick(.04);
+  assert.equal(ui.hud.hidden,true,'a hop in the same landing does not clear the exit latch');
+  if(control==='desktop interaction'){
+    p.z-=1.85;lift.tick(.04);
+    Object.assign(p,skybridge.call,{y:skybridge.y});lift.tick(.04);
+    assert.equal(ui.label.textContent,'Walk into the cabin','return to approach shows boarding instructions again');
+  }
+  // The touch case directly walks back into the cabin without a trip away.
+  Object.assign(p,{x:definition.shaft.x,z:definition.shaft.z});
+  lift.tick(.04);assert.equal(ui.action.textContent,'Board lift');press();
+  assert.equal(lift.riding,true);
+  assert.equal(ui.panel.open,true);
+  ui.close.fire();
+  assert.deepEqual(r.arrivals,[{...skybridge.exit,y:skybridge.y,floorId:'skybridge'}]);
+});
