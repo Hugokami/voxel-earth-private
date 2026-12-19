@@ -12,8 +12,11 @@ preserved. This adaptation changes the finish to ghost-blue satin with subdued
 violet details, retints the cockpit, replaces transmission with standard alpha
 blend, and uses texture-free materials rather than Tevy's KTX2 maps. It retains
 the original 44,632 triangles and authored panel normals (quantized for disk
-size), batches 101 source primitives down to 29 draws, and grounds the four
-independent wheel pivots. The nose faces -Z, up is +Y, wheel spin is X. Use 4.9
+size), batches 101 source primitives down to 30 draws, and grounds the four
+independent wheel pivots. The existing opaque wheel-well liners retain their
+own double-sided material so the far rim cannot show through the cockpit
+when seen from a raised angle; the transparent windows are unchanged.
+The nose faces -Z, up is +Y, wheel spin is X. Use 4.9
 m and yaw offset 0 with the normal Garage/road model loader.
 
 Rebuild with **node bench/build-phantom-tevy.mjs path/to/tevy-lod1.glb**.

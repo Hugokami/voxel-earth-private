@@ -41,14 +41,16 @@ const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsyn
   decode.buffer.slice(decode.byteOffset,decode.byteOffset+decode.byteLength),'');
 scene.rotation.y=Math.PI;scene.updateMatrixWorld(true);
 
-function finish(name,rgb,metal,rough,{alpha=1,emissive,coat}={}){
+function finish(name,rgb,metal,rough,{alpha=1,emissive,coat,doubleSided}={}){
   return {name,pbrMetallicRoughness:{baseColorFactor:[...rgb,alpha],metallicFactor:metal,roughnessFactor:rough},
     ...(alpha<1?{alphaMode:'BLEND'}:{}),...(emissive?{emissiveFactor:emissive}:{}),
+    ...(doubleSided?{doubleSided:true}:{}),
     ...(coat?{extensions:{KHR_materials_clearcoat:{clearcoatFactor:coat,clearcoatRoughnessFactor:.44}}}:{})};
 }
 const palette={
   paint:finish('Phantom_ObsidianSatin',[.027,.052,.117],.40,.44,{coat:.40}),
   trim:finish('Phantom_CarbonAndTrim',[.015,.021,.030],.11,.57),
+  underbody:finish('Phantom_WheelWellLiners',[.015,.021,.030],.11,.57,{doubleSided:true}),
   dash:finish('Phantom_MatteDash',[.019,.028,.043],.02,.81),
   seats:finish('Phantom_CockpitUpholstery',[.09,.116,.176],.04,.76),
   silver:finish('Phantom_MachinedTrim',[.28,.30,.36],.61,.39),
@@ -73,6 +75,9 @@ const wheels=new Map(Object.entries(axleRoles).map(([code,name])=>{
 function materialKind(name,isWheel){
   if(isWheel)return name==='tire'?'rubber':name==='rim_paint'?'rim':'rotor';
   if(name==='paint')return 'paint';
+  // The source underbody is double-sided: the wheel-facing liners also
+  // depth-occlude the far wheel from the cabin through the real glass.
+  if(name==='underbody')return 'underbody';
   if(name==='glass'||name==='glass_clear')return 'canopy';
   if(name==='lens_clear')return 'lens';
   if(name==='lens_red')return 'redLens';

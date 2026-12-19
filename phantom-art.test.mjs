@@ -92,3 +92,46 @@ test('the real curved windows retain transparent sightlines into the existing co
   }
   assert.ok(seen>=6,'multiple rays through the actual drawn windshield reach the cockpit');
 });
+
+test('the existing wheel-well liners occlude the far front rim through clear glass at elevated Garage angles',async()=>{
+  const {scene}=await load(),pivot=normalized(scene);
+  const opaque=[],glass=[],liners=[];
+  scene.traverse(o=>{
+    if(!o.isMesh)return;
+    (o.material.transparent?glass:opaque).push(o);
+    if(o.material.name==='Phantom_WheelWellLiners')liners.push(o);
+  });
+  assert.equal(liners.length,1,'only the existing underbody gets its own material batch');
+  assert.equal(liners[0].material.side,T.DoubleSide);
+  assert.equal(liners[0].material.depthWrite,true);
+  assert.equal(liners[0].geometry.index.count/3,1840);
+  const camera=new T.PerspectiveCamera(42,1.35,.1,100);
+  const reader=new T.Raycaster(),ndc=new T.Vector2(),vertex=new T.Vector3();
+  for(const yaw of [-1.8,1.8]){
+    const pitch=.64,dist=7.8;
+    camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,.9+Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);
+    camera.lookAt(0,.75,0);camera.updateMatrixWorld(true);
+    const far=scene.getObjectByName(yaw<0?'WheelFrontR':'WheelFrontL'),farMeshes=[];
+    const screen=new T.Box2();
+    far.traverse(o=>{
+      if(!o.isMesh)return;
+      farMeshes.push(o);
+      const p=o.geometry.attributes.position;
+      for(let i=0;i<p.count;i++){
+        vertex.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).project(camera);
+        screen.expandByPoint(ndc.set(vertex.x,vertex.y));
+      }
+    });
+    let sawLiner=0;
+    for(let x=1;x<12;x++)for(let y=1;y<12;y++){
+      ndc.set(T.MathUtils.lerp(screen.min.x,screen.max.x,x/12),T.MathUtils.lerp(screen.min.y,screen.max.y,y/12));
+      reader.setFromCamera(ndc,camera);
+      const rim=reader.intersectObjects(farMeshes,false)[0],pane=reader.intersectObjects(glass,false)[0];
+      if(!rim||!pane||pane.distance>=rim.distance)continue;
+      const hit=reader.intersectObjects(opaque,false)[0];
+      assert.ok(hit&&hit.distance<rim.distance,'a clear window must not reveal the far-front wheel inside the cabin');
+      if(hit.object===liners[0]&&pane.distance<hit.distance)sawLiner++;
+    }
+    assert.ok(sawLiner>=20,'exercise the repaired geometry on both sides of the car, not only the opaque hood');
+  }
+});
