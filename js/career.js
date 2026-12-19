@@ -31,6 +31,15 @@ export function tuneFleet(fleet,c){
 export function savedKit(){
   try{return career(localStorage).load().career;}catch{return {};}
 }
+let cachedOwnershipRaw,cachedOwnership;
+// Read the personal access list without writing browser storage during nearby-vehicle HUD updates.
+export function savedCarOwnership(){
+  try{
+    const storage=globalThis.localStorage,raw=storage.getItem(key);
+    if(raw!==cachedOwnershipRaw){cachedOwnership=career(storage).peek().career;cachedOwnershipRaw=raw;}
+    return cachedOwnership??{};
+  }catch{return {};}
+}
 export function career(storage,now=()=>Date.now()){
   function read(){
     const raw=JSON.parse(storage.getItem(key)||'{}')||{};
@@ -68,6 +77,7 @@ export function career(storage,now=()=>Date.now()){
   function commit(data){storage.setItem(key,JSON.stringify(data));return data;}
   return {
     load:()=>commit(read()),
+    peek:read,
     order(kind,id,expected,attachments={}){
       const data=read(),c=data.career;
       if(!/^[a-z0-9_-]+$/i.test(id)||id in Object.prototype)return false;
@@ -93,7 +103,7 @@ export function career(storage,now=()=>Date.now()){
     buyVehicle(id,quote){
       const data=read(),c=data.career,price=vehiclePrice(id);
       if(price===null||price!==quote||ownsVehicle(c,id)||data.credits<price)return false;
-      data.credits-=price;c.vehiclesOwned.push(id);
+      data.credits-=price;c.vehiclesOwned.push(id);c.vehiclePurchaseIds.push(id);
       return commit(data);
     },
     equip(index){

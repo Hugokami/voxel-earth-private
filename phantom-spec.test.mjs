@@ -2,13 +2,14 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {PHANTOM_SPEC} from './js/phantom-spec.js';
-import {vehicleCatalog} from './js/economy-rules.js';
+import {vehicleCatalog,canSelectFleetVehicle} from './js/economy-rules.js';
 import {carSignature,signatureDriveSpec} from './js/race-signatures.js';
 
 test('Phantom descriptor is a separate model, with stock performance inside the existing Concept X envelope',()=>{
   const {id,name,url,rank,yawOffset,targetLen,topSpeed,accel,steerRate,nitroCap,nitroBoost,nitroBurn}=PHANTOM_SPEC;
   assert.deepEqual([id,name,url,rank,yawOffset,targetLen],['phantom','PHANTOM','assets/models/car_phantom.glb','S+',0,4.9]);
-  assert.equal(vehicleCatalog[id].loaner,false);
+  assert.equal(vehicleCatalog[id].price,500000);
+  assert.equal(canSelectFleetVehicle(PHANTOM_SPEC,{}),false);
   assert.ok(topSpeed<=66&&accel<=33&&steerRate<=2.95&&nitroCap<=1.45&&nitroBoost<=76&&nitroBurn>=.21);
   assert.equal(carSignature(id),carSignature('ferrari458'));
   assert.equal(signatureDriveSpec(PHANTOM_SPEC).topSpeed,signatureDriveSpec({id:'ferrari458'}).topSpeed);

@@ -1,4 +1,4 @@
-export const ECONOMY_VERSION=1;
+export const ECONOMY_VERSION=2;
 export const FREE_VEHICLE="ferrari458";
 export const vehicleCatalog=Object.freeze({
   ferrari458:{name:"Ferrari 458 Italia",price:0,tuneBasis:12000},
@@ -7,7 +7,7 @@ export const vehicleCatalog=Object.freeze({
   aventador:{name:"Lamborghini Aventador",price:100000},
   conceptx:{name:"Hyper Concept X",price:180000},
   eclipse:{name:"Eclipse Concept X",base:"conceptx",price:300000,paint:0xb797f2},
-  phantom:{name:"Phantom",price:500000,legacyGrant:false,loaner:false}
+  phantom:{name:"Phantom",price:500000}
 });
 const known=id=>typeof id==="string"&&Object.hasOwn(vehicleCatalog,id);
 const amount=n=>Number.isSafeInteger(n)&&n>=0?n:0;
@@ -16,10 +16,18 @@ export const formatCredits=n=>digits.format(amount(n))+" CR";
 export const vehiclePrice=id=>known(id)?vehicleCatalog[id].price:null;
 export const baseVehicle=id=>known(id)?vehicleCatalog[id].base??id:null;
 export const ownsVehicle=(career,id)=>known(id)&&(id===FREE_VEHICLE||Array.isArray(career?.vehiclesOwned)&&career.vehiclesOwned.includes(id));
-export function canSelectFleetVehicle(spec,career){
-  if(!spec?.id)return false;
-  return !known(spec.id)||vehicleCatalog[spec.id].loaner!==false||ownsVehicle(career,spec.id);
+// A collector edition can reuse its chassis only while equipped; it never unlocks the basic Garage offer.
+export function equippedVehicleId(spec,career){
+  const id=spec?.id,selected=career?.vehicleSelected;
+  if(!known(id))return null;
+  if(selected!==id&&baseVehicle(selected)===id&&ownsVehicle(career,selected))return selected;
+  return ownsVehicle(career,id)?id:null;
 }
+export const canSelectFleetVehicle=(spec,career)=>equippedVehicleId(spec,career)!==null;
+export const fleetVehicleLabel=(spec,career)=>{
+  const id=equippedVehicleId(spec,career);
+  return id&&id!==spec.id?vehicleCatalog[id].name:spec?.name;
+};
 export const tuneRates=Object.freeze([.15,.25,.4]);
 export function vehicleTunePrice(id,level){
   if(!known(id)||!Number.isInteger(level)||!tuneRates[level])return null;
@@ -28,29 +36,25 @@ export function vehicleTunePrice(id,level){
 }
 export function migrateVehicleCatalog(career){
   const owned=new Set(Array.isArray(career.vehiclesOwned)?career.vehiclesOwned.filter(known):[]);
-  owned.add(FREE_VEHICLE);
+  const purchased=new Set(Array.isArray(career.vehiclePurchaseIds)?career.vehiclePurchaseIds.filter(id=>known(id)&&vehiclePrice(id)>0):[]);
+  // v1 stored already purchased and usage-granted IDs together. Keep them to avoid charging twice.
+  // Eclipse/Phantom never had usage grants and can be recognized as older purchases.
   if(career.vehicleCatalogVersion!==ECONOMY_VERSION){
-    const used=new Set([career.fleet?.car,...(career.cars??[]),...Object.keys(career.tunes??{}).filter(id=>career.tunes[id]>0)].
-      filter(id=>typeof id==="string").map(id=>id.toLowerCase()));
-    for(const [id,offer] of Object.entries(vehicleCatalog)){
-      if(!offer.base&&offer.legacyGrant!==false&&(used.has(id)||used.has(offer.name.toLowerCase())))owned.add(id);
-    }
-    career.vehicleCatalogVersion=ECONOMY_VERSION;
+    for(const id of ["eclipse","phantom"])if(owned.has(id))purchased.add(id);
   }
-  for(const [id,offer] of Object.entries(vehicleCatalog)){
-    if(offer.loaner!==false||owned.has(id))continue;
-    // A flagship added after the legacy catalog cannot already have a paid tune or a valid equipped slot.
-    if(career.fleet?.car===id)career.fleet.car=FREE_VEHICLE;
-    if(career.tunes&&Object.hasOwn(career.tunes,id))delete career.tunes[id];
-  }
+  owned.add(FREE_VEHICLE);
+  for(const id of purchased)owned.add(id);
   career.vehiclesOwned=[...owned];
-  if(!owned.has(career.vehicleSelected)||baseVehicle(career.vehicleSelected)!==career.fleet?.car){
-    career.vehicleSelected=owned.has(career.fleet?.car)?career.fleet.car:FREE_VEHICLE;
-  }
+  career.vehiclePurchaseIds=[...purchased];
+  career.vehicleCatalogVersion=ECONOMY_VERSION;
+  const equipped=career.fleet?.car;
+  if(owned.has(career.vehicleSelected)&&baseVehicle(career.vehicleSelected)===equipped)return;
+  career.vehicleSelected=owned.has(equipped)?equipped:FREE_VEHICLE;
+  if(equipped&&!owned.has(equipped))career.fleet.car=FREE_VEHICLE;
+  // Preserve dormant tune levels, old records and cosmetics. Tuning still checks ownership.
 }
 export function soloVehicleSpec(spec,career){
-  const equipped=career.vehicleSelected;
-  const id=baseVehicle(equipped)===spec?.id&&ownsVehicle(career,equipped)?equipped:spec?.id;
+  const id=equippedVehicleId(spec,career);
   const level=ownsVehicle(career,id)?Math.min(3,amount(career.tunes?.[id])):0;
   if(!level||!spec)return spec;
   return {...spec,topSpeed:spec.topSpeed*(1+.02*level),accel:spec.accel*(1+.05*level),

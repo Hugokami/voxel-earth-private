@@ -632,3 +632,7 @@ body.mode-car-arena #touch-actions .t-btn:not(#t-brake){display:none!important}
 @media(prefers-reduced-motion:reduce){
   #car-phase{transition:none}
 }
+
+/* A locked car can still be inspected. Disabled drive is visibly distinct from Buy. */
+#garage-modal #gar-select-btn:disabled{background:#243245!important;border-color:#627084!important;color:#d7e0ec!important;box-shadow:none!important;cursor:not-allowed}
+#sandbox-dock .sb-btn:disabled{opacity:.65;cursor:not-allowed}

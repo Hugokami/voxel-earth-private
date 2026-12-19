@@ -12,7 +12,7 @@ const WEAPON_IDS = [
 
 export function createCreativeSandboxController({
   scene, audio, state, vehicles, carFleet, planeFleet,
-  equipCarSpec, equipPlaneSpec, loadTankGLB,
+  equipCarSpec, equipPlaneSpec, loadTankGLB,canSelectCar=()=>true,carLabel=spec=>spec.name,
   interior,groundY, raycastDir, explodeAt, spawnParticle, enterMode,
   showPrompt, getAimRay, tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
   setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = []
@@ -228,6 +228,9 @@ export function createCreativeSandboxController({
   }
 
   async function spawnAndEnterVehicle(kind, idx = 0) {
+    if(kind==='car'&&(!Number.isInteger(idx)||!carFleet[idx]||!canSelectCar(carFleet[idx]))){
+      showPrompt('Buy this car in the Garage first.',2);return false;
+    }
     let sx = state.px - Math.sin(state.yaw) * 6.5;
     let sz = state.pz - Math.cos(state.yaw) * 6.5;
     let yaw=state.yaw;
@@ -239,7 +242,7 @@ export function createCreativeSandboxController({
     const gy = groundY(sx, sz);
 
     if (kind === 'car') {
-      await equipCarSpec(idx);
+      if(await equipCarSpec(idx)!==true)return false;
       const c = vehicles.car;
       c.destroyed = false; c.hp = 1000; c.maxHp = 1000; c.speed = 0;
       c.pos.set(sx, gy + 0.08, sz);
@@ -404,7 +407,11 @@ export function createCreativeSandboxController({
     } else if (activeTab === 'vehicles') {
       const hdrC = document.createElement('div'); hdrC.className = 'sb-sec'; hdrC.textContent = 'SUPERCARS';
       const gridC = document.createElement('div'); gridC.className = 'sb-grid';
-      carFleet.forEach((sp, i) => gridC.append(makeBtn(`${sp.rank} · ${sp.name}`, false, () => spawnAndEnterVehicle('car', i))));
+      carFleet.forEach((sp,i)=>{
+        const allowed=canSelectCar(sp);
+        const button=makeBtn(sp.rank+' · '+carLabel(sp)+(allowed?'':' · Garage unlock required'),false,()=>spawnAndEnterVehicle('car',i));
+        button.dataset.vehicleId=sp.id;button.disabled=!allowed;gridC.append(button);
+      });
       const hdrA = document.createElement('div'); hdrA.className = 'sb-sec'; hdrA.textContent = 'AIRCRAFT, ARMOR & SEA';
       const gridA = document.createElement('div'); gridA.className = 'sb-grid';
       planeFleet.forEach((sp, i) => gridA.append(makeBtn(`${sp.rank} · ${sp.name}`, false, () => spawnAndEnterVehicle('plane', i))));

@@ -47,23 +47,27 @@ test('one real receipt settles once across reload; invalid or partial finishes d
   assert.deepEqual(saved.career.matchReceipts,['test-receipt-1','test-receipt-3','test-receipt-4']);
 });
 
-test('preserves balances, style and route caps while grandfathering saved selections, drives and tunes exactly once',()=>{
+test('preserves old balance, history and dormant tunes without turning usage or selection into ownership',()=>{
   const {service}=fixture({credits:1234,levels:{train:[2]},career:{migrated:true,fleet:{car:'porsche911',plane:'viper'},
     cars:['MCLAREN P1'],tunes:{aventador:2,conceptx:0},skin:1,owned:[0,1],
     walletOwned:['prism'],walletStyles:{trail:'prism'},routeClaims:{courier:115,hunt:85}}});
   const first=service.load();
   assert.equal(first.credits,1234);
-  assert.deepEqual(first.career.vehiclesOwned,['ferrari458','porsche911','mclaren','aventador']);
-  assert.equal(first.career.vehicleSelected,'porsche911');
+  assert.deepEqual(first.career.vehiclesOwned,['ferrari458']);
+  assert.equal(first.career.vehicleSelected,'ferrari458');
+  assert.equal(first.career.fleet.car,'ferrari458');
+  assert.deepEqual(first.career.cars,['MCLAREN P1']);
+  assert.deepEqual(first.career.tunes,{aventador:2,conceptx:0});
+  assert.equal(service.order('tune','aventador',2),false);
   assert.equal(first.career.fleet.plane,'viper');
   assert.deepEqual(first.career.walletStyles,{trail:'prism'});
   assert.deepEqual(first.career.owned,[0,1]);
   assert.equal(service.creditNeighborhood('courier',20).total,0);
   service.award(1,race('drive-a-loaner',{car:'HYPER CONCEPT X'}));
-  assert.equal(ownsVehicle(service.load().career,'conceptx'),false,'A post-migration loaner never yields ownership');
+  assert.equal(ownsVehicle(service.load().career,'conceptx'),false,'A historical or newly recorded name never grants ownership');
 });
 
-test('Garage ownership, equip and per-vehicle tunes never charge twice, and rental specs stay stock',()=>{
+test('Garage ownership, equip and per-vehicle tunes never charge twice, and competitive specs stay stock',()=>{
   const {service,storage}=fixture({credits:320000,career:{migrated:true}});
   assert.equal(service.order('car','porsche911'),false);
   assert.equal(service.order('tune','porsche911',0),false);
@@ -100,14 +104,14 @@ test('Phantom requires a real 500,000 CR purchase; legacy names, preferences, tu
     fleet:{car:'phantom'},vehicleSelected:'phantom',cars:['PHANTOM','MCLAREN P1'],tunes:{phantom:1,aventador:2}}});
   const spec={id:'phantom'}, first=service.load();
   assert.equal(first.credits,510000);
-  assert.ok(ownsVehicle(first.career,'mclaren')&&ownsVehicle(first.career,'aventador'));
+  assert.equal(ownsVehicle(first.career,'mclaren'),false);assert.equal(ownsVehicle(first.career,'aventador'),false);
   assert.equal(first.career.vehicleSelected,'ferrari458');
   assert.equal(first.career.fleet.car,'ferrari458');
-  assert.equal(first.career.tunes.phantom,undefined);
+  assert.equal(first.career.tunes.phantom,1,'Dormant metadata does not grant ownership or permit tuning');
   assert.equal(ownsVehicle(first.career,'phantom'),false);
   assert.equal(canSelectFleetVehicle(spec,{vehiclesOwned:{phantom:true}}),false);
   assert.equal(canSelectFleetVehicle(spec,first.career),false);
-  assert.equal(canSelectFleetVehicle({id:'conceptx'},first.career),true);
+  assert.equal(canSelectFleetVehicle({id:'conceptx'},first.career),false);
   assert.equal(service.order('car','phantom'),false);
   assert.equal(service.order('tune','phantom',1),false);
   assert.equal(service.buyVehicle('phantom',499999),false);

@@ -47,8 +47,8 @@ import {initLauncher,showLoader,hideLoader,stripRetiredModeLinks} from './launch
 import { reticle, getAimSensitivity, setAimSensitivity } from './reticle.js';
 import { createBrFrameBudget, createBrPressBuffer } from './br-frame-pacing.js';
 import { stick } from './challenge-rules.js';
-import {installCareer,savedKit,tuneFleet} from './career.js';
-import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle} from './economy-rules.js';
+import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
+import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -1307,7 +1307,12 @@ const BR_CAR_FLEET = [
   { id: 'conceptx', rank: 'S+', name: 'HYPER CONCEPT X', url: 'assets/models/car_concept.glb', yawOffset: Math.PI, topSpeed: 66, accel: 33, steerRate: 2.95, nitroCap: 1.45, nitroBoost: 76, nitroBurn: 0.21, statSpd: 100, statAcc: 100, statHan: 100, statNit: 100 }
 ];
 const CAR_FLEET=[...BR_CAR_FLEET,PHANTOM_SPEC];
-const visibleFleetCar=spec=>canSelectFleetVehicle(spec,savedKit());
+const visibleFleetCar=spec=>canSelectFleetVehicle(spec,savedCarOwnership());
+const driverFleet=()=>{
+  const kit=savedCarOwnership();
+  return CAR_FLEET.map(spec=>{const name=fleetVehicleLabel(spec,kit);return name===spec.name?spec:{...spec,name};});
+};
+const currentPersonalCarAllowed=()=>visibleFleetCar(CAR_FLEET[activeCarIdx]);
 const PLANE_FLEET = [
   { id: 'viper', rank: 'C', name: 'VIPER-X2 TWIN JET', url: null, targetLen: 11.4, topSpeed: 38, accel: 1.8, turnRate: 0.95, rollRate: 2.4, afterburner: 1.05, statSpd: 50, statAcc: 54, statHan: 60, statNit: 45 },
   { id: 'a10', rank: 'B', name: 'A-10 THUNDERBOLT', url: 'assets/models/a10.glb', yawOffset: Math.PI / 2, targetLen: 12.4, topSpeed: 44, accel: 2.1, turnRate: 1.12, rollRate: 2.7, afterburner: 1.12, statSpd: 62, statAcc: 66, statHan: 70, statNit: 60 },
@@ -1796,8 +1801,8 @@ let brMatch = null, racingCtrl = null, creativeSandbox = null, wuwaMinimap = nul
 let carArena=null,carArenaUi=null,arenaLaunching=false,lastArenaSetup=null;
 const phantomPhase=createPhantomPhase();
 async function equipCarSpec(idx, paintHex = null,allowSoloTune=true) {
-  if(!Number.isInteger(idx))return false;
-  const index=((idx%CAR_FLEET.length)+CAR_FLEET.length)%CAR_FLEET.length;
+  if(!Number.isInteger(idx)||!CAR_FLEET[idx])return false;
+  const index=idx;
   const stock=CAR_FLEET[index],kit=savedKit();
   if(!canSelectFleetVehicle(stock,kit))return false;
   if(phantomPhase.busy&&state.started&&!state.loading&&!phantomPhase.stop(vehicles.car.pos,phantomWorld)){
@@ -1809,7 +1814,7 @@ async function equipCarSpec(idx, paintHex = null,allowSoloTune=true) {
   const spec=allowSoloTune&&stock.id!=='phantom'&&sandboxSession&&!ruralWorld&&!activeCustomMap?soloVehicleSpec(stock,kit):stock;
   const edition=stock.id==='conceptx'&&kit.vehicleSelected==='eclipse'&&ownsVehicle(kit,'eclipse');
   const c = vehicles.car;
-  c.spec = spec; c.name = spec.name; c.nitro = spec.nitroCap;
+  c.spec = spec; c.name = fleetVehicleLabel(stock,kit); c.nitro = spec.nitroCap;
   try {
     const m = await loadCachedGLB(spec.url, spec.targetLen || 4.65, spec.yawOffset || 0);
     if(c.spec!==spec||c.brVisual)return;
@@ -2668,7 +2673,10 @@ function updateModeUI() {
 }
 
 let brCarSafe=null;
-function enterMode(newMode, vehObj = null, exitPose=null) { if((ruralWorld&&newMode!=='foot')||(carArena?.active&&newMode!=='car'))return;riding=null;footAim.reset();brPressBuffer.clear();brCarSafe=null;if(newMode!=='car')driftRun.stop();
+function enterMode(newMode, vehObj = null, exitPose=null) {
+  if((ruralWorld&&newMode!=='foot')||(carArena?.active&&newMode!=='car'))return;
+  if(newMode==='car'&&!brMatch?.active&&!currentPersonalCarAllowed())return false;
+  riding=null;footAim.reset();brPressBuffer.clear();brCarSafe=null;if(newMode!=='car')driftRun.stop();
   audio.init();
   if (newMode === 'foot' && state.mode !== 'foot') {
     const v = currentVehicle();
@@ -2712,6 +2720,7 @@ function summonVehicleNearPlayer() {
   const sx = state.px - Math.sin(state.yaw) * 6, sz = state.pz - Math.cos(state.yaw) * 6;
   const sy = getFloorUnder(sx, sz, state.py + 2);
   const target = sy <= WATER_Y ? vehicles.boat : vehicles.car;
+  if(target===vehicles.car&&!brMatch?.active&&!currentPersonalCarAllowed()){showPrompt('Buy this car in the Garage first.',2);return false;}
   target.pos.set(sx, Math.max(WATER_Y + 0.65, sy + 0.04), sz); target.yaw = state.yaw; target.speed = 0;
   showPrompt(`SUMMONED ${target.name} — PRESS E TO ENTER`);
 }
@@ -2773,7 +2782,10 @@ function findNearestVehicle() {
   for (const v of candidates) {
     if(!v || v.destroyed || !v.mesh?.visible) continue;
     const d = Math.hypot(v.pos.x - state.px, v.pos.z - state.pz);
-    if (d < bestD && Math.abs(v.pos.y - state.py) < 5.5) { bestD = d; best = v; }
+    if(d<bestD&&Math.abs(v.pos.y-state.py)<5.5){
+      if(v===vehicles.car&&!brMatch?.active&&!currentPersonalCarAllowed())continue;
+      bestD=d;best=v;
+    }
   }
   return best;
 }
@@ -5395,7 +5407,7 @@ function disposeArenaRivalFleet(){
 function openCarArena(){
   if(sandboxSession){location.assign(location.pathname+'?event=arena');return;}
   if(!arenaLaunching&&!state.loading&&!carArena?.active){
-    carArenaUi.openPicker({cars:CAR_FLEET,activeCar:activeCarIdx,kit:lastArenaSetup?.kit??'pulse',canSelect:visibleFleetCar});
+    carArenaUi.openPicker({cars:driverFleet(),activeCar:activeCarIdx,kit:lastArenaSetup?.kit??'pulse',canSelect:visibleFleetCar});
   }
 }
 function pauseCarArena(){
@@ -5417,7 +5429,7 @@ function leaveCarArena(){
 }
 async function launchCarArena(setup){
   const {carIndex}=setup??{},kit=setup?.kit==='arc'?'pulse':setup?.kit;
-  if(arenaLaunching||state.loading||!Number.isInteger(carIndex)||!CAR_FLEET[carIndex]||!visibleFleetCar(CAR_FLEET[carIndex])||!['pulse','foam'].includes(kit))return;
+  if(arenaLaunching||state.loading||!Number.isInteger(carIndex)||!CAR_FLEET[carIndex]||!visibleFleetCar(CAR_FLEET[carIndex])||!['pulse','foam'].includes(kit))return false;
   arenaLaunching=true;
   const wasArena=carArena?.active;
   releaseControls();
@@ -5455,7 +5467,8 @@ async function launchCarArena(setup){
     const map=carArena.map,cfg=map.world,spawn=map.spawnSlots[0];
     const reuse=activeCustomMap?.id===cfg.id&&activeCustomMap.packUrl===cfg.packUrl&&importedChunks.size>0;
     const arenaPaint=getSavedPaintHex();
-    await Promise.all([reuse?null:activateCustomWorldPack(cfg),equipCarSpec(carIndex,arenaPaint),prepareArenaRivalFleet()]);
+    const [,equipped]=await Promise.all([reuse?null:activateCustomWorldPack(cfg),equipCarSpec(carIndex,arenaPaint),prepareArenaRivalFleet()]);
+    if(equipped!==true)throw Error('Could not equip this car. Check its ownership in the Garage.');
     const c=vehicles.car;
     let fittedCarIndex=carIndex;
     if(!c.modelNode||c.fallback.visible){
@@ -5490,10 +5503,10 @@ async function openRaceSelector(previousRules='classic') {
   if(sandboxSession){location.assign(location.pathname+'?event=circuits');return;}
   let tracks;
   try{tracks=await prepareRacing();}catch(error){return loadFailed(error);}
-  racePicker(tracks,CAR_FLEET,activeCarIdx,launchRace,previousRules,{canSelect:visibleFleetCar});
+  racePicker(tracks,driverFleet(),activeCarIdx,launchRace,previousRules,{canSelect:visibleFleetCar});
 }
 async function launchRace(tr,idx,car,format,requestedRules='classic'){
-  if(raceLaunching||!Number.isInteger(car)||!CAR_FLEET[car]||!visibleFleetCar(CAR_FLEET[car]))return;
+  if(raceLaunching||!Number.isInteger(car)||!CAR_FLEET[car]||!visibleFleetCar(CAR_FLEET[car]))return false;
   const world=raceWorldFor(tr);
   if(!world||!raceCourseSupportsFormat(tr,format))return loadFailed(Error('Course unavailable for this race'));
   raceLaunching=true;
@@ -5507,8 +5520,9 @@ async function launchRace(tr,idx,car,format,requestedRules='classic'){
       racingCtrl.stopRace();
       showLoader('racing','Preparing ' + world.name + ' · ' + tr.name);
       try {
-        await Promise.all([reuse?null:activateCustomWorldPack({...world,circuit:tr}),equipCarSpec(car,getSavedPaintHex()),
+        const [,equipped]=await Promise.all([reuse?null:activateCustomWorldPack({...world,circuit:tr}),equipCarSpec(car,getSavedPaintHex()),
           racingCtrl.prepareRivals(tr,format)]);
+        if(equipped!==true)throw Error('Could not equip this car. Check its ownership in the Garage.');
       } catch(error) { return loadFailed(error); }
       document.body.classList.add('mode-race'); document.body.classList.remove('mode-br', 'mode-creative');
       brMatch?.stopMatch();
@@ -6936,6 +6950,8 @@ async function previewGarageModel() {
   document.getElementById('gar-v-nit').textContent = garTab === 'car' ? `${Math.round(spec.nitroCap * 100)}%` : `${Math.round(spec.afterburner * 100)}%`;
   document.getElementById('gar-b-nit').style.width = `${spec.statNit}%`;
   const goBtn = document.getElementById('gar-select-btn');
+  const allowed=garTab!=='car'||visibleFleetCar(spec);
+  goBtn.disabled=!allowed;
   const alreadyEquipped = (garTab === 'car' && garIdx === activeCarIdx) || (garTab === 'plane' && garIdx === activePlaneIdx);
   goBtn.textContent = garTab === 'car' ? (alreadyEquipped ? 'DRIVE EQUIPPED CAR' : 'EQUIP & DRIVE CAR') : (alreadyEquipped ? 'FLY EQUIPPED JET' : 'EQUIP & FLY JET');
 
@@ -6943,6 +6959,7 @@ async function previewGarageModel() {
     goBtn.textContent = garTab==='car'?'START DEAD HIGHWAY':'START SKYFALL RESCUE';
     document.getElementById('gar-sub').textContent = garTab==='car'?'BASE HEALTH  '+(100+Math.round((80-spec.topSpeed)*.75)):'SKYFALL RESCUE  /  ESCORT';
   }
+  if(!allowed)goBtn.textContent='LOCKED · '+formatCredits(vehiclePrice(spec.id))+' IN GARAGE';
   if (garTab === 'plane' && !spec.url) {
     const clone = vehicles.plane.mesh.clone(true);
     clone.position.set(0, 0.4, 0); clone.rotation.set(0, 0, 0); clone.scale.setScalar(0.62);
@@ -7025,6 +7042,7 @@ function openGarage(tab = 'car',challenge=false) {
   modal.dataset.garageSurface='legacy';
   modal.classList.toggle('challenge-picker',challenge);
   document.getElementById('gar-select-btn').disabled=false;
+  document.getElementById('gar-shop').replaceChildren();
   initGarageShowroom();
   if(!challenge)preloadAllFleetModels();
   garTab = tab;
@@ -7055,7 +7073,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 
 
 document.getElementById('gar-select-btn')?.addEventListener('click', async () => {
-  if(document.getElementById('garage-modal').dataset.garageSurface!=='legacy')return;
+  if(document.getElementById('garage-modal').dataset.garageSurface!=='legacy'||garTab==='car'&&!visibleFleetCar(CAR_FLEET[garIdx]))return;
   document.getElementById('garage-modal').classList.remove('open');
   cancelAnimationFrame(garRaf);
   if(challengePicker){
@@ -7363,6 +7381,7 @@ document.getElementById('qp-menu')?.addEventListener('click',async()=>{
 });
 creativeSandbox = createCreativeSandboxController({
   scene, audio, state, vehicles, carFleet: CAR_FLEET, planeFleet: PLANE_FLEET,
+  canSelectCar:visibleFleetCar,carLabel:spec=>fleetVehicleLabel(spec,savedCarOwnership()),
   equipCarSpec, equipPlaneSpec,
   loadTankGLB: () => loadCachedGLB('assets/models/tank_bastion.glb', 7.4, 0),
   groundY: (x,z,floor) => getFloorUnder(x,z,floor??(activeCustomMap ? activeCustomMap.maxY + 12 : 60)),
@@ -7431,7 +7450,10 @@ challenges=createChallenges({renderer,audio,mobile:IS_MOBILE,environment:scene.e
   restoreVehicle:async(id,key)=>{
     const index=(id==='car'?CAR_FLEET:PLANE_FLEET).findIndex(spec=>spec.id===key);
     if(index<0)throw Error('Unknown vehicle');
-    if(id==='car')await equipCarSpec(index);else await equipPlaneSpec(index);
+    if(id==='car'){
+      const selected=visibleFleetCar(CAR_FLEET[index])?index:0;
+      if(await equipCarSpec(selected,null,false)!==true)throw Error('Could not equip a saved car');
+    }else await equipPlaneSpec(index);
     return vehicles[id];
   },
   density:()=>Math.min(qualityLevel,2),restoreResolution:onResize,
