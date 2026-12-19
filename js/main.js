@@ -5620,8 +5620,8 @@ async function launchBattleRoyale(mapCfg = activeBrMap) {
     document.getElementById('br-result-modal')?.classList.remove('open');
     document.getElementById('br-map-modal')?.classList.remove('open');
     releaseControls();
-    activeBrMap=withBrMeridianRowhouse(withBrEntryways(withMeridianEast(
-      {...(mapCfg||BR_MAPS[0]),...fleetSites[(mapCfg||BR_MAPS[0]).id],brFacade:true})),BR_MERIDIAN_ROWHOUSE_PILOT);
+    activeBrMap=withBrEntryways(withMeridianEast({...(mapCfg||BR_MAPS[0]),...fleetSites[(mapCfg||BR_MAPS[0]).id],brFacade:true}));
+    activeBrMap=withBrMeridianRowhouse(activeBrMap,BR_MERIDIAN_ROWHOUSE_PILOT);
     creativeSandbox?.stop();
     showLoader('br','Loading '+activeBrMap.name);
     await restorePersonalCarAfterTrial();
