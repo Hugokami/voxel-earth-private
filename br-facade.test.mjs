@@ -100,8 +100,8 @@ test('only Battle Royale activates facade caching for regular and worker chunk p
   assert.match(main,/activeBrMap=[^\n]+brFacade:true/);
   assert.match(main,/activeCustomMap\.brFacade===mapCfg\.brFacade/);
   assert.match(main,/type: 'build'[^\n]+brFacade:brFacadeDetail\(\)/);
-  assert.match(main,/buildChunkGeometry\([^\n]+brFacadeDetail\(\)\);/);
-  assert.match(worker,/buildChunkGeometry\([^\n]+msg\.brFacade\);/);
+  assert.match(main,/buildChunkGeometry\([^\r\n]+,\s*brFacadeDetail\(\)(?:,\s*creativeOpenTerrain\?metroInteriorFaceStyle\(cx,cz\):null)?\);/);
+  assert.match(worker,/buildChunkGeometry\([^\r\n]+,\s*msg\.brFacade(?:,\s*metros\?metroInteriorFaceStyle\(cx,cz\):null)?\);/);
   assert.match(main,/const brFacadeDetail=\(\)=>activeCustomMap\?\.brFacade\?\(graphics\.level===0\?1:2\):0/);
   assert.match(main,/if\(refreshFacade\)\{[^}]+stalePackChunks\.add\(key\)/);
   assert.equal((main.match(/brFacade:true/g)||[]).length,1);

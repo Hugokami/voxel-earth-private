@@ -88,6 +88,22 @@ test('station warp goes to a platform, never into a moving train, and does not l
   b.click();assert.equal(b.ctx.riding,null);
   b.ctx.activeCustomMap=null;b.ctx.brMatch={active:true};
   assert.equal(b.run('useMetroTrainAction()'),false);
-  assert.match(b.src,/if\(k==='KeyE'&&useMetroTrainAction\(\)\)return;/);
-  assert.match(b.src,/getElementById\('t-act'\).+=> \{\s*if\(useMetroTrainAction\(\)\)return;/);
+});
+
+test('the exact E and touch dispatch still reaches station boarding unless the lift consumes Interact',()=>{
+  const {src}=bridge();
+  const keyboard=src.split(/\r?\n/).find(line=>/^\s*if\(k==='KeyE'/.test(line)&&line.includes('useMetroTrainAction()'));
+  const touch=src.match(/getElementById\('t-act'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*([^\r\n]*useMetroTrainAction\(\)[^\r\n]*)/)?.[1];
+  assert.ok(keyboard,'live keyboard Metro dispatch was found');
+  assert.ok(touch,'first touch-action branch still includes Metro dispatch');
+  for(const [entry,statement] of [['E key',keyboard],['touch Action',touch]]){
+    for(const [liftEnabled,consumes] of [[false,false],[true,false],[true,true]]){
+      const b=bridge();let liftCalls=0;
+      b.ctx.creativeTowerLiftTerrain=liftEnabled;
+      b.ctx.creativeTowerLift={action:()=>{liftCalls++;return consumes;}};
+      b.run(`(function(k){${statement}})('KeyE')`);
+      assert.equal(liftCalls,Number(liftEnabled),entry);
+      assert.equal(b.ctx.riding,consumes?null:b.stock,entry);
+    }
+  }
 });
