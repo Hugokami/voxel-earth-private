@@ -437,7 +437,7 @@ try{
     }else if(metropolisRailProof){
       result={folder,...await proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch,base,verified:true,westLoop:process.env.VOXEL_METROPOLIS_RAIL_WRAP==='1'})};
     }else if(creativeEdgeProof){
-      result={folder,...await proveCreativeEdges({call,evaluate,waitFor,wait,navigate,shot,touch,base,verified:true,packed:process.env.VOXEL_CREATIVE_EDGE_PACKED==='1',packedFocus:process.env.VOXEL_CREATIVE_EDGE_PACKED_FOCUS})};
+      result={folder,...await proveCreativeEdges({call,evaluate,waitFor,wait,navigate,shot,touch,base,verified:true,packed:process.env.VOXEL_CREATIVE_EDGE_PACKED==='1',packedFocus:process.env.VOXEL_CREATIVE_EDGE_PACKED_FOCUS,metroFocus:process.env.VOXEL_CREATIVE_EDGE_METRO_FOCUS})};
     }else if(creativeWaterProof){
       result={folder,...await proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true,phantomLayout:process.env.VOXEL_CREATIVE_WATER_PHANTOM==='1'})};
     }else if(creativeTestDriveProof){

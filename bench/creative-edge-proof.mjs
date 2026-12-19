@@ -74,7 +74,7 @@ function installCreativeEdges(){
   window.veCreativeEdgeProof={state:stateOf,place,detail,sample,packedPorts,placePacked};
 }
 export const creativeEdgeProofSource='\n('+installCreativeEdges.toString()+')();\n';
-export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified,navigate,packed=false,packedFocus=null}){
+export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified,navigate,packed=false,packedFocus=null,metroFocus=null}){
   check(verified===true&&/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base??''),'Only exact disposable loopback is supported',base);
   const point=sel=>'(()=>{const n='+q(sel)+';if(!n)return null;const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;'+
     'return n.contains(document.elementFromPoint(x,y))&&!n.disabled?{x,y,h:r.height}:null;})()';
@@ -143,7 +143,11 @@ export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,
     return {touch:!!touch,tested,fixture:'Only initial car placement near actual gateway; trusted movement crosses the real packed seam.'};
   }
   const records=[];
-  for(const id of ['windward','sunbreak','glasswater','cedar']){
+  const metro=['windward','sunbreak','glasswater','cedar'];
+  const selected=metroFocus?metroFocus.split(','):metro;
+  check(selected.length>0&&selected.every(id=>metro.includes(id))&&selected.length===new Set(selected).size,
+    'Invalid Metro focus (expected comma-separated distinct district IDs)',metroFocus);
+  for(const id of selected){
     const before=await evaluate(probe+'.place('+JSON.stringify(id)+',"join")'),old=await evaluate(s);
     const target=id==='sunbreak'?450:id==='cedar'?470:482;
     try{
