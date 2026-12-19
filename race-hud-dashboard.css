@@ -1,6 +1,6 @@
 /* Racing only: instrumental readouts with separate paths for steering, pedals and skill. */
 body.mode-race #race-hud {
-  --race-dash-ink:#eaf6ff; --race-dash-pale:#adc6dd; --race-dash-edge:#627d96;
+  --race-dash-ink:#fbfaf7; --race-dash-pale:#e0ded8; --race-dash-edge:#dedbd3;
   --race-dash-ice:#6beaff; --race-dash-amber:#ffcd7c;
   --race-dash-right:calc(max(12px,env(safe-area-inset-right)) + 78px);
 }
@@ -11,8 +11,8 @@ body.mode-race #race-hud .race-telemetry {
 }
 body.mode-race #race-hud .race-top-right {
   position:static; display:grid; grid-template-columns:minmax(0,1fr); gap:4px!important; align-items:stretch;
-  min-width:0; padding:6px 8px!important; border:1px solid #627d9688!important; border-left:1px solid #627d9688!important;
-  border-radius:8px!important; background:linear-gradient(158deg,#24394df5,#101d2def)!important;
+  min-width:0; padding:6px 8px!important; border:1px solid #f7f3eb4d!important; border-left:1px solid #f7f3eb4d!important;
+  border-radius:8px!important; background:#19191970!important;
   backdrop-filter:none; color:var(--race-dash-ink);
   font:680 11px/1 var(--hud-face,system-ui)!important; font-variant-numeric:tabular-nums;
 }
@@ -27,7 +27,7 @@ body.mode-race #race-hud #race-dash-format {
   overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--race-dash-pale); font-size:10px;
 }
 body.mode-race #race-hud #race-dash-rules {
-  border:1px solid #9fdff361; padding:2px 4px; border-radius:3px; color:#c5e9fa;
+  border:1px solid #f7f3eb55; padding:2px 4px; border-radius:3px; color:#f5f2eb;
   text-transform:uppercase; font-size:8px; font-weight:820; letter-spacing:.035em;
 }
 body.mode-race #race-hud .race-dash-metrics {
@@ -36,7 +36,7 @@ body.mode-race #race-hud .race-dash-metrics {
 body.mode-race #race-hud[data-dash-solo=true] .race-dash-metrics {grid-template-columns:1fr 1fr}
 body.mode-race #race-hud[data-dash-solo=true] .race-dash-rank {display:none}
 body.mode-race #race-hud .race-dash-metrics>div {
-  display:grid; gap:2px; min-width:0; padding:3px 3px 4px; background:#091726a6; border-radius:3px;
+  display:grid; gap:2px; min-width:0; padding:3px 3px 4px; background:#17171738; border-radius:3px;
 }
 body.mode-race #race-hud .race-dash-metrics small {
   color:var(--race-dash-pale); font-size:8px; text-transform:uppercase; font-weight:760; letter-spacing:.035em;
@@ -50,14 +50,14 @@ body.mode-race #race-hud #race-lap-val {color:var(--race-dash-ice)!important}
 body.mode-race #race-hud #race-time-val {color:var(--race-dash-ink)!important}
 body.mode-race #race-hud .race-top-right #race-goal {
   display:block; position:static; padding:3px 0 0; border:0; border-top:1px solid #89a6bf50; background:none;
-  box-sizing:border-box; min-width:0; text-align:left; overflow-wrap:anywhere; color:#e0edf6;
+  box-sizing:border-box; min-width:0; text-align:left; overflow-wrap:anywhere; color:#fbfaf7;
   font:750 10px/1.12 var(--hud-face,system-ui)!important;
 }
-body.mode-race #race-hud .race-top-right #race-goal[data-heat=hot] {padding:3px 4px;background:#633524;color:#fff1d9}
+body.mode-race #race-hud .race-top-right #race-goal[data-heat=hot] {padding:3px 4px;background:#24201bc0;color:#fff1d9}
 body.mode-race #race-hud .race-telemetry #race-split:empty {display:none}
 body.mode-race #race-hud .race-telemetry #race-split:not(:empty) {
   position:static; justify-self:end; max-width:100%; padding:3px 6px;
-  color:#fff0c6;background:#142d3aef; border:1px solid #89afc644; border-radius:4px;
+  color:#fff0c6;background:#15151578; border:1px solid #f7f3eb4d; border-radius:4px;
   font:770 10px/1.1 var(--hud-face,system-ui); text-align:right; overflow-wrap:anywhere;
 }
 
@@ -65,9 +65,9 @@ body.mode-race #race-hud #race-dial {
   position:absolute; left:50%!important; right:auto!important; translate:-50% 0;
   bottom:max(12px,env(safe-area-inset-bottom))!important; width:138px; aspect-ratio:auto;
   display:grid; gap:4px; justify-items:stretch; align-items:stretch; padding:6px 8px!important;
-  border:1px solid #6b8aa0aa!important; border-radius:7px!important;
-  background:linear-gradient(154deg,#263a4ff6,#0f1e2def)!important; box-shadow:none!important; backdrop-filter:none;
-  text-shadow:none; color:var(--race-dash-ink); pointer-events:none;
+  border:1px solid #f7f3eb4d!important; border-radius:7px!important;
+  background:#19191970!important; box-shadow:none!important; backdrop-filter:none;
+  text-shadow:0 1px 3px #080808e0; color:var(--race-dash-ink); pointer-events:none;
   font-family:var(--hud-face,system-ui); font-variant-numeric:tabular-nums;
 }
 body.mode-race #race-hud #race-dial>.race-speed-line {
@@ -104,11 +104,11 @@ body.mode-race #race-hud #race-drift-state {
 
 body.mode-race #race-hud #race-shift {
   top:max(150px,calc(env(safe-area-inset-top) + 138px)); min-height:46px;
-  border-radius:6px;background:#213147f4;border-color:#748aa9;
+  border-radius:6px;background:#19191970;border-color:#f7f3eb4d;
 }
 body.mode-race #race-hud #race-shift :is(strong,small) {color:#e4f2ff;white-space:normal}
 body.mode-race #race-hud #race-shift strong {line-height:1.12;letter-spacing:.035em}
-body.mode-race #race-hud #race-shift:is([data-state=ready],[data-state=active]) {background:#3f301f;border-color:var(--race-dash-amber)}
+body.mode-race #race-hud #race-shift:is([data-state=ready],[data-state=active]) {background:#25211a7d;border-color:var(--race-dash-amber)}
 body.mode-race #race-hud #race-shift:is([data-state=ready],[data-state=active]) :is(strong,small) {color:#fff4da}
 body.mode-race #race-hud #race-shift-meter {accent-color:#7ee3fa}
 body.mode-race #race-hud #race-shift:is([data-state=ready],[data-state=active]) #race-shift-meter {accent-color:var(--race-dash-amber)}
@@ -125,9 +125,9 @@ body.mode-race #race-hud #race-shift:is([data-state=ready],[data-state=active]) 
   body.mode-race.in-car #veh-controls :is(#car-nitro,#race-brake,#car-handbrake) {
     border-width:1px; border-radius:10px; font-variant-numeric:tabular-nums;
   }
-  body.mode-race.in-car #veh-controls #car-nitro {background:#17354aeb;border-color:#70bdde;color:#c9f3ff}
-  body.mode-race.in-car #veh-controls #race-brake {background:#3d2b37ee;border-color:#d58f92;color:#ffe1df}
-  body.mode-race.in-car #veh-controls #car-handbrake {background:#3d3428ee;border-color:#d2ac73;color:#ffebc4}
+  body.mode-race.in-car #veh-controls #car-nitro {background:#18181838;border-color:#f7f3eb70;color:#f7f3eb}
+  body.mode-race.in-car #veh-controls #race-brake {background:#18181838;border-color:#f7f3eb70;color:#f7f3eb}
+  body.mode-race.in-car #veh-controls #car-handbrake {background:#18181838;border-color:#f7f3eb70;color:#f7f3eb}
   body.mode-race.in-car #veh-controls [id]:is(.active,.down) {outline:2px solid currentColor;outline-offset:-3px}
   body.mode-race.in-car #veh-controls .v-ctrl-lbl {font-size:9px;letter-spacing:.035em}
 }
@@ -145,3 +145,14 @@ body.mode-race #race-hud #race-shift:is([data-state=ready],[data-state=active]) 
   body.mode-race #race-hud #race-dash-course {font-size:14px}
   body.mode-race #race-hud #race-dash-format {font-size:9px}
 }
+
+/* Transparent neutral chrome and thin touch rings; hit areas are unchanged. */
+body.mode-race #race-hud .race-top-right,
+body.mode-race #race-hud #race-shift {text-shadow:0 1px 3px #080808de}
+body.mode-race #touch-joy {
+  background:#11111118!important;border:1px solid #f6f5f094!important;box-shadow:0 0 6px #08080875!important;
+}
+body.mode-race #touch-knob {
+  background:#eceae249!important;border:1px solid #f7f4edab!important;box-shadow:0 1px 5px #08080874!important;
+}
+body.mode-race #touch-joy.held #touch-knob {background:#faf7ec79!important}
