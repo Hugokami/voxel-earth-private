@@ -62,7 +62,7 @@ import {LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,creativePlayBounds,clampPl
 import {creativeExpandedConfig} from './creative-expanded-terrain.js';
 import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain} from './metropolis-creative-apron.js';
 import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './metropolis-building-interiors.js';
-import {metroInteriorFaceStyle} from './metropolis-interior-mesh.js';
+import {metroInteriorFaceStyle,metroInteriorMeshChunk} from './metropolis-interior-mesh.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -872,6 +872,13 @@ function flushPendingMeshUploads(pcx, pcz, limit, heading) {
     vertices += cost;
     pendingMeshUploads.delete(`${item.cx},${item.cz}`);
     applyBuiltChunk(item.cx, item.cz, item.data, item.geo, item.lodFar, item.lodCoarse);
+    // The focus can cross a detail boundary while a worker is busy. If the
+    // old result hid the authored Metro interior, let the existing queue
+    // reconsider it even when the player is now stationary.
+    if(creativeOpenTerrain&&streamFocus&&(item.lodFar||item.lodCoarse)&&metroInteriorMeshChunk(item.cx,item.cz)){
+      const detail=chunkDetail((item.cx-pcx)**2+(item.cz-pcz)**2,streamFocus.airborne);
+      if(item.lodFar&&!detail.lodFar||item.lodCoarse&&!detail.lodCoarse)lastCenterCX=Infinity;
+    }
   }
 }
 

@@ -3,13 +3,18 @@ import {metropolisInteriorSiteAt} from './metropolis-building-interiors.js';
 
 const STRIDE=CHUNK+2;
 
+export function metroInteriorMeshChunk(cx,cz){
+  const x0=cx*CHUNK,z0=cz*CHUNK;
+  return !(x0>61||x0+CHUNK<17||z0>61||z0+CHUNK<17||x0>=35&&z0>=35);
+}
+
 // The authored building volumes are fixed, so this inexpensive 18x18 mask is
 // only allocated for pilot chunks. Face normals point from solid into air:
 // a face is simplified only when that air cell is within an authored room.
 // Exterior profiles, skyline and collision voxels are not changed.
 export function metroInteriorFaceStyle(cx,cz){
+  if(!metroInteriorMeshChunk(cx,cz))return null;
   const x0=cx*CHUNK,z0=cz*CHUNK;
-  if(x0>61||x0+CHUNK<17||z0>61||z0+CHUNK<17||x0>=35&&z0>=35)return null;
   const roofs=new Uint8Array(STRIDE*STRIDE),bridge=new Uint8Array(STRIDE*STRIDE);
   let found=false;
   for(let lz=-1;lz<=CHUNK;lz++)for(let lx=-1;lx<=CHUNK;lx++){
