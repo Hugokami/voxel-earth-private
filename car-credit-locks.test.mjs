@@ -102,7 +102,7 @@ test('real Creative spawn entry refuses calls outside Creative and never drives 
   t.after(()=>hooks.deregister());
   const {createCreativeSandboxController}=await import('./js/creative-sandbox.js');
   const node={addEventListener(){},setAttribute(){},querySelectorAll(){return [];},classList:{toggle(){}}};
-  globalThis.document={getElementById:()=>node};t.after(()=>{delete globalThis.document;});
+  globalThis.document={body:node,getElementById:()=>node};t.after(()=>{delete globalThis.document;});
   const chosen=[],prompts=[];let creativeAllowed=false,fit=false;
   const vehicle={name:'unchanged',speed:4,mesh:{visible:false},pos:{set(){this.moved=true;}}};
   let parks=0,entered=0;
