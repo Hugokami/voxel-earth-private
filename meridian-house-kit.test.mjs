@@ -74,6 +74,25 @@ test('each kit has actual distinct roof/shell geometry, and the courtyard remain
   assert.equal(meridianHouseVoxel(courtyard,5,6,7),B.COBBLE);
 });
 
+test('every room has real furniture and the Shop recess is a display, not a secondary break in the street wall',()=>{
+  for(const k of kits){
+    const counts=Array(k.stories).fill(0);
+    for(const [x,z,floor,item,dy=1] of k.items){
+      assert.equal(meridianHouseVoxel(k,x,floor*5+dy,z),item,[k.id,x,z,floor]);
+      counts[floor]++;
+    }
+    assert.ok(counts.every(n=>n>=3&&n<=6),k.id+' sparse recognizable groups on each level');
+  }
+  const shop=kits.find(k=>k.id==='shop');
+  for(const x of [3,10]){
+    assert.equal(meridianHouseVoxel(shop,x,1,0),B.SANDSTONE,'solid display plinth');
+    assert.equal(meridianHouseVoxel(shop,x,2,0),B.AIR,'real inset in the front wall');
+    assert.equal(meridianHouseVoxel(shop,x,2,1),B.CURTAIN_GLASS,'stock solid window at actual back of bay');
+    assert.equal(meridianHouseVoxel(shop,x,4,0),B.ROOF,'continuous terracotta awning');
+  }
+  assert.equal(meridianHouseVoxel(shop,6,5,0),B.SAND,'high sign band is clear of the street portal');
+});
+
 test('placement audit is opt-in, refuses uneven ground, original cells, blocked doors and player/loot protections',()=>{
   const plan=orientMeridianHouse(kits[2],-148,20,109,3);
   const flat={groundAt:()=>20,waterY:16,protectedAt:()=>false,blockAt:()=>B.AIR};
@@ -92,6 +111,7 @@ test('placement audit is opt-in, refuses uneven ground, original cells, blocked 
 });
 
 test('real near and coarse voxel mesh fits each unplaced house in one small chunk without pane passes',t=>{
+  const initialNear={rowhouse:2446,courtyard:4050,corner:4500,shop:3860};
   const counts=[];
   for(const k of kits){
     const h=24,local=new Uint8Array(CHUNK*CHUNK*h);
@@ -101,8 +121,10 @@ test('real near and coarse voxel mesh fits each unplaced house in one small chun
     const far=buildChunkGeometry(0,0,local,h,()=>B.AIR,true,true,new Map(),'cheminecraft');
     const triangles=near.ind.length/3;
     assert.ok(near.pos.length/3<10000&&triangles>100&&triangles<5000,k.id+' '+triangles);
+    assert.ok(triangles<initialNear[k.id]*1.20,k.id+' stays within 20% of measured initial near mesh');
     assert.equal(near.ind.BYTES_PER_ELEMENT,2);
     assert.equal(near.panes.length,0);
+    assert.equal(near.lInd.length,0);
     assert.ok(far.ind.length<near.ind.length);
     counts.push([k.id,triangles,far.ind.length/3]);
   }

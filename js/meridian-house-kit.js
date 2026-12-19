@@ -4,13 +4,24 @@ import {B} from './world.js';
 
 const byName=Object.freeze({
   rowhouse:{name:'Canal Rowhouse',width:9,depth:13,stories:2,wall:B.LIMESTONE,trim:B.COPPER,
-    roof:B.ROOF,window:B.DARK_GLASS,profile:'shed',items:[[6,3,1,B.BOOKSHELF],[5,10,0,B.OAK_PLANK]]},
+    roof:B.ROOF,window:B.DARK_GLASS,profile:'shed',items:[
+      [7,8,0,B.BOOKSHELF],[7,8,0,B.BOOKSHELF,2],[7,9,0,B.OAK_PLANK],[6,10,0,B.OAK_PLANK],
+      [6,9,1,B.BED],[7,9,1,B.BIRCH_LOG],[7,10,1,B.BOOKSHELF]]},
   courtyard:{name:'Courtyard House',width:15,depth:15,stories:2,wall:B.SANDSTONE,trim:B.OAK_LOG,
-    roof:B.ROOF,window:B.DARK_GLASS,profile:'courtyard',items:[[3,3,0,B.BOOKSHELF],[11,10,1,B.OAK_PLANK]]},
+    roof:B.ROOF,window:B.DARK_GLASS,profile:'courtyard',items:[
+      [11,8,0,B.OAK_PLANK],[12,8,0,B.OAK_PLANK],[12,9,0,B.BIRCH_LOG],[11,11,0,B.OAK_PLANK],
+      [11,10,1,B.BED],[12,10,1,B.BIRCH_LOG],[12,11,1,B.BOOKSHELF],[3,11,1,B.BOOKSHELF]]},
   corner:{name:'Corner Townhouse',width:13,depth:13,stories:3,wall:B.BRICK,trim:B.LIMESTONE,
-    roof:B.ROOF,window:B.CURTAIN_GLASS,profile:'corner',items:[[9,3,0,B.OAK_PLANK],[3,8,1,B.BOOKSHELF],[9,10,2,B.OAK_PLANK]]},
+    roof:B.ROOF,window:B.CURTAIN_GLASS,profile:'corner',items:[
+      [9,8,0,B.OAK_PLANK],[10,8,0,B.OAK_PLANK],[10,9,0,B.OAK_PLANK],[9,10,0,B.BIRCH_LOG],
+      [3,8,1,B.BOOKSHELF],[3,8,1,B.BOOKSHELF,2],[4,9,1,B.BIRCH_LOG],[9,10,1,B.OAK_PLANK],
+      [8,10,2,B.BED],[9,10,2,B.BIRCH_LOG],[9,11,2,B.BOOKSHELF]]},
   shop:{name:'High Street Shop & Lofts',width:13,depth:15,stories:3,wall:B.COBBLE,trim:B.COPPER,
-    roof:B.STEEL,window:B.CURTAIN_GLASS,profile:'shop',items:[[3,3,0,B.MARBLE_TRIM],[9,3,0,B.MARBLE_TRIM],[8,11,1,B.BOOKSHELF],[3,11,2,B.OAK_PLANK]]}
+    roof:B.STEEL,window:B.CURTAIN_GLASS,profile:'shop',items:[
+      [3,4,0,B.BOOKSHELF],[3,5,0,B.BOOKSHELF],[4,5,0,B.BIRCH_LOG],
+      [9,4,0,B.OAK_PLANK],[10,4,0,B.OAK_PLANK],[10,5,0,B.BOOKSHELF],
+      [8,10,1,B.BED],[9,10,1,B.BIRCH_LOG],[9,11,1,B.BOOKSHELF],
+      [3,10,2,B.BOOKSHELF],[3,10,2,B.BOOKSHELF,2],[4,10,2,B.BIRCH_LOG],[8,11,2,B.BED]]}
 });
 function entry(x,z,dx,dz){
   return Object.freeze({x,z,dx,dz,width:2,clearHeight:3});
@@ -25,8 +36,10 @@ for(const [id,data] of Object.entries(byName)){
     laneX:i%2?width-3:1,z0:i%2?8:4,dz:i%2?-1:1,from:1+5*i,to:6+5*i,width:2
   }));
   const feet=Array.from({length:stories},(_,i)=>1+5*i);
+  const furnishings=Object.fromEntries(data.items.map(([x,z,floor,voxel,dy=1])=>
+    [x+z*width+(floor*5+dy)*width*depth,voxel]));
   catalog.push(Object.freeze({...data,id,entries:Object.freeze(entries),stairs:Object.freeze(stairs),feet:Object.freeze(feet),
-    items:Object.freeze(data.items.map(p=>Object.freeze(p)))}));
+    items:Object.freeze(data.items.map(p=>Object.freeze(p))),furnishings:Object.freeze(furnishings)}));
 }
 export const MERIDIAN_HOUSE_KITS=Object.freeze(catalog);
 
@@ -55,13 +68,41 @@ function roofAt(k,x,z){
   }
 }
 
+function roomFloor(k,x,y,z){
+  // Embedded pale bands define seating/shop zones without raised colliders.
+  if(k.profile==='shop'&&y===0&&x>=5&&x<=8&&z>=3&&z<=9)return B.SAND;
+  if(y===0)return B.STONE;
+  if(k.profile==='shed'&&x>=5&&x<=7&&z>=8&&z<=10||
+    k.profile==='courtyard'&&x>=10&&x<=12&&z>=10&&z<=12||
+    k.profile==='corner'&&x>=7&&x<=9&&z>=8&&z<=10||
+    k.profile==='shop'&&x>=8&&x<=9&&z>=10&&z<=12)return B.SAND;
+  return B.STONE;
+}
+
+function shopFront(k,x,y,z){
+  if(k.profile!=='shop'||z>1||y>5)return null;
+  const bay=x>=2&&x<=4||x>=9&&x<=11;
+  if(z===1){
+    if(bay&&(y===2||y===3))return k.window;
+    if(bay&&y===1)return B.BOOKSHELF;
+    return y===4&&x>=2&&x<=11?B.OAK_LOG:null;
+  }
+  if(y===4&&x>=1&&x<=11)return B.ROOF; // real canopy over a recessed one-metre bay
+  if(y===5&&x>=4&&x<=9)return x===4||x===9?B.BIRCH_LOG:B.SAND;
+  if(y>=1&&y<=3){
+    if(bay)return y===1?B.SANDSTONE:B.AIR; // sill stays solid; this is not a door
+    if(x===1||x===5||x===8)return B.BIRCH_LOG;
+  }
+  return null;
+}
+
 // null outside the template: never erase or claim voxels beyond its footprint.
 // AIR inside the template is a real, deliberate opening, not transparent paint.
 export function meridianHouseVoxel(k,x,y,z){
   if(!Number.isInteger(x)||!Number.isInteger(y)||!Number.isInteger(z)||!within(k,x,z)||y<0)return null;
   const cap=roofAt(k,x,z);
   if(y>cap)return null;
-  if(y===0)return court(k,x,z)?B.GRASS:B.STONE;
+  if(y===0)return court(k,x,z)?B.GRASS:roomFloor(k,x,y,z);
   if(court(k,x,z)){
     // Same collision height as the iron rail, with a continuous greedy
     // masonry coping instead of hundreds of detailed bar sub-meshes.
@@ -73,24 +114,22 @@ export function meridianHouseVoxel(k,x,y,z){
     if(y===f.from+(z-f.z0)*f.dz)return B.COBBLE;
     if(y===f.to-1)return B.AIR; // only the incoming flight's excess slab
   }
-  if(y>=k.stories*5)return y===cap?k.roof:B.STONE;
-  if(y%5===0)return onWall(k,x,z)?k.trim:B.STONE;
   if(onDoor(k,x,z,y))return B.AIR;
+  const front=shopFront(k,x,y,z);
+  if(front!==null)return front;
+  if(y>=k.stories*5)return y===cap?k.roof:B.STONE;
+  if(y%5===0)return onWall(k,x,z)?k.trim:roomFloor(k,x,y,z);
   if(onWall(k,x,z)){
     const h=y%5;
-    if(k.profile==='shop'&&z===0&&h===4&&x>=2&&x<=k.width-3)return B.COPPER;
+    const f=(z===0||z===k.depth-1)?x:z;
+    if(h===1&&f>=2&&f%4!==0&&
+      (k.profile==='shed'||k.profile==='courtyard'||k.profile==='shop'&&z===0))return B.BIRCH_LOG;
     if(h>=2&&h<=3){
-      const f=(z===0||z===k.depth-1)?x:z;
-      if(k.profile==='shop'&&y<=3&&z===0&&x>=1&&x<k.width-1)return k.window;
       if(f>=2&&f%4!==0)return k.window;
     }
     return (x===0||x===k.width-1)&&(z===0||z===k.depth-1)?k.trim:k.wall;
   }
-  if(y%5===1){
-    const row=k.items.find(([ix,iz,index])=>x===ix&&z===iz&&index===Math.floor(y/5));
-    if(row)return row[3];
-  }
-  return B.AIR;
+  return k.furnishings[x+z*k.width+y*k.width*k.depth]??B.AIR;
 }
 
 // Axis-aligned quarter-turn placements, not arbitrary floating geometry.
