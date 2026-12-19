@@ -1,3 +1,4 @@
+import {ARENA_CHARGE_CUT,ARENA_MIN_RELOAD} from './arena-rules.js';
 // Match-local, arcade-only pickups. The arena controller owns stepping this state.
 export const ARENA_PICKUP_RADIUS=2.25;
 export const ARENA_PICKUP_KINDS=Object.freeze({
@@ -26,9 +27,12 @@ export function applyArenaPickup(kind,actor,grantGuard){
     return true;
   }
   if(kind==='charge'){
-    if(!Number.isFinite(actor.powerCooldown)||actor.powerCooldown<=.35)return false;
-    // A charge affects this cooldown only; no banked uses or bypass of firing cadence.
-    actor.powerCooldown=Math.max(.35,actor.powerCooldown-.8);
+    if(!Number.isFinite(actor.powerCooldown)||actor.chargePrimed)return false;
+    // Use exactly one charge: shorten the current reload when useful, or
+    // prime the next reload when the car arrives already ready to fire.
+    if(actor.powerCooldown>ARENA_MIN_RELOAD){
+      actor.powerCooldown=Math.max(ARENA_MIN_RELOAD,actor.powerCooldown-ARENA_CHARGE_CUT);
+    }else actor.chargePrimed=true;
     return true;
   }
   // This is deliberately NOT the spawn shield. The rules owner supplies the

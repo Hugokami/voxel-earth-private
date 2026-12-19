@@ -46,7 +46,7 @@ test('Pulse is visible immediately but scores only on contact and never targets 
   const m=newMatch();
   at(m,'player',0,0);
   at(m,'one',0,-9);
-  at(m,'two',0,2);
+  at(m,'two',0,3.35);
   assert.equal(useArenaShot(m,'player'),null);
   assert.equal(actor(m,'player').powerCooldown,0);
   stepArena(m,ARENA_SHIELD_SECONDS);
@@ -331,7 +331,7 @@ test('spawn shield still blocks before Guard, and Guard clears at disable and do
 
 test('Guard and spawn shield use packet contact time, not the time of the frame that contains it',()=>{
   function run(protection,left,frames){
-    const m=ready(),p=at(m,'one',0,-2.2);
+    const m=ready(),p=at(m,'one',0,-2.2,Math.PI/2);
     const attacker=at(m,'player',0,0);
     p.health=25;
     p[protection]=left;
@@ -371,4 +371,43 @@ test('fan crossing uses its own contact time when an Arena protection timer expi
     assert.equal(events[1].energy,26);
     assert.equal(attacker.score,0);
   }
+});
+
+test('angled visible ends count before the chassis center but side misses stay misses',()=>{
+  const front=ready(),side=ready();
+  for(const m of [front,side])at(m,'player',0,0);
+  at(front,'one',0,-6,0);
+  at(side,'one',0,-6,Math.PI/2);
+  useArenaShot(front,'player');useArenaShot(side,'player');
+  stepArena(front,.124);stepArena(side,.124);
+  assert.equal(actor(front,'one').health,75);
+  assert.equal(actor(side,'one').health,100);
+  stepArena(side,.1);
+  assert.equal(actor(side,'one').health,75);
+  const screened=ready();
+  at(screened,'player',0,0);
+  at(screened,'one',0,-6,0);
+  const wall=(a,b)=>Math.min(a.z,b.z)<=-3&&Math.max(a.z,b.z)>=-3;
+  useArenaShot(screened,'player',{blocked:wall});stepArena(screened,.4);
+  assert.equal(actor(screened,'one').health,100);
+  assert.equal(drainArenaEvents(screened).at(-1).reason,'wall');
+});
+test('primed Quick Charge is spent on one legal launch and clears on disable',()=>{
+  const m=ready(),p=actor(m,'player');
+  p.chargePrimed=true;
+  p.shield=.1;
+  assert.equal(useArenaShot(m,'player'),null);
+  assert.equal(p.chargePrimed,true);
+  stepArena(m,.1);
+  assert.ok(useArenaShot(m,'player'));
+  assert.equal(p.powerCooldown,.35);
+  assert.equal(p.chargePrimed,false);
+  assert.equal(useArenaShot(m,'player'),null);
+  stepArena(m,.35);
+  assert.ok(useArenaShot(m,'player'));
+  assert.equal(p.powerCooldown,ARENA_POWER_KITS.pulse.cooldown);
+  p.chargePrimed=true;
+  disableArenaVehicle(m,'player');
+  stepArena(m,ARENA_RESPAWN_SECONDS);
+  assert.equal(p.chargePrimed,false);
 });

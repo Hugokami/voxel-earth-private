@@ -4829,7 +4829,7 @@ window.addEventListener('keydown', (e) => {
     if(carArena.paused||competitionBlocked())return;
     if(k==='KeyM'){toggleMute();return;}
     if(carArena.locked)return;
-    if(e.code==='KeyF'){e.preventDefault();audio.init();carArena.fire();return;}
+    if(e.code==='KeyF'){e.preventDefault();audio.init();carArena.setFireHeld(true,'keyboard');return;}
     if(k==='KeyV'){state.camFirstPerson=!state.camFirstPerson;updateModeUI();return;}
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyX'].includes(k)&&
       !(k==='Space'&&e.target.closest?.('button'))){e.preventDefault();keys[k]=true;}
@@ -4913,9 +4913,13 @@ window.addEventListener('keydown', (e) => {
   if (k === 'KeyM') toggleMute();
   if (k === 'KeyG' && state.gameMode==='creative' && !brMatch?.active && !racingCtrl?.active) { state.flyMode = !state.flyMode; document.getElementById('btn-fly')?.classList.toggle('active', state.flyMode); }
 });
-window.addEventListener('keyup', (e) => { keys[mappedCode(e.code,state.gameMode)] = false; });
+window.addEventListener('keyup', (e) => {
+  keys[mappedCode(e.code,state.gameMode)] = false;
+  if(e.code==='KeyF')carArena?.setFireHeld(false,'keyboard');
+});
 
 function releaseControls() {
+  carArena?.setFireHeld(false);
   if(monitoringCreativeStuck)creativeStuckCue.cancelAttempt();
   brVehicleEntry?.clear();
   for (const k of Object.keys(keys)) keys[k] = false;
@@ -8171,6 +8175,9 @@ if(document.getElementById('car-arena-launch')){
   const {createCarArenaUi}=await import('./car-arena-ui.js');
   carArenaUi=createCarArenaUi({onOpen:openCarArena,onStart:launchCarArena,onPower:()=>{
     if(state.started&&!state.loading&&!blocked()&&carArena?.active){audio.init();carArena.fire();}
+  },onPowerHeld:held=>{
+    if(!held)carArena?.setFireHeld(false,'pointer');
+    else if(state.started&&!state.loading&&!blocked()&&carArena?.active){audio.init();carArena.setFireHeld(true,'pointer');}
   },onPause:pauseCarArena,onResume:resumeCarArena,onRetry:()=>launchCarArena(lastArenaSetup),onMenu:leaveCarArena});
 }
 initLauncher();installLibrary();

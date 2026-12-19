@@ -58,7 +58,7 @@ class Element{
   close(){this.open=false;}
   replaceChildren(...items){this.options=items;this.value='';}
 }
-function setup(){
+function setup(held=false){
   const elements={};
   for(const [,id] of html.matchAll(/id="car-arena-([^"]+)"/g)){assert.ok(!elements[id]);elements[id]=new Element();}
   const events=[],storage=memory(),classes=new Set();
@@ -69,7 +69,7 @@ function setup(){
   const doc={getElementById:key=>elements[key.slice(10)],createElement:()=>new Element(),
     body:{classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name);}}}};
   const note=key=>value=>events.push([key,value??null]);
-  const ui=createCarArenaUi({doc,storage,onOpen:note('open'),onStart:note('start'),onPower:note('power'),
+  const ui=createCarArenaUi({doc,storage,onOpen:note('open'),onStart:note('start'),onPower:note('power'),onPowerHeld:held?note('hold'):undefined,
     onPause:note('pause'),onResume:note('resume'),onRetry:note('retry'),onMenu:note('menu')});
   return {elements,ui,storage,classes,events,kits};
 }
@@ -285,4 +285,29 @@ test('Arena will not submit a locked Phantom and preserves the original index fo
   owned=true;ui.openPicker({cars,activeCar:1,canSelect});
   assert.equal(e.car.options[1].disabled,false);
   e.setup.fire('submit');assert.deepEqual(events.at(-1),['start',{carIndex:1,kit:'pulse'}]);
+});
+
+test('production held Fire supports a second touch, cancels correctly, and does not repeat through a fake click',()=>{
+  const {ui,elements:e,events}=setup(true);
+  ui.showHud();
+  const view={hp:100,maxHp:100,points:0,secondsLeft:100,actionReady:false,cooldownSeconds:.8};
+  ui.update(view);
+  const active={pointerType:'touch',button:0,pointerId:2,isPrimary:false};
+  const down=e.action.fire('pointerdown',active);
+  assert.ok(down.stopped&&down.prevented);
+  e.action.fire('pointerup',{pointerId:7});
+  e.action.fire('click',{detail:1,pointerType:'touch'});
+  e.action.fire('pointercancel',{pointerId:2});
+  e.action.fire('lostpointercapture',{pointerId:2});
+  assert.deepEqual(events,[['hold',true],['hold',false]]);
+  e.action.fire('pointerdown',active);
+  ui.showPause();
+  assert.deepEqual(events.slice(-2),[['hold',true],['hold',false]]);
+  ui.showHud();
+  ui.update({...view,actionReady:true,chargePrimed:true});
+  assert.equal(e['action-state'].textContent,'Charge primed');
+  ui.update({...view,actionReady:true,feedback:{kind:'pad',pickup:'repair'}});
+  assert.match(e.feedback.textContent,/Integrity full.*Repair stays available/);
+  e.action.fire('click',{detail:0});
+  assert.deepEqual(events.at(-1),['power',null]);
 });

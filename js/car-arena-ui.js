@@ -37,7 +37,7 @@ function nonnegative(value,fallback=0){return Number.isFinite(value)?Math.max(0,
 function clockText(seconds){return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
 
 export function createCarArenaUi({
-  onOpen,onStart,onPower,onPause,onResume,onRetry,onMenu,
+  onOpen,onStart,onPower,onPowerHeld,onPause,onResume,onRetry,onMenu,
   doc=globalThis.document,storage=browserStorage()
 }){
   const $=id=>doc.getElementById('car-arena-'+id);
@@ -49,6 +49,7 @@ export function createCarArenaUi({
   const resultTitle=$('result-title'),resultPoints=$('result-points');
   const resultLeader=$('result-leader'),resultLeaderPanel=$('result-leader-panel');
   const bestTitle=$('best-title'),bestEl=$('best'),resultStatus=$('result-status');
+  let firePointer=null;
   let kit='pulse',ready=false,touchTime=-Infinity,lastResultPoints=null;
   let allowCarIndex=()=>false;
 
@@ -64,6 +65,7 @@ export function createCarArenaUi({
     doc.body.classList.toggle('mode-car-arena',name==='hud'||name==='pause'||name==='results');
     dialogs(name==='picker'?picker:name==='pause'?pause:name==='results'?results:null);
     if(name!=='hud'){
+      releaseFirePointer();
       ready=false;
       attr(action,'aria-disabled',true);
       showFeedback(null);
@@ -81,16 +83,32 @@ export function createCarArenaUi({
     const incoming=kind==='incoming',confirmed=kind==='confirmed';
     const direction=incoming&&Object.hasOwn(HIT_DIRECTIONS,event.direction)?HIT_DIRECTIONS[event.direction]:null;
     const pickup=kind==='pickup'&&Object.hasOwn(ARENA_PICKUP_KINDS,event.pickup)?ARENA_PICKUP_KINDS[event.pickup]:null;
+    const fullRepair=kind==='pad'&&event.pickup==='repair';
     const amount=nonnegative(event?.amount);
     const damage=amount?' · −'+amount+' integrity':'';
     text(feedbackEl,incoming?('Hit'+(direction?' from '+direction:'')+damage):
-      confirmed?(event.disabled?'Rival disabled':'Hit confirmed'):pickup?pickup.label+' collected':'');
-    attr(feedbackEl,'data-kind',incoming?'incoming':confirmed?'confirmed':pickup?'pickup':'');
+      confirmed?(event.disabled?'Rival disabled':'Hit confirmed'):pickup?pickup.label+' collected':
+      fullRepair?'Integrity full · Repair stays available':'');
+    attr(feedbackEl,'data-kind',incoming?'incoming':confirmed?'confirmed':pickup?'pickup':fullRepair?'pad':'');
     attr(hpEl,'data-hit',incoming);
   }
   function activate(){if(!hud.hidden&&ready)onPower();}
+  function releaseFirePointer(event){
+    if(firePointer===null||event&&event.pointerId!==firePointer)return;
+    firePointer=null;onPowerHeld?.(false);
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])action.addEventListener(name,releaseFirePointer);
   action.addEventListener('pointerdown',event=>{
     event.stopPropagation();
+    if(onPowerHeld){
+      if(hud.hidden||firePointer!==null||event.button!==0||!Number.isFinite(event.pointerId))return;
+      if(event.pointerType==='touch')event.preventDefault();
+      firePointer=event.pointerId;
+      if(typeof action.setPointerCapture==='function'){
+        try{action.setPointerCapture(event.pointerId);}catch{releaseFirePointer();return;}
+      }
+      onPowerHeld(true);return;
+    }
     if(event.pointerType!=='touch')return;
     event.preventDefault();
     touchTime=event.timeStamp;
@@ -98,6 +116,7 @@ export function createCarArenaUi({
   });
   action.addEventListener('click',event=>{
     event.stopPropagation();
+    if(onPowerHeld){if(event.detail===0)activate();return;}
     if(event.detail!==0&&(event.pointerType==='touch'||(!event.pointerType&&
       (event.sourceCapabilities?.firesTouchEvents??(event.timeStamp-touchTime<700)))))return;
     activate();
@@ -146,7 +165,7 @@ export function createCarArenaUi({
       phase('hud');
       text(actionName,KITS[kit]);
     },
-    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,cooldownSeconds,guardSeconds,feedback,threatWarning}){
+    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,cooldownSeconds,guardSeconds,chargePrimed,feedback,threatWarning}){
       const max=Math.max(1,nonnegative(maxHp,100));
       const health=Math.min(max,nonnegative(hp));
       const time=nonnegative(secondsLeft);
@@ -162,7 +181,7 @@ export function createCarArenaUi({
       ready=Boolean(actionReady)&&!respawning&&!shielded;
       attr(action,'aria-disabled',!ready);
       const cooldown=Number.isFinite(cooldownSeconds)&&cooldownSeconds>0?Math.ceil(cooldownSeconds*10)/10:0;
-      text(actionState,respawning?'Respawning':shielded?'Shielded':ready?'Ready':cooldown?'Reload '+cooldown.toFixed(1)+' s':'Waiting');
+      text(actionState,respawning?'Respawning':shielded?'Shielded':ready?(chargePrimed?'Charge primed':'Ready'):cooldown?'Reload '+cooldown.toFixed(1)+' s':'Waiting');
       showGuard(hud.hidden||respawning?0:guardSeconds);
       showFeedback(hud.hidden?null:feedback);
       text(warning,!hud.hidden&&!respawning&&!shielded&&threatWarning?'Rival preparing to fire':'');

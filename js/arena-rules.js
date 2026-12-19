@@ -7,11 +7,12 @@ export const ARENA_RESPAWN_SECONDS=2.4;
 export const ARENA_SHIELD_SECONDS=1.35;
 export const ARENA_GUARD_SECONDS=3;
 const GUARD_DAMAGE_FACTOR=.70;
+export const ARENA_CHARGE_CUT=.8,ARENA_MIN_RELOAD=.35;
 export const ARENA_SPAWN_CLEARANCE=4.25;
 export const ARENA_SLOT_SPACING=9;
 
 export const ARENA_MAX_EFFECTS=18;
-const EVENT_LIMIT=96, STEP=.05, CAR_RADIUS=1.35;
+const EVENT_LIMIT=96, STEP=.05, CAR_RADIUS=1.35, CAR_END_SPACING=1.05,CAR_END_RADIUS=1.05;
 
 const kit=(name,description,range,minDot,radius,speed,energy,cooldown,push=0,slow=0,maxTargets=1)=>Object.freeze({
   name,description,range,minDot,radius,speed,energy,cooldown,push,slow,maxTargets
@@ -51,7 +52,7 @@ function respawnActor(match,actor) {
   const slot=pickSlot(match,actor);
   if(!slot)return false;
   Object.assign(actor,slot,{active:true,health:ARENA_MAX_HEALTH,respawn:0,
-    shield:ARENA_SHIELD_SECONDS,guard:0,slow:0,powerCooldown:0,spawnRevision:actor.spawnRevision+1});
+    shield:ARENA_SHIELD_SECONDS,guard:0,slow:0,powerCooldown:0,chargePrimed:false,spawnRevision:actor.spawnRevision+1});
   return true;
 }
 
@@ -63,7 +64,7 @@ export function createArenaMatch({roster,spawnSlots,targetScore=ARENA_TARGET_SCO
       throw new TypeError('Arena drivers need unique IDs and a known exclusive kit');
     ids.add(entry.id);
     return {id:entry.id,kit:entry.kit,x:0,z:0,yaw:0,active:false,
-      health:0,maxHealth:ARENA_MAX_HEALTH,shield:0,guard:0,slow:0,powerCooldown:0,respawn:0,score:0,spawnRevision:0};
+      health:0,maxHealth:ARENA_MAX_HEALTH,shield:0,guard:0,slow:0,powerCooldown:0,chargePrimed:false,respawn:0,score:0,spawnRevision:0};
   });
   if(!Array.isArray(spawnSlots)||spawnSlots.length<actors.length||!spawnSlots.every(slot=>slot&&pose(slot)))
     throw new TypeError('Arena needs one valid authored slot per driver');
@@ -88,7 +89,7 @@ function finish(match,winner,reason) {
 function disable(match,target,creditId) {
   if(match.phase!=='active'||!target?.active)return false;
   if(creditId!=null&&target.shield>0)return false;
-  Object.assign(target,{active:false,health:0,respawn:ARENA_RESPAWN_SECONDS,shield:0,guard:0,slow:0,powerCooldown:0});
+  Object.assign(target,{active:false,health:0,respawn:ARENA_RESPAWN_SECONDS,shield:0,guard:0,slow:0,powerCooldown:0,chargePrimed:false});
   const scorer=creditId==null?null:actorFor(match,creditId);
   if(scorer?.active&&scorer!==target){
     scorer.score++;
@@ -150,8 +151,8 @@ export function drainArenaEvents(match){
 }
 
 // First touch between a short game sprite segment and a simplified car circle.
-function spriteEntry(from,to,target,radius){
-  const x=target.x-from.x,z=target.z-from.z,dx=to.x-from.x,dz=to.z-from.z;
+function spriteEntry(from,to,tx,tz,radius){
+  const x=tx-from.x,z=tz-from.z,dx=to.x-from.x,dz=to.z-from.z;
   if(x*x+z*z<=radius*radius)return 0;
   const len=dx*dx+dz*dz;
   if(len<=EPSILON)return null;
@@ -162,6 +163,18 @@ function spriteEntry(from,to,target,radius){
   return at>=0&&at<=1?at:null;
 }
 
+function carContact(from,to,actor,radius){
+  let early=spriteEntry(from,to,actor.x,actor.z,CAR_RADIUS+radius);
+  if(early===0)return early;
+  // A visible compact car has a nose and tail; preserve the old lateral
+  // contact radius, but don't let a clear shot through those ends.
+  const dx=Math.sin(actor.yaw)*CAR_END_SPACING,dz=Math.cos(actor.yaw)*CAR_END_SPACING;
+  for(const sign of [-1,1]){
+    const t=spriteEntry(from,to,actor.x+dx*sign,actor.z+dz*sign,CAR_END_RADIUS+radius);
+    if(t!==null&&(early===null||t<early))early=t;
+  }
+  return early;
+}
 function firstWall(blocked,from,to){
   if(clearLine(blocked,from,to))return 1;
   let lo=0,hi=1;
@@ -191,7 +204,7 @@ function movePacket(match,effect,power,distance,blocked,expiring){
   let target=null,entry=Infinity;
   for(const other of match.actors){
     if(other.id===effect.actorId||!other.active||!pose(other))continue;
-    const t=spriteEntry(from,to,other,CAR_RADIUS+effect.radius);
+    const t=carContact(from,to,other,effect.radius);
     if(t!==null&&t<entry&&(wall===1||t<wall)&&clearLine(blocked,from,other)){
       entry=t;target=other;
     }
@@ -288,7 +301,8 @@ export function useArenaShot(match,actorId,{blocked}={}){
      !actor?.active||actor.shield>0||actor.powerCooldown>0||!pose(actor))return null;
   const power=ARENA_POWER_KITS[actor.kit];
   if(!power)return null;
-  actor.powerCooldown=power.cooldown;
+  actor.powerCooldown=actor.chargePrimed?Math.max(ARENA_MIN_RELOAD,power.cooldown-ARENA_CHARGE_CUT):power.cooldown;
+  actor.chargePrimed=false;
   const {x,z,yaw}=actor;
   const effect={id:match.effectSequence++,actorId,kit:actor.kit,x,z,yaw,sourceX:x,sourceZ:z,
     radius:power.radius,minDot:power.minDot,dx:-Math.sin(yaw),dz:-Math.cos(yaw),revision:actor.spawnRevision,

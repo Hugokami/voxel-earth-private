@@ -232,3 +232,61 @@ test('Arena combat clarity shows ready lane and real rival windup, clears on coo
   assert.equal(lane(),undefined);
   assert.equal(warning(),undefined);
 });
+
+test('actual rivals warn and hit the real player spawn without a parked target fixture',()=>{
+  const {ctrl,car,updates}=fixture();
+  ctrl.start(car,'pulse');
+  let warned=false,damaged=false;
+  for(let i=0;i<375;i++){
+    ctrl.tick(.04);
+    warned ||= updates.at(-1).threatWarning;
+    if(ctrl.player.health<100){
+      damaged=true;
+      assert.equal(updates.at(-1).feedback?.kind,'incoming');
+      break;
+    }
+  }
+  assert.equal(warned,true);
+  assert.equal(damaged,true);
+  assert.equal(car.hp,380);
+  ctrl.stop();
+});
+test('physical Fire sources repeat only at normal cadence and stop on release and pause',()=>{
+  const {ctrl,car}=fixture({...map,aiNodes:[]});
+  ctrl.start(car,'pulse');
+  assert.equal(ctrl.setFireHeld(true,'keyboard'),false,'held during spawn shielding');
+  step(ctrl,1.36);
+  assert.equal(ctrl.match.effectSequence,2,'valid once spawn shielding ended');
+  assert.equal(ctrl.setFireHeld(true,'pointer'),false);
+  ctrl.setFireHeld(false,'keyboard');
+  step(ctrl,.92);
+  assert.equal(ctrl.match.effectSequence,2);
+  step(ctrl,.08);
+  assert.equal(ctrl.match.effectSequence,3,'separate pointer stays held and observes regular cooldown');
+  ctrl.setFireHeld(false,'pointer');
+  step(ctrl,1.3);
+  assert.equal(ctrl.match.effectSequence,3,'releasing final source stops all repeats');
+  ctrl.setFireHeld(true,'pointer');
+  assert.equal(ctrl.match.effectSequence,4);
+  ctrl.setPaused(true);
+  step(ctrl,1.3);
+  ctrl.setPaused(false);
+  step(ctrl,1.3);
+  assert.equal(ctrl.match.effectSequence,4,'resume never inherits the pre-pause hold');
+  ctrl.stop();
+});
+test('touching full Repair explains why it stays and ready Quick Charge primes',()=>{
+  const {ctrl,car,updates}=fixture({...map,aiNodes:[]});
+  ctrl.start(car,'pulse');
+  rules.stepArena(ctrl.match,2);
+  const repair=ctrl.pickups.find(p=>p.kind==='repair'),charge=ctrl.pickups.find(p=>p.kind==='charge');
+  placePlayer(ctrl,car,repair.x,repair.z);
+  ctrl.tick(.04);
+  assert.deepEqual(updates.at(-1).feedback,{kind:'pad',pickup:'repair'});
+  assert.equal(repair.active,true);
+  placePlayer(ctrl,car,charge.x,charge.z);
+  ctrl.tick(.04);
+  assert.equal(charge.active,false);
+  assert.equal(updates.at(-1).chargePrimed,true);
+  ctrl.stop();
+});

@@ -43,14 +43,19 @@ test('an ineffective contender does not spend the pad; respawn and ties do not d
   assert.equal(p.remaining,22);
   assert.equal(createArenaPickups()[0].active,true,'rematch gets fresh pads');
 });
-test('Repair clamps; Quick Charge cannot bank, bypass cooldown, or revive',()=>{
+test('Repair clamps; Quick Charge primes one shorter reload without bypassing the floor or reviving',()=>{
   const a=car('player',ARENA_PICKUP_PADS[0],{health:97,powerCooldown:.65});
   assert.equal(applyArenaPickup('repair',a),true);
   assert.equal(a.health,100);
   assert.equal(applyArenaPickup('repair',a),false);
   assert.equal(applyArenaPickup('charge',a),true);
   assert.equal(a.powerCooldown,.35);
+  // At the ready end, collect once for the next reload, not another current cut.
+  assert.equal(applyArenaPickup('charge',a),true);
+  assert.equal(a.chargePrimed,true);
   assert.equal(applyArenaPickup('charge',a),false);
+  assert.equal(a.powerCooldown,.35);
+  a.chargePrimed=false;
   a.powerCooldown=3;
   assert.equal(applyArenaPickup('charge',a),true);
   assert.equal(a.powerCooldown,2.2);
