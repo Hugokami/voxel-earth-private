@@ -30,6 +30,8 @@ const carArenaProof=route==='clean'&&process.env.VOXEL_CAR_ARENA_PROOF==='1'&&!p
 const arenaPortrait=process.env.VOXEL_CAR_ARENA_PORTRAIT==='1';
 const touchPortrait=process.env.VOXEL_TOUCH_PORTRAIT==='1';
 const portrait=arenaPortrait||touchPortrait;
+const clarityOnly=process.env.VOXEL_CAR_ARENA_CLARITY==='1';
+if(clarityOnly&&!carArenaProof)throw Error('Arena clarity requires a local clean Arena proof');
 if(process.env.VOXEL_CAR_ARENA_PROOF==='1'&&(!carArenaProof||courseProof||cinderProof||process.env.VOXEL_BR_PERF==='1'||process.env.VOXEL_RACE_PACING==='1'||process.env.VOXEL_BR_EDGE_FIXTURE||process.env.VOXEL_BR_SPAWN_FIXTURE))throw Error('Car Arena proof must be an exclusive local clean run');
 if(arenaPortrait&&(!carArenaProof||!touch))throw Error('Arena portrait requires a local touch proof');
 if(touchPortrait&&(!touch||!['clean','neighborhood'].includes(route)||process.env.VOXEL_PREVIEW))throw Error('Portrait requires a local clean or neighborhood touch run');
@@ -371,7 +373,7 @@ try{
       await verifyRacingBrInteractionAbsent(ctx);
       result={folder,vehicle,door,creative,racing:true,fixturePlacement:true};
     }else if(carArenaProof){
-      result={folder,...await proveCarArena({call,evaluate,wait,press,shot,waitFor,touch,view,navigate})};
+      result={folder,...await proveCarArena({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,clarityOnly})};
     }else if(cinderProof){
       result={folder,...await proveCinder({call,evaluate,wait,press,shot,waitFor,touch})};
     }else if(courseProof){

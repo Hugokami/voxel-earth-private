@@ -2,7 +2,7 @@
 const expect=(ok,label,detail)=>{if(!ok)throw Error(label+': '+JSON.stringify(detail));};
 const ref=id=>'document.getElementById('+JSON.stringify(id)+')';
 
-export async function proveCarArena({call,evaluate,wait,press,shot,waitFor,touch,view}){
+export async function proveCarArena({call,evaluate,wait,press,shot,waitFor,touch,view,clarityOnly=false}){
   const get=()=>evaluate('window.carArenaProof.snapshot()');
   const visible=id=>`(()=>{const n=${ref(id)};if(!n)return false;const r=n.getBoundingClientRect(),x=(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2,y=(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2;return r.width>0&&r.height>0&&n.contains(document.elementFromPoint(x,y));})()`;
   async function tap(id){
@@ -29,6 +29,8 @@ export async function proveCarArena({call,evaluate,wait,press,shot,waitFor,touch
       await key('keyDown','f','KeyF',70);await wait(60);await key('keyUp','f','KeyF',70);
       return armed;
     }
+    const armed=await evaluate('window.carArenaProof.primeDisable()');
+    await waitFor(ref('car-arena-action')+`.getAttribute('aria-disabled')==='false'`);
     const controls=await evaluate(`(()=>{const r=${ref('touch-joy')}.getBoundingClientRect(),a=${ref('car-arena-action')}.getBoundingClientRect();
       return {stick:{x:r.x+r.width/2,y:r.y+r.height/2,id:1},dy:r.height*.3,power:{x:a.x+a.width/2,y:a.y+a.height/2,id:2}};})()`);
     const {stick,dy,power}=controls, held={...stick,y:stick.y-dy};
@@ -36,8 +38,7 @@ export async function proveCarArena({call,evaluate,wait,press,shot,waitFor,touch
     await event('touchStart',[stick]);
     try{
       await event('touchMove',[held]);await wait(180);
-      const before=await get(),armed=await evaluate('window.carArenaProof.primeDisable()');
-      await waitFor(ref('car-arena-action')+`.getAttribute('aria-disabled')==='false'`);
+      const before=await get();
       await event('touchStart',[held,power]);
       await wait(180);
       const after=await get();
@@ -86,12 +87,41 @@ export async function proveCarArena({call,evaluate,wait,press,shot,waitFor,touch
     return {racing:'fresh launcher via Arena menu',br:'fresh launcher via Racing pause'};
   }
   await waitFor('typeof window.carArenaProof?.snapshot==="function"');
+  if(clarityOnly)return proveClarity({evaluate,waitFor,tap,tapSelector,key,shot,touch});
   return runArenaLifecycle({call,evaluate,wait,waitFor,tap,tapSelector,key,shot,get,drive,checkOtherModes,freshMenu,trigger,view});
 }
 
 
-const protectedRecords='Object.fromEntries(Object.keys(localStorage).filter(k=>/^ve_(pace_|ghost_|race_signature_|challenges_|challenge_workshop|cup|wallet)/.test(k)).sort().map(k=>[k,localStorage.getItem(k)]))';
-const arenaRecord='localStorage.getItem("ve_car_arena_v1")';
+async function proveClarity({evaluate,waitFor,tap,tapSelector,key,shot,touch}){
+  const p='window.carArenaProof',s=p+'.clarityState()';
+  await tap('car-arena-launch');
+  await tapSelector('#car-arena-power label[data-kit="pulse"]');
+  await tap('car-arena-start');
+  await waitFor(p+'.snapshot().playing');
+  await evaluate(p+'.observeClarity()');
+  await evaluate(p+'.poseForClarity(false)');
+  await waitFor(s+'.ready&&'+s+'.lane&&'+s+'.laneDraws>0');
+  await shot('arena-forward-lane-ready');
+  await tap('car-arena-pause-btn');
+  await waitFor(p+'.snapshot().paused&& !'+s+'.lane&&'+s+'.windup===0');
+  await tap('car-arena-resume');
+  await waitFor(s+'.ready&&'+s+'.lane');
+  if(touch)await tap('car-arena-action');
+  else{await key('keyDown','f','KeyF',70);await key('keyUp','f','KeyF',70);}
+  await waitFor(s+'.cooldown>0&&!'+s+'.ready&&!'+s+'.lane',12);
+  await shot('arena-lane-hidden-on-fire');
+  await evaluate(p+'.poseForClarity(true)');
+  // Read a latch set by a true renderer draw rather than polling for a brief current warning.
+  await waitFor(s+'.warningDraws>0&&'+s+'.warningTextDraws>0',36);
+  const proof=await evaluate(s);
+  await tap('car-arena-pause-btn');
+  await waitFor(p+'.snapshot().paused&& !'+s+'.lane&&'+s+'.windup===0');
+  return {fixture:'Scripted starting positions only; live Fire, controller windup and world mesh draws',
+    laneDraws:proof.laneDraws,warningDraws:proof.warningDraws,warningTextDraws:proof.warningTextDraws,pauseAndCooldownHide:true};
+}
+
+const protectedRecords='Object.fromEntries(Object.keys(localStorage).filter(k=>/^ve_(pace_|ghost_|race_signature_|challenges_|challenge_workshop|cup|wallet|car_arena_v1$|br_progress$)/.test(k)).sort().map(k=>[k,localStorage.getItem(k)]))';
+const arenaRecord='localStorage.getItem("ve_car_arena_arcade_v1")';
 const viewport='({width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth})';
 const modeSelector='car-arena-launch';
 
@@ -107,6 +137,8 @@ async function runArenaLifecycle({evaluate,wait,waitFor,tap,tapSelector,key,shot
     save.career.walletOwned=['dockrunner'];
     save.career.walletStyles={car:'dockrunner'};
     localStorage.setItem('ve_challenges_v1',JSON.stringify(save));
+    localStorage.setItem('ve_car_arena_v1',JSON.stringify({version:1,bests:{pulse:8,arc:6}}));
+    localStorage.setItem('ve_br_progress',JSON.stringify({testSentinel:7}));
     localStorage.setItem(paceKey('apex_gp','buggy','Grand Prix',0),JSON.stringify([9,18,27,36,45,54,63,72,81,90]));
     career(localStorage).load();
   })()`);
@@ -116,14 +148,14 @@ async function runArenaLifecycle({evaluate,wait,waitFor,tap,tapSelector,key,shot
   await waitFor(`!!${ref('car-arena-start')} && ${ref('car-arena-start')}.getBoundingClientRect().width>0`);
   const dimensions=await evaluate(viewport);
   expect(dimensions.width===view.width&&dimensions.scroll<=view.width+1,'Viewport clips or horizontally overflows',dimensions);
-  await tapSelector('#car-arena-power label[data-kit="arc"]');
-  set(await evaluate('document.querySelector("#car-arena-power input[value=arc]").checked'),'Arena kit was not selected by trusted input');
+  await tapSelector('#car-arena-power label[data-kit="pulse"]');
+  set(await evaluate('document.querySelector("#car-arena-power input[value=pulse]").checked'),'Arena kit was not selected by trusted input');
   await shot('arena-picker');
   await tap('car-arena-start');
   await waitFor('window.carArenaProof.snapshot().playing');
   const live=await get();
   expect(live.player==='player'&&live.rivals.length>0&&new Set([live.player,...live.rivals]).size===live.rivals.length+1&&live.vehicles===live.rivals.length+1,'One live car per participant',live);
-  equal(live.kit,'arc','Selected Arena kit reached match');
+  equal(live.kit,'pulse','Selected Arena kit reached match');
   await shot('arena-active');
   const motion=await drive();
 
@@ -166,7 +198,7 @@ async function runArenaLifecycle({evaluate,wait,waitFor,tap,tapSelector,key,shot
   expect(!(await get()).active,'Arena still running in fresh launcher',await get());
   const modeReturn=await checkOtherModes();
   equal(await evaluate(protectedRecords),firstRecords,'Arena / old-mode switch mutated Racing, BR, or Wallet records');
-  return {scenario:'Scripted near-disable positioning and late timer; trusted start, acceleration, kit input, pause, resume, rematch and mode selection',dimensions,motion,twoTouchMovement:armed.twoTouchMovement??null,disabled,respawn,score:finish.score,modeReturn};
+  return {scenario:'Scripted stationary near-disable target and late timer; trusted start, acceleration, Fire, pause, resume, rematch and mode selection',dimensions,motion,twoTouchMovement:armed.twoTouchMovement??null,disabled,respawn,score:finish.score,modeReturn};
 }
 
 
@@ -187,25 +219,74 @@ function installCarArenaProbe(getArena){
     const generation=r.spawnRevision-initialRevision;
     return {id:r.id,disabled:!r.active,hp:r.health,generation,nearest,authored,shield:r.shield};
   }
+
+  let clarityLog=null;
+  function observeClarity(){
+    const lane=scene.getObjectByName('Arena forward lane'),warning=scene.getObjectByName('Arena rival windup');
+    if(!lane||!warning)throw Error('Arena clarity scene nodes not mounted');
+    clarityLog={laneDraws:0,warningDraws:0,warningTextDraws:0};
+    lane.onAfterRender=()=>{if(clarityLog&&lane.visible)clarityLog.laneDraws++;};
+    const matrix=new THREE.Matrix4(),point=new THREE.Vector3();
+    warning.onAfterRender=(_renderer,_scene,camera)=>{
+      if(!clarityLog||!warning.visible||warning.count<1)return;
+      for(let i=0;i<warning.count;i++){
+        warning.getMatrixAt(i,matrix);
+        point.setFromMatrixPosition(matrix).applyMatrix4(warning.matrixWorld).project(camera);
+        if(Math.abs(point.x)>1||Math.abs(point.y)>1||Math.abs(point.z)>1)continue;
+        clarityLog.warningDraws++;
+        break;
+      }
+      const el=document.getElementById('car-arena-warning'),r=el?.getBoundingClientRect();
+      if(r?.width>0&&r.height>0&&/rival preparing to fire/i.test(el.textContent)&&el.getAttribute('role')==='status'&&clarityLog.warningDraws>0)
+        clarityLog.warningTextDraws++;
+    };
+    return true;
+  }
+  function clarityState(){
+    const a=getArena(),lane=scene.getObjectByName('Arena forward lane'),warning=scene.getObjectByName('Arena rival windup');
+    return {lane:!!lane?.visible,windup:warning?.count??0,ready:document.getElementById('car-arena-action')?.getAttribute('aria-disabled')==='false',
+      cooldown:a?.player?.powerCooldown??0,clocks:a?.match?.elapsed??0,...clarityLog};
+  }
+  function poseForClarity(withRival){
+    const a=getArena(),p=a.player,c=vehicles.car;
+    if(!a.active||a.paused||p.kit!=='pulse')throw Error('Clarity fixture needs active Pulse match');
+    const {x,z,yaw}=a.map.spawnSlots[0];
+    Object.assign(p,{x,z,yaw,shield:0,powerCooldown:0});
+    c.pos.set(x,a.map.driveY+.025,z);c.yaw=c.travelYaw=yaw;c.speed=c.steer=0;
+    state.camFirstPerson=false;state.orbitYaw=yaw;
+    for(const b of a.rivals)Object.assign(b,{active:false,respawn:100});
+    if(withRival){
+      // Real AI intent and windup still run on the stock clear road. No fabricated threats.
+      const b=a.rivals[0], bx=x-Math.sin(yaw)*11,bz=z-Math.cos(yaw)*11;
+      if(a.map.powerBlocked({x:bx,z:bz},p))throw Error('Authored clarity lane blocked');
+      Object.assign(b,{x:bx,z:bz,yaw:yaw+Math.PI,active:true,shield:0,powerCooldown:0,respawn:0,slow:0});
+    }
+    return true;
+  }
   window.carArenaProof={
+    observeClarity,clarityState,poseForClarity,
     snapshot,
     primeDisable(){
-      const a=getArena(),p=a.player,r=a.rivals[0];
-      if(!a.active||a.paused||p.kit!=='arc')throw Error('Expected live Arc selection');
-      let candidate=null;
-      for(let i=0;i<12&&!candidate;i++){
-        const yaw=i*Math.PI/6,to={x:p.x+Math.cos(yaw)*5.75,z:p.z+Math.sin(yaw)*5.75,yaw:p.yaw};
-        const end=a.map.resolveDrive(p,to,1.65);
-        if(!end.blocked&&!a.map.powerBlocked(p,to)&&Math.hypot(end.x-to.x,end.z-to.z)<.05)candidate=to;
-      }
-      if(!candidate)throw Error('No clear authored lane next to the player');
-      Object.assign(p,{shield:0,powerCooldown:0});
-      for(const b of a.rivals)if(b!==r)b.shield=Math.max(b.shield,5);
-      Object.assign(r,candidate,{health:6,shield:0,powerCooldown:5,slow:0});
+      const a=getArena(),p=a.player,r=a.rivals[0],c=vehicles.car;
+      if(!a.active||a.paused||p.kit!=='pulse')throw Error('Expected live Pulse selection');
+      const {x,z,yaw}=a.map.spawnSlots[0];
+      const candidate={x:x-Math.sin(yaw)*9,z:z-Math.cos(yaw)*9,yaw};
+      if(a.map.powerBlocked({x,z},candidate)||a.map.resolveDrive({x,z,yaw},candidate,1.65).blocked)
+        throw Error('Pulse fixture must start on an authored clear road');
+      Object.assign(p,{x,z,yaw,shield:0,powerCooldown:0});
+      c.pos.set(x,a.map.driveY+.025,z);c.yaw=c.travelYaw=yaw;c.speed=c.steer=0;state.orbitYaw=yaw;
+      for(const b of a.rivals)if(b!==r)Object.assign(b,{active:false,respawn:100});
+      Object.assign(r,candidate,{active:true,health:6,shield:0,powerCooldown:5,slow:5});
+      // A stationary low-health target keeps this fixture independent of renderer and input timing.
+      // The normal shot/cover/range/scoring/respawn path remains in control.
+      const move=a.map.resolveDrive;
+      a.map.resolveDrive=(from,to,radius)=>from===r&&r.active&&r.spawnRevision===initialRevision?
+        {x:r.x,z:r.z,blocked:true}:move(from,to,radius);
       targetId=r.id;initialRevision=r.spawnRevision;spawn=null;
       cancelAnimationFrame(traceFrame);
       const sample=()=>{
         const now=readTarget();
+        if(now.disabled)a.map.resolveDrive=move;
         if(!now.disabled&&now.generation>0){spawn=now;return;}
         traceFrame=requestAnimationFrame(sample);
       };
