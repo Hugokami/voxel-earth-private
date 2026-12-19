@@ -2,6 +2,7 @@
 import {files,read as localRead,build} from './runtime.mjs';
 import {carArenaProofSource,proveCarArena} from './car-arena-proof.mjs';
 import {proveMobileEconomy} from './economy-mobile-proof.mjs';
+import {economyResultsFixtureSource,economyBrResultsSource,proveEconomyResults} from './economy-results-proof.mjs';
 import {cinderProofSource,proveCinder} from './cinder-isle-proof.mjs';
 import {raceCourseProofSource,proveRaceCourses} from './race-course-proof.mjs';
 import {edgeFixtureSource,verifyBrEdge} from './br-edge-case.mjs';
@@ -65,9 +66,13 @@ const economyProof=process.env.VOXEL_ECONOMY_MOBILE_PROOF==='1';
 if(economyProof&&(route!=='clean'||!touch||!copy||localAudit||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
   throw Error('Economy proof requires an exclusive verified local clean touch run');
+const economyResults=process.env.VOXEL_ECONOMY_RESULTS_PROOF==='1';
+if(economyResults&&(route!=='clean'||touch||!copy||localAudit||economyProof||process.env.VOXEL_PREVIEW||
+  Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
+  throw Error('Economy results require an exclusive verified local clean desktop run');
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
-  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof)return localRead(path);
+  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults)return localRead(path);
   const bytes=readFileSync(join(copy,path));
   if(createHash('sha256').update(bytes).digest('hex')!==files.get(path).sha256)throw Error('Revision mismatch '+path);
   return bytes;
@@ -81,7 +86,11 @@ const server=createServer((req,res)=>{
   res.setHeader('Content-Type',mime[extname(path)]||'application/octet-stream');
   if(route==='clean'||route==='neighborhood'){
     const bytes=read(path);
-    if(localAudit&&path==='/js/main.js'){
+    if(economyResults&&path==='/js/main.js'){
+      res.end(bytes.toString()+'\n'+economyResultsFixtureSource);
+    }else if(economyResults&&path==='/js/br-match.js'){
+      res.end(economyBrResultsSource(bytes.toString()));
+    }else if(localAudit&&path==='/js/main.js'){
       res.end(bytes.toString()+'\n'+localAudit.source);
     }else if(localAudit?.brHudLootFixture&&path==='/js/br-match.js'){
       res.end(localAudit.brHudLootFixture(bytes.toString()));
@@ -359,6 +368,8 @@ try{
     };
     if(localAudit){
       result={folder,...await localAudit.run({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,errors})};
+    }else if(economyResults){
+      result={folder,...await proveEconomyResults({evaluate,waitFor,press,shot,navigate,wait})};
     }else if(economyProof){
       result={folder,...await proveMobileEconomy({call,evaluate,navigate,waitFor,shot,touch,base,verified:true})};
     }else if(brInteractionProof){
