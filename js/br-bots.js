@@ -1,6 +1,8 @@
 import {Extrusion} from './profile-geometry.js';
 import {brMapContains,clampBrArea} from './br-meridian-east.js';
-import {appliedBrMeridianRowhouse,meridianRowhouseDetour,meridianRowhouseLanding} from './meridian-br-rowhouse.js';
+import * as meridianHouses from './meridian-br-rowhouse.js';
+import {createMeridianHouseNav} from './meridian-br-house-nav.js';
+const {appliedBrMeridianRowhouse,meridianRowhouseDetour,meridianRowhouseLanding}=meridianHouses;
 import * as THREE from 'three';
 import { BR_WEAPONS, buildDetailedWeaponMesh } from './gunplay-models.js';
 
@@ -51,7 +53,7 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
   const bots = [];
   const tracers = [], spare=[], trail=new Extrusion(.035,.035,1),delta=new THREE.Vector3();
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 });
-  let mapHalfX = 330, mapHalfZ = 330, eastArea = null, rowhouse=false;
+  let mapHalfX=330,mapHalfZ=330,eastArea=null,rowhouse=false,houseNav=null;
 
   function addTracer(start, end) {
     const dir = delta.subVectors(end, start);
@@ -78,6 +80,7 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
   function spawnMatchBots(count = 29, seed = 1, mapCfg = null, transport = false) {
     clear();
     rowhouse=appliedBrMeridianRowhouse(mapCfg);
+    houseNav=createMeridianHouseNav(meridianHouses.appliedBrMeridianHouses?.(mapCfg),groundY);
     mapHalfX = Math.max(120, (mapCfg?.halfX ?? 420) - 24);
     mapHalfZ = Math.max(120, (mapCfg?.halfZ ?? 420) - 24);
     eastArea=mapCfg?.eastDistrict?{halfX:mapHalfX,halfZ:mapHalfZ,eastDistrict:mapCfg.eastDistrict}:null;
@@ -130,8 +133,9 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
         rig
       });
     }
-    if(rowhouse)for(const bot of bots){
-      const p=meridianRowhouseLanding(bot.landingX,bot.landingZ,bot.landingY,groundY);
+    if(houseNav||rowhouse)for(const bot of bots){
+      const p=houseNav?houseNav.roofLanding(bot.landingX,bot.landingZ,bot.landingY):
+        meridianRowhouseLanding(bot.landingX,bot.landingZ,bot.landingY,groundY);
       if(!p)continue;
       bot.pos.set(p.x,bot.pos.y-bot.landingY+p.y,p.z);
       bot.landingX=bot.wanderX=p.x;bot.landingZ=bot.wanderZ=p.z;bot.landingY=p.y;
@@ -300,9 +304,14 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
       const runner=b.style==='runner',scout=b.style==='scout';
       const curInZone = !zone || !isZoneOutside(zone, b.pos.x, b.pos.z);
       if(rowhouse&&curInZone)b.rowhouseTurn=null;
+      if(houseNav&&curInZone)b.housePlan=null;
+      let neighborhood=null;
       if (zone && !curInZone) {
-        const turn=rowhouse?meridianRowhouseDetour(b.pos.x,b.pos.y,b.pos.z,zone.cur.x,zone.cur.z,b.rowhouseTurn):null;
-        if(rowhouse)b.rowhouseTurn=turn;
+        neighborhood=houseNav?.step(b.pos.x,b.pos.y,b.pos.z,zone.cur.x,zone.cur.z,b.housePlan,dt,b.housePathBlocked)??null;
+        if(houseNav)b.housePlan=neighborhood?.plan??null;
+        const turn=houseNav?neighborhood?.waypoint:
+          rowhouse?meridianRowhouseDetour(b.pos.x,b.pos.y,b.pos.z,zone.cur.x,zone.cur.z,b.rowhouseTurn):null;
+        if(rowhouse&&!houseNav)b.rowhouseTurn=turn;
         const dx = (turn?.x??zone.cur.x) - b.pos.x, dz = (turn?.z??zone.cur.z) - b.pos.z;
         const d = Math.hypot(dx, dz) || 1;
         moveX = dx / d; moveZ = dz / d; spd = 4.2;
@@ -393,9 +402,11 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
         b.cellX=colX;b.cellZ=colZ;b.floor=Math.max(b.sea-.38,groundY(xNext,zNext,b.pos.y));
       }
       if(b.floor-b.pos.y<=1.6&&!interior?.obstructsBot(xNext,b.pos.y,zNext)){
+        if(houseNav)b.housePathBlocked=false;
         b.pos.x=xNext;b.pos.z=zNext;
         b.pos.y+=(b.floor-b.pos.y)*Math.min(1,dt*12);
       }else{
+        if(houseNav)b.housePathBlocked=Boolean(neighborhood?.plan);
         b.strafeDir*=-1;spd=0;
       }
 
