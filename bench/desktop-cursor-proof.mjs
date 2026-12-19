@@ -6,22 +6,34 @@ const assert=(ok,what,value)=>{if(!ok)throw new Error(what+': '+JSON.stringify(v
 function installDesktopCursorProof(){
   if(location.hostname!=='127.0.0.1')throw Error('Desktop cursor proof is loopback only');
   const canvas=renderer.domElement;
+  const lockAttempts=[];
+  const native=canvas.requestPointerLock?.bind(canvas);
+  if(native)canvas.requestPointerLock=(...args)=>{
+    const attempt={focus:document.hasFocus(),active:navigator.userActivation?.isActive,
+      fullscreen:!!document.fullscreenElement,native:true};
+    lockAttempts.push(attempt);
+    let result;
+    try{result=native(...args);}
+    catch(error){attempt.error=error.name+': '+error.message;throw error;}
+    result?.then(()=>{attempt.success=true;},error=>{attempt.error=error.name+': '+error.message;});
+    return result;
+  };
   function get(){
     const n=document.getElementById('desktop-cursor-status');
     return {desktop:!IS_MOBILE,started:state.started&&!state.loading,mode:state.mode,game:state.gameMode,
       canvasLocked:document.pointerLockElement===canvas,anyLocked:!!document.pointerLockElement,
       free:document.body.classList.contains('desktop-cursor-free'),status:n?.innerText?.trim()??null,hold:state.holdBtn,
       blocks:modifiedBlocks.size,recoil:creativeSandbox?.recoil??0,scoped:!!creativeSandbox?.scoped,yaw:state.yaw,pitch:state.pitch,
-      pause:!!document.getElementById('quick-pause-modal')?.classList.contains('open')};
+      pause:!!document.getElementById('quick-pause-modal')?.classList.contains('open'),focus:document.hasFocus(),activation:navigator.userActivation?.isActive,dragging,roadActive:!!roadCombat.active};
   }
   const events=[];
-  for(const name of ['pointerlockchange','keydown','keyup','mousedown','mouseup'])document.addEventListener(name,e=>{
-    if(events.length>=120||(!['pointerlockchange','mousedown','mouseup'].includes(name)&&
+  for(const name of ['pointerlockchange','pointerlockerror','keydown','keyup','mousedown','mouseup'])document.addEventListener(name,e=>{
+    if(events.length>=120||(!['pointerlockchange','pointerlockerror','mousedown','mouseup'].includes(name)&&
        !['ControlLeft','ControlRight','KeyC','Escape'].includes(e.code)))return;
     const entry={name,code:e.code,button:e.button,canvas:e.target===canvas,trusted:e.isTrusted};
     queueMicrotask(()=>events.push({...entry,...get()}));
   },true);
-  window.veDesktopCursorProof={state:get,events:()=>events.slice(),clear:()=>{events.length=0;},spot:()=>{
+  window.veDesktopCursorProof={state:get,attempts:()=>lockAttempts.slice(),events:()=>events.slice(),clear:()=>{events.length=0;},spot:()=>{
     const r=canvas.getBoundingClientRect();
     for(const px of [.5,.42,.58,.33,.67])for(const py of [.45,.55,.38,.62]){
       const x=r.left+px*r.width,y=r.top+py*r.height;
@@ -50,13 +62,15 @@ export async function proveDesktopCursor({call,evaluate,waitFor,wait,shot,touch,
       'return n.contains(document.elementFromPoint(x,y))?{x,y}:null})()');
     assert(at,'Expected visible UI button',sel);await mouse(at.x,at.y);
   }
+  await call('Page.bringToFront');
   await waitFor('typeof '+p+'?.state==="function"');
   await click('#btn-start-creative');await click('#creative-map-open_world');
   await waitFor(s+'.desktop&&'+s+'.started&&'+s+'.game==="creative"&&'+s+'.mode==="foot"',350);
   const center=await evaluate(p+'.spot()');
   assert(center,'No hit-testable renderer canvas in Creative');
   await mouse(center.x,center.y);
-  await waitFor(s+'.canvasLocked',30);
+  try{await waitFor(s+'.canvasLocked',30);}
+  catch(error){throw Error(error.message+' '+JSON.stringify({attempts:await evaluate(p+'.attempts()'),state:await read(),trace:await evaluate(p+'.events()')}));}
   await evaluate(p+'.clear()');
   await ctrlTap();
   await waitFor(s+'.free&&!'+s+'.anyLocked',35);
@@ -79,7 +93,8 @@ export async function proveDesktopCursor({call,evaluate,waitFor,wait,shot,touch,
   const pausedResume=await read();
   assert(!pausedResume.anyLocked,'Resume silently recaptured released cursor',pausedResume);
   await ctrlTap();
-  await waitFor(s+'.canvasLocked&&!'+s+'.free',35);
+  try{await waitFor(s+'.canvasLocked&&!'+s+'.free',35);}
+  catch(error){throw Error(error.message+' '+JSON.stringify({attempts:await evaluate(p+'.attempts()'),state:await read(),trace:await evaluate(p+'.events()')}));}
   await ctrlTap();
   await waitFor(s+'.free&&!'+s+'.anyLocked',35);
   const before=await read(),target=await evaluate(p+'.spot()');
