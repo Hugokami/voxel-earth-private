@@ -70,7 +70,7 @@ test('live personal read notices purchases without writing from HUD checks',t=>{
   assert.deepEqual(writes,[]);
 });
 
-test('real Creative spawn entry refuses locked car and never silently drives a previous model when equip fails',async t=>{
+test('real Creative spawn entry refuses calls outside Creative and never drives a previous model when fitting fails',async t=>{
   const vendor=new URL('./assets/three-r160/build/three.module.js',import.meta.url).href;
   const hooks=registerHooks({resolve(specifier,ctx,next){
     // This route does not spawn performers; avoid its unrelated asset preload without a browser.
@@ -83,20 +83,23 @@ test('real Creative spawn entry refuses locked car and never silently drives a p
   const {createCreativeSandboxController}=await import('./js/creative-sandbox.js');
   const node={addEventListener(){},setAttribute(){},querySelectorAll(){return [];},classList:{toggle(){}}};
   globalThis.document={getElementById:()=>node};t.after(()=>{delete globalThis.document;});
-  const {service}=fixture();const chosen=[],prompts=[];
+  const chosen=[],prompts=[];let creativeAllowed=false,fit=false;
   const vehicle={name:'unchanged',speed:4,mesh:{visible:false},pos:{set(){this.moved=true;}}};
   let parks=0,entered=0;
   const controller=createCreativeSandboxController({vehicles:{car:vehicle},carFleet:cars,planeFleet:[],
-    state:{px:0,pz:0,yaw:0},canSelectCar:car=>canSelectFleetVehicle(car,service.peek().career),
-    equipCarSpec:async i=>{chosen.push(i);return false;},
+    state:{px:0,pz:0,yaw:0},canTestDriveCars:()=>creativeAllowed,
+    equipCarSpec:async i=>{chosen.push(i);return fit;},
     sandboxParking(){parks++;return {x:6,z:4,yaw:0};},groundY:()=>10,
     showPrompt:message=>prompts.push(message),enterMode:()=>{entered++;}});
   assert.equal(await controller.spawnAndEnterVehicle('car',1),false);
-  assert.deepEqual(chosen,[]);assert.equal(parks,0);assert.match(prompts.at(-1),/Buy this car/);
-  assert.ok(service.buyVehicle('porsche911',15000));
+  assert.deepEqual(chosen,[]);assert.equal(parks,0);assert.deepEqual(prompts,[]);
+  creativeAllowed=true;
   assert.equal(await controller.spawnAndEnterVehicle('car',1),false);
   assert.deepEqual(chosen,[1]);assert.equal(parks,1);
   assert.equal(entered,0);assert.equal(vehicle.speed,4);assert.equal(vehicle.pos.moved,undefined);
+  fit=true;
+  assert.equal(await controller.spawnAndEnterVehicle('car',1),true);
+  assert.equal(entered,1);assert.equal(vehicle.speed,0);assert.equal(vehicle.pos.moved,true);
 });
 
 test('Garage marks actual driving disabled and BR continues using its separate five-car field fleet',()=>{

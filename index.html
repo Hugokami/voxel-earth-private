@@ -1264,12 +1264,17 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
     <button id="qp-resume" class="gar-go" type="button">RESUME</button>
     <button id="qp-wallet" class="inv-act" type="button" data-open-wallet aria-haspopup="dialog">Wallet · <span data-wallet-balance>0</span> CR</button>
     <button id="qp-world-inventory" class="inv-act" type="button" hidden>Inventory</button>
+    <button id="qp-test-drive" class="inv-act" type="button" aria-haspopup="dialog" hidden>Free car test drives</button>
     <button id="qp-garage" class="inv-act" type="button" style="padding:10px;">GARAGE &amp; ARMORY</button>
     <button id="qp-settings" class="inv-act" type="button" style="padding:10px;">CONTROLS &amp; AUDIO</button>
     <button id="qp-music" class="inv-act" type="button" style="padding:10px;">MY MUSIC</button>
     <button id="qp-menu" class="inv-act" type="button" style="padding:10px;border-color:#ef4444;color:#fca5a5;">MAIN MENU</button>
   </div>
 </div>
+<dialog id="creative-test-drive-dialog" aria-labelledby="creative-test-drive-title">
+  <header><h2 id="creative-test-drive-title">Creative garage</h2><form method="dialog"><button type="submit" class="inv-act">Close</button></form></header>
+  <div data-car-trials></div>
+</dialog>
 <div id="prompt-banner">PRESS E TO ENTER VEHICLE</div>
 <div id="cmd-bar"><span style="color:#4ADE80;font-weight:700;">&gt;</span><input id="cmd-input" type="text" placeholder="/tp midtown | /time night | /weather rain | /fly" autocomplete="off" spellcheck="false"></div>
 <button id="top-restore" title="Show Top Bar">&#9662; HUD</button>
@@ -1324,6 +1329,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
 </div>
 
 <div id="veh-gauge">
+  <span id="creative-test-drive-badge">CREATIVE TEST DRIVE</span>
   <div class="gauge-head">
     <span id="gauge-lbl">THROTTLE</span>
     <span style="display:flex;align-items:center;"><span id="gauge-val" class="val">0%</span><button id="gauge-trains-btn" type="button">TRAINS &#9662;</button></span>

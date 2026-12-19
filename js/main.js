@@ -49,6 +49,7 @@ import { createBrFrameBudget, createBrPressBuffer } from './br-frame-pacing.js';
 import { stick } from './challenge-rules.js';
 import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
 import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
+import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -1312,7 +1313,8 @@ const driverFleet=()=>{
   const kit=savedCarOwnership();
   return CAR_FLEET.map(spec=>{const name=fleetVehicleLabel(spec,kit);return name===spec.name?spec:{...spec,name};});
 };
-const currentPersonalCarAllowed=()=>visibleFleetCar(CAR_FLEET[activeCarIdx]);
+const CREATIVE_CAR_FLEET=creativeCarOffers(CAR_FLEET);
+const currentPersonalCarAllowed=()=>creativeTrialOffer ? liveCreativeTrial() : visibleFleetCar(CAR_FLEET[activeCarIdx]);
 const PLANE_FLEET = [
   { id: 'viper', rank: 'C', name: 'VIPER-X2 TWIN JET', url: null, targetLen: 11.4, topSpeed: 38, accel: 1.8, turnRate: 0.95, rollRate: 2.4, afterburner: 1.05, statSpd: 50, statAcc: 54, statHan: 60, statNit: 45 },
   { id: 'a10', rank: 'B', name: 'A-10 THUNDERBOLT', url: 'assets/models/a10.glb', yawOffset: Math.PI / 2, targetLen: 12.4, topSpeed: 44, accel: 2.1, turnRate: 1.12, rollRate: 2.7, afterburner: 1.12, statSpd: 62, statAcc: 66, statHan: 70, statNit: 60 },
@@ -1751,7 +1753,7 @@ function loadCachedGLB(url, targetLen, yawOffset = 0, needed = null) {
   if (!url) return Promise.resolve(null);
   if (!modelCache.has(url)) {
     if (IS_MOBILE && modelCache.size >= 4) {
-      const activeUrl=vehicles.car.brVisual?vehicles.car.spec.url:CAR_FLEET[activeCarIdx]?.url;
+      const activeUrl=vehicles.car.spec?.url;
       for (const k of modelCache.keys()) {
         if (k === activeUrl || k.includes('transport_a380') || k.includes('tank_bastion')) continue;
         const oldPromise = modelCache.get(k);
@@ -1800,53 +1802,109 @@ function batchConceptBody(root) {
 let brMatch = null, racingCtrl = null, creativeSandbox = null, wuwaMinimap = null, garageShowroom = null, activeTank = null;
 let carArena=null,carArenaUi=null,arenaLaunching=false,lastArenaSetup=null;
 const phantomPhase=createPhantomPhase();
-async function equipCarSpec(idx, paintHex = null,allowSoloTune=true) {
-  if(!Number.isInteger(idx)||!CAR_FLEET[idx])return false;
-  const index=idx;
-  const stock=CAR_FLEET[index],kit=savedKit();
-  if(!canSelectFleetVehicle(stock,kit))return false;
+let creativeTrialOffer=null, carFitSerial=0, creativeFitGeneration=0;
+function canTestDriveCars(){
+  return state.started&&!state.loading&&!ruralWorld&&state.gameMode==='creative'&&
+    (creativeSandbox?.active||savedWorldPlaying())&&!brLaunchGate.pending&&!brMatch?.active&&
+    !racingCtrl?.active&&!raceLaunching&&!carArena?.active&&!arenaLaunching&&!challenges.active&&!driftRun.active;
+}
+function liveCreativeTrial(){
+  return Boolean(creativeTrialOffer&&vehicles.car.spec?.id===creativeTrialOffer.stock.id&&canTestDriveCars());
+}
+function clearCarModel(c){
+  if(!c.modelNode)return;
+  c.modelNode.traverse(mesh=>{if(mesh.userData.conceptBatch)mesh.geometry.dispose();});
+  c.body.remove(c.modelNode);
+  c.modelNode=null;
+  c.wheels=[];
+}
+function installCarModel(c,m,id,paint){
+  clearCarModel(c);
+  c.fallback.visible=false;
+  c.wheels=[];
+  if(id==='ferrari458'){
+    const bp=m.getObjectByName('body');if(bp)bp.material=matCarPaint;
+    const gp=m.getObjectByName('glass');if(gp)gp.material=matGlass;
+    for(const wn of ['wheel_fl','wheel_fr','wheel_rl','wheel_rr']){
+      const wheel=m.getObjectByName(wn);if(wheel)c.wheels.push(wheel);
+    }
+  }
+  if(id==='phantom'){
+    for(const wn of ['WheelFrontL','WheelFrontR','WheelRearL','WheelRearR']){
+      const wheel=m.getObjectByName(wn);if(wheel)c.wheels.push(wheel);
+    }
+  }else garageShowroom?.applyPaintToObject?.(m,paint);
+  if(id==='conceptx'){
+    batchConceptBody(m);
+    m.traverse(mesh=>{
+      if(mesh.isMesh&&mesh.material?.transmission>0)mesh.userData.thinVehicleGlass=true;
+    });
+  }
+  c.modelNode=m;c.body.add(m);
+}
+function finishCarPhase(){
   if(phantomPhase.busy&&state.started&&!state.loading&&!phantomPhase.stop(vehicles.car.pos,phantomWorld)){
     showPrompt('Phantom is backing out. Change cars when clear.',2);return false;
   }
   phantomPhase.interrupt();
+  return true;
+}
+async function equipCarSpec(idx, paintHex = null,allowSoloTune=true,readOnly=false) {
+  if(!Number.isInteger(idx)||!CAR_FLEET[idx])return false;
+  const index=idx;
+  const stock=CAR_FLEET[index],kit=readOnly?savedCarOwnership():savedKit();
+  if(!canSelectFleetVehicle(stock,kit))return false;
+  if(!finishCarPhase())return false;
+  const fit=++carFitSerial;
   brMatch?.releaseDriverCar();
   activeCarIdx=index;
   const spec=allowSoloTune&&stock.id!=='phantom'&&sandboxSession&&!ruralWorld&&!activeCustomMap?soloVehicleSpec(stock,kit):stock;
   const edition=stock.id==='conceptx'&&kit.vehicleSelected==='eclipse'&&ownsVehicle(kit,'eclipse');
-  const c = vehicles.car;
-  c.spec = spec; c.name = fleetVehicleLabel(stock,kit); c.nitro = spec.nitroCap;
-  try {
-    const m = await loadCachedGLB(spec.url, spec.targetLen || 4.65, spec.yawOffset || 0);
-    if(c.spec!==spec||c.brVisual)return;
-    if (c.modelNode) {
-      c.modelNode.traverse(mesh => {if (mesh.userData.conceptBatch) mesh.geometry.dispose();});
-      c.body.remove(c.modelNode);
-    }
-    c.fallback.visible = false;
-    c.wheels = [];
-    if (spec.id === 'ferrari458') {
-      const bp = m.getObjectByName('body'); if (bp) bp.material = matCarPaint;
-      const gp = m.getObjectByName('glass'); if (gp) gp.material = matGlass;
-      for (const wn of ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']) { const w = m.getObjectByName(wn); if (w) c.wheels.push(w); }
-    }
-    if(spec.id==='phantom'){
-      for(const name of ['WheelFrontL','WheelFrontR','WheelRearL','WheelRearR']){
-        const wheel=m.getObjectByName(name);if(wheel)c.wheels.push(wheel);
-      }
-    }else garageShowroom?.applyPaintToObject?.(m,edition?vehicleCatalog.eclipse.paint:paintHex??getSavedPaintHex());
-    if (spec.id === 'conceptx') {
-      batchConceptBody(m);
-      m.traverse(mesh=>{
-        if(mesh.isMesh&&mesh.material?.transmission>0)mesh.userData.thinVehicleGlass=true;
-      });
-    }
-    c.modelNode = m; c.body.add(m);
-  } catch (err) {
-    console.warn('Car GLB fallback:', err);
-    if(c.spec===spec&&!c.brVisual)c.fallback.visible=true;
+  const c=vehicles.car;
+  if(creativeTrialOffer){creativeTrialOffer=null;clearCarModel(c);c.fallback.visible=true;}
+  c.spec=spec;c.name=fleetVehicleLabel(stock,kit);c.nitro=spec.nitroCap;
+  const current=()=>fit===carFitSerial&&!c.brVisual;
+  try{
+    const m=await loadCachedGLB(spec.url,spec.targetLen||4.65,spec.yawOffset||0,current);
+    if(!m||!current())return false;
+    installCarModel(c,m,spec.id,edition?vehicleCatalog.eclipse.paint:paintHex??getSavedPaintHex());
+  }catch(error){
+    console.warn('Car GLB fallback:',error);
+    if(!current())return false;
+    c.fallback.visible=true;
   }
-  if (state.mode === 'car') updateModeUI();
+  if(state.mode==='car')updateModeUI();
   return true;
+}
+async function equipCreativeTrial(index){
+  const offer=CREATIVE_CAR_FLEET[index];
+  if(!Number.isInteger(index)||!offer||!canTestDriveCars())return false;
+  const fit=++carFitSerial,generation=creativeFitGeneration,c=vehicles.car;
+  const current=()=>fit===carFitSerial&&generation===creativeFitGeneration&&!c.brVisual&&canTestDriveCars();
+  const spec=creativeCarSpec(offer,savedCarOwnership(),sandboxSession&&!activeCustomMap);
+  let model;
+  try{
+    model=await loadCachedGLB(spec.url,spec.targetLen||4.65,spec.yawOffset||0,current);
+  }catch(error){
+    console.warn('Creative test drive model unavailable:',error);
+    if(current())showPrompt('Could not load this car. Try again.',2);
+    return false;
+  }
+  if(!model||!current()||!finishCarPhase())return false;
+  installCarModel(c,model,spec.id,offer.paint??getSavedPaintHex());
+  c.spec=spec;c.name=offer.name;c.nitro=spec.nitroCap;
+  creativeTrialOffer=offer;
+  return true;
+}
+async function restorePersonalCarAfterTrial(){
+  // Invalidate an in-flight Creative model even if it had not reached the driver yet.
+  ++creativeFitGeneration;
+  if(!creativeTrialOffer)return;
+  if(state.mode==='car')enterMode('foot');
+  const kit=savedCarOwnership();
+  phantomPhase.interrupt();
+  document.body.classList.remove('creative-test-drive');
+  await equipCarSpec(Math.max(0,CAR_FLEET.findIndex(x=>x.id===kit.fleet?.car&&canSelectFleetVehicle(x,kit))),null,false,true);
 }
 async function equipPlaneSpec(idx,allowSoloTune=true) {
   activePlaneIdx = ((idx % PLANE_FLEET.length) + PLANE_FLEET.length) % PLANE_FLEET.length;
@@ -2624,6 +2682,7 @@ function updateModeUI() {
   const onTrain = Boolean(riding && riding.train);
   document.body.classList.toggle('in-vehicle', state.mode !== 'foot' || Boolean(riding));
   document.body.classList.toggle('in-car', state.mode === 'car');
+  document.body.classList.toggle('creative-test-drive',state.mode==='car'&&liveCreativeTrial());
   document.body.classList.toggle('in-tank', state.mode === 'tank');
   document.body.classList.toggle('piloting',state.mode==='plane');
   const airborne=state.mode==='plane'||state.mode==='heli';
@@ -2641,8 +2700,9 @@ function updateModeUI() {
   }
   const names = { foot: 'ON FOOT', car: vehicles.car.name || 'FERRARI 458', tank: 'M1X TITAN TANK', plane: vehicles.plane.name || 'VIPER-X2 JET', heli: 'ROTOR-H6', boat: 'MARINER-X' };
   const modeLabel = onTrain ? 'BULLET TRAIN' : (riding ? 'MINECART' : (names[state.mode] || state.mode.toUpperCase()));
-  document.getElementById('hud-mode').textContent = modeLabel;
-  document.getElementById('hint-mode').textContent = modeLabel;
+  const vehicleLabel=state.mode==='car'&&liveCreativeTrial()?modeLabel+' · TEST DRIVE':modeLabel;
+  document.getElementById('hud-mode').textContent = vehicleLabel;
+  document.getElementById('hint-mode').textContent = vehicleLabel;
   document.querySelectorAll('#bottom-bar [data-veh]').forEach(b => b.classList.toggle('active', !riding && b.dataset.veh === state.mode));
   document.getElementById('btn-veh-train')?.classList.toggle('active', onTrain);
   const gTrBtn = document.getElementById('gauge-trains-btn');
@@ -2702,7 +2762,7 @@ function enterMode(newMode, vehObj = null, exitPose=null) {
     state.orbitYaw = vehicles[newMode].yaw;
     state.orbitDist = newMode === 'plane' ? 15.5 : (newMode === 'heli' ? 14 : 9.5);
   }
-  if(newMode!=='foot'&&(creativeSandbox?.active||brMatch?.active)){
+  if(newMode!=='foot'&&(creativeSandbox?.active||brMatch?.active||newMode==='car'&&liveCreativeTrial())){
     const v=newMode==='tank'?activeTank:vehicles[newMode];
     if(v){v.spawn=v.pos.clone();v.spawnYaw=v.yaw;}
   }
@@ -3902,6 +3962,7 @@ function setDrift(enabled) {
   button.setAttribute('aria-pressed',String(enabled));
 }
 function startDrift(course=0) {
+  if(creativeTrialOffer){showPrompt('Timed drift uses your own car, not a Creative test drive.',2);return false;}
   document.body.classList.remove('menu-open');
   toggleInventory(false);
   const car=vehicles.car;
@@ -3969,7 +4030,7 @@ const phantomWorld={
   }
 };
 function phantomDrive(){
-  return phantomMayPhase({id:vehicles.car.spec?.id,driving:state.mode==='car',creative:state.gameMode==='creative',
+  return phantomMayPhase({id:vehicles.car.spec?.id,driving:state.mode==='car',creative:state.gameMode==='creative'&&(!creativeTrialOffer||liveCreativeTrial()),
     otherMode:ruralWorld||brMatch?.active||racingCtrl?.active||raceLaunching||carArena?.active||arenaLaunching||
       challenges.active||driftRun.active});
 }
@@ -3988,7 +4049,7 @@ function updatePhantomHud(available){
 }
 function activatePhantomPhase(){
   if(!state.started||state.loading||state.invOpen||blocked()||document.getElementById('travel-map').open||
-     fieldLife.paused()||survivalWorld.paused()||!phantomDrive()||!visibleFleetCar(vehicles.car.spec))return false;
+     fieldLife.paused()||survivalWorld.paused()||!phantomDrive()||!(creativeTrialOffer?liveCreativeTrial():visibleFleetCar(vehicles.car.spec)))return false;
   if(!phantomPhase.start(vehicles.car.pos,phantomWorld))return false;
   audio.init();audio.playNoteBlock?.(12);
   updatePhantomHud(true);
@@ -4408,7 +4469,7 @@ window.addEventListener('keydown', (e) => {
   if(e.code==='Escape'&&!e.repeat&&document.getElementById('quick-pause-modal')?.classList.contains('open')){
     e.preventDefault();document.getElementById('qp-resume').click();return;
   }
-  if(needs.ended||document.querySelector('.settings-sheet[open]')||((brMatch?.active||racingCtrl?.active||creativeSandbox?.active)&&blocked()))return;
+  if(needs.ended||document.querySelector('.settings-sheet[open],#creative-test-drive-dialog[open]')||((brMatch?.active||racingCtrl?.active||creativeSandbox?.active)&&blocked()))return;
   const k = mappedCode(e.code,state.gameMode);
   if(carArena?.active){
     if(!state.started||state.loading||e.repeat||carArena.ended||document.hidden||e.target.closest?.('input,select,textarea,a'))return;
@@ -5208,6 +5269,7 @@ async function launchBattleRoyale(mapCfg = activeBrMap) {
     activeBrMap=withBrEntryways(withMeridianEast({...(mapCfg||BR_MAPS[0]),...fleetSites[(mapCfg||BR_MAPS[0]).id],brFacade:true}));
     creativeSandbox?.stop();
     showLoader('br','Loading '+activeBrMap.name);
+    await restorePersonalCarAfterTrial();
     const warmCarIndex=quayWarmCarIndex(activeBrMap),meridian=!!activeBrMap.eastDistrict;
     const warmCarRequest=warmCarIndex>=0?optionalWarmModel(()=>_loadBrCarGLB(warmCarIndex),1200,
       ()=>console.info('East Quay parked-car preload timed out')):null;
@@ -5292,6 +5354,7 @@ async function launchCreativeSandbox(mapSpec) {
   creativeSandbox?.stop();
   showLoader('creative', 'Preparing ' + cfg.name);
   try {
+    await restorePersonalCarAfterTrial();
     await activateCustomWorldPack(cfg.packUrl ? cfg : null);
   } catch (error) { return loadFailed(error); }
   document.body.classList.add('mode-creative');
@@ -7375,14 +7438,16 @@ const worldInventoryPause=document.getElementById('qp-world-inventory');
 worldInventoryPause.hidden=!sandboxSession;
 worldInventoryPause.textContent=ruralWorld?'Workshop':'Creative inventory';
 worldInventoryPause.onclick=()=>{_qpModal.classList.remove('open');toggleInventory(true);};
+const testDrivePause=document.getElementById('qp-test-drive');
+testDrivePause.hidden=!sandboxSession||ruralWorld;
+testDrivePause.onclick=()=>{if(canTestDriveCars()){_qpModal.classList.remove('open');creativeSandbox.openCarTrials();}};
 document.getElementById('qp-menu')?.addEventListener('click',async()=>{
   if(sandboxSession&&!saveBlocked&&!needs.ended&&state.started&&!await saveWorldNow(true))return;
   location.assign(location.pathname);
 });
 creativeSandbox = createCreativeSandboxController({
-  scene, audio, state, vehicles, carFleet: CAR_FLEET, planeFleet: PLANE_FLEET,
-  canSelectCar:visibleFleetCar,carLabel:spec=>fleetVehicleLabel(spec,savedCarOwnership()),
-  equipCarSpec, equipPlaneSpec,
+  scene, audio, state, vehicles, carFleet: CREATIVE_CAR_FLEET, planeFleet: PLANE_FLEET,
+  canTestDriveCars,equipCarSpec:equipCreativeTrial,equipPlaneSpec,
   loadTankGLB: () => loadCachedGLB('assets/models/tank_bastion.glb', 7.4, 0),
   groundY: (x,z,floor) => getFloorUnder(x,z,floor??(activeCustomMap ? activeCustomMap.maxY + 12 : 60)),
   interior:roomDetails.physics,raycastDir, explodeAt, spawnParticle, enterMode, showPrompt,

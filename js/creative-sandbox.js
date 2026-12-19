@@ -12,7 +12,7 @@ const WEAPON_IDS = [
 
 export function createCreativeSandboxController({
   scene, audio, state, vehicles, carFleet, planeFleet,
-  equipCarSpec, equipPlaneSpec, loadTankGLB,canSelectCar=()=>true,carLabel=spec=>spec.name,
+  equipCarSpec, equipPlaneSpec, loadTankGLB,canTestDriveCars=()=>false,
   interior,groundY, raycastDir, explodeAt, spawnParticle, enterMode,
   showPrompt, getAimRay, tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
   setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = []
@@ -228,9 +228,7 @@ export function createCreativeSandboxController({
   }
 
   async function spawnAndEnterVehicle(kind, idx = 0) {
-    if(kind==='car'&&(!Number.isInteger(idx)||!carFleet[idx]||!canSelectCar(carFleet[idx]))){
-      showPrompt('Buy this car in the Garage first.',2);return false;
-    }
+    if(kind==='car'&&(!Number.isInteger(idx)||!carFleet[idx]||!canTestDriveCars()))return false;
     let sx = state.px - Math.sin(state.yaw) * 6.5;
     let sz = state.pz - Math.cos(state.yaw) * 6.5;
     let yaw=state.yaw;
@@ -242,14 +240,17 @@ export function createCreativeSandboxController({
     const gy = groundY(sx, sz);
 
     if (kind === 'car') {
-      if(await equipCarSpec(idx)!==true)return false;
+      if(await equipCarSpec(idx)!==true||!canTestDriveCars())return false;
       const c = vehicles.car;
-      c.destroyed = false; c.hp = 1000; c.maxHp = 1000; c.speed = 0;
+      Object.assign(c,{destroyed:false,hp:1000,maxHp:1000,speed:0,steer:0,drift:false,boosting:false});
       c.pos.set(sx, gy + 0.08, sz);
       c.yaw = c.travelYaw = yaw;
       if (c.mesh) c.mesh.visible = true;
-      enterMode('car');
-      showPrompt(`DRIVING ${c.name}`, 1.8);
+      if(enterMode('car')===false)return false;
+      showPrompt(`TEST DRIVE · ${c.name}`, 1.8);
+      setDockOpen(false);
+      document.getElementById('creative-test-drive-dialog')?.close?.();
+      return true;
     } else if (kind === 'plane') {
       await equipPlaneSpec(idx);
       const p = vehicles.plane;
@@ -381,6 +382,40 @@ export function createCreativeSandboxController({
     botsEl.textContent=count+' hostile'+(count===1?'':'s');
   }
 
+  function makeCarTrialGrid(){
+    const section=document.createElement('section');
+    section.className='sb-test-drives';
+    const title=document.createElement('h3');
+    title.textContent='Free car test drives';
+    const note=document.createElement('p');
+    note.textContent='Try any car here. Nothing is bought or equipped in your Garage.';
+    const grid=document.createElement('div');
+    grid.className='sb-grid';
+    carFleet.forEach((offer,index)=>{
+      const button=document.createElement('button');
+      button.type='button';button.className='sb-btn';
+      button.dataset.vehicleId=offer.id;
+      const name=document.createElement('strong'),hint=document.createElement('small');
+      name.textContent=offer.name;
+      hint.textContent=offer.id==='phantom'?offer.rank+' · Phase: Q or touch':offer.rank+' · Test drive';
+      button.append(name,hint);
+      button.onclick=event=>{event.stopPropagation();spawnAndEnterVehicle('car',index);};
+      grid.append(button);
+    });
+    section.append(title,note,grid);
+    return section;
+  }
+
+  function openCarTrials(){
+    if(!canTestDriveCars())return false;
+    const panel=document.getElementById('creative-test-drive-dialog');
+    panel.querySelector('[data-car-trials]').replaceChildren(makeCarTrialGrid());
+    releaseControls?.();
+    if(document.pointerLockElement)document.exitPointerLock();
+    if(!panel.open)panel.showModal();
+    return true;
+  }
+
   function renderDock() {
     const body = document.getElementById('sandbox-dock-body');
     if (!body) return;
@@ -405,13 +440,6 @@ export function createCreativeSandboxController({
       }
       body.append(hdr, grid);
     } else if (activeTab === 'vehicles') {
-      const hdrC = document.createElement('div'); hdrC.className = 'sb-sec'; hdrC.textContent = 'SUPERCARS';
-      const gridC = document.createElement('div'); gridC.className = 'sb-grid';
-      carFleet.forEach((sp,i)=>{
-        const allowed=canSelectCar(sp);
-        const button=makeBtn(sp.rank+' · '+carLabel(sp)+(allowed?'':' · Garage unlock required'),false,()=>spawnAndEnterVehicle('car',i));
-        button.dataset.vehicleId=sp.id;button.disabled=!allowed;gridC.append(button);
-      });
       const hdrA = document.createElement('div'); hdrA.className = 'sb-sec'; hdrA.textContent = 'AIRCRAFT, ARMOR & SEA';
       const gridA = document.createElement('div'); gridA.className = 'sb-grid';
       planeFleet.forEach((sp, i) => gridA.append(makeBtn(`${sp.rank} · ${sp.name}`, false, () => spawnAndEnterVehicle('plane', i))));
@@ -420,7 +448,7 @@ export function createCreativeSandboxController({
         makeBtn('M1X TITAN TANK', false, () => spawnAndEnterVehicle('tank', 0)),
         makeBtn('MARINER-X YACHT', false, () => spawnAndEnterVehicle('boat', 0))
       );
-      body.append(hdrC, gridC, hdrA, gridA);
+      body.append(makeCarTrialGrid(),hdrA,gridA);
     } else if (activeTab === 'world') {
       const hdrM = document.createElement('div'); hdrM.className = 'sb-sec'; hdrM.textContent = 'MOVEMENT, TIME & WEATHER';
       const gridM = document.createElement('div'); gridM.className = 'sb-grid';
@@ -588,6 +616,7 @@ export function createCreativeSandboxController({
     toggleDock: () => setDockOpen(!dockOpen),
     buildActiveWeaponMesh,
     spawnAndEnterVehicle,
+    openCarTrials,
     updateTank,
     getActiveTank: () => sandboxTank,
     getTargetFov: (baseFov, sprinting, carBoost, planeBoost) => {

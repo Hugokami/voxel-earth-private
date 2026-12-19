@@ -1560,3 +1560,19 @@ body:has(:is(#tactical-map-modal,#quick-pause-modal,#br-result-modal).open) #br-
  }
  body.mode-br.pref-left #br-hud #br-loot-strip{left:max(8px,env(safe-area-inset-left));right:auto}
 }
+
+/* Creative-only test-drive surfaces (sandbox dock and saved worlds). */
+.sb-test-drives{display:grid;gap:7px}
+.sb-test-drives h3,.sb-test-drives p,#creative-test-drive-dialog h2{margin:0}
+.sb-test-drives h3{font:800 15px/1.2 var(--hud-face);color:#fff}
+.sb-test-drives p,.sb-test-drives small{color:#c2cfdf;font:600 12px/1.35 var(--hud-face)}
+.sb-test-drives .sb-btn{min-height:44px;display:grid;gap:3px;align-content:center;white-space:normal}
+.sb-test-drives .sb-btn strong{line-height:1.2;overflow-wrap:anywhere}
+.sb-test-drives .sb-btn:hover,.sb-test-drives .sb-btn:focus-visible{border-color:#ffda72}
+#sandbox-dock .sb-test-drives .sb-btn,#qp-test-drive,#creative-test-drive-dialog .inv-act{min-height:44px}
+#creative-test-drive-dialog{box-sizing:border-box;width:min(425px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:14px;color:#fff;background:#0d1d30;border:1px solid #697b92;border-radius:14px}
+#creative-test-drive-dialog::backdrop{background:#030a13b9}
+#creative-test-drive-dialog header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+#creative-test-drive-dialog h2{font-size:18px}
+#creative-test-drive-badge{display:none}
+body.creative-test-drive #creative-test-drive-badge{position:absolute;bottom:calc(100% + 4px);left:0;display:block;padding:3px 7px;border-radius:5px;background:#162942;color:#ffe698;font:800 10px/1.25 var(--hud-face);pointer-events:none}

@@ -87,12 +87,12 @@ test('the actual Phase button and keyboard branch use the gated ability; dismoun
   const vehicle={spec:{id:'phantom'},pos:car(),yaw:0};
   const phase=createPhantomPhase(),prompts=[],exits=[];
   const doc={getElementById:id=>id==='car-phase'?button:{open:false}};
-  let safeInput=true,owned=true;
+  let safeInput=true,owned=true,creativeTrialAllowed=false;
   const context=createContext({createPhantomPhase,phantomPhase:phase,state,vehicles:{car:vehicle},PHANTOM_PHASE,
     phantomMayPhase,document:doc,THREE:{},ruralWorld:false,BR_CAR_FLEET:[],WATER_Y:17,activeCustomMap:null,
     brMatch:null,racingCtrl:null,raceLaunching:false,carArena:null,arenaLaunching:false,neighborhood:null,neighborhoodLoading:false,
     challenges:{active:false},driftRun:{active:false},fieldLife:{paused:()=>false},survivalWorld:{paused:()=>false},
-    visibleFleetCar:()=>owned,blocked:()=>!safeInput,audio:{init(){},playNoteBlock(){}},showPrompt:copy=>prompts.push(copy),
+    creativeTrialOffer:null,liveCreativeTrial:()=>creativeTrialAllowed,visibleFleetCar:()=>owned,blocked:()=>!safeInput,audio:{init(){},playNoteBlock(){}},showPrompt:copy=>prompts.push(copy),
     isSolid:(_,y)=>y===19,boxCollidesWorld:(x,_,z)=>x>2&&x<10&&Math.abs(z)<5,
     enterMode:(...args)=>exits.push(args)});
   const span=(first,last)=>source.slice(source.indexOf(first),source.indexOf(last,source.indexOf(first)));
@@ -115,6 +115,10 @@ test('the actual Phase button and keyboard branch use the gated ability; dismoun
   assert.ok(exits[0][2].y>20&&Math.abs(exits[0][2].z)<.01&&exits[0][2].x<2);
   phase.tickCooldown(PHANTOM_PHASE.cooldown);
   click();assert.equal(phase.state.mode,'active');
+  phase.interrupt();phase.tickCooldown(PHANTOM_PHASE.cooldown);owned=false;
+  context.creativeTrialOffer={id:'phantom'};
+  click();assert.equal(phase.state.mode,'ready','an inactive trial does not grant Phase');
+  creativeTrialAllowed=true;click();assert.equal(phase.state.mode,'active','the native button can Phase without any purchase in a live trial');
 });
 
 test('ownership guards protect all actual pickers and do not add a Phantom to BR drops',()=>{
@@ -130,7 +134,7 @@ test('Race and Arena open the real mixed fleet with reliable locks and stable ca
   const opened={};
   let kit={vehiclesOwned:[],vehicleSelected:'ferrari458'};
   const tracks=[{}],launchRace=()=>{};
-  const context=createContext({PHANTOM_SPEC,canSelectFleetVehicle,fleetVehicleLabel,savedCarOwnership:()=>kit,
+  const context=createContext({PHANTOM_SPEC,creativeCarOffers:()=>[],canSelectFleetVehicle,fleetVehicleLabel,savedCarOwnership:()=>kit,
     sandboxSession:false,arenaLaunching:false,state:{loading:false},carArena:null,lastArenaSetup:null,activeCarIdx:5,
     carArenaUi:{openPicker:opts=>{opened.arena=opts;}},prepareRacing:async()=>tracks,launchRace,
     racePicker:(tracks,cars,activeCar,launch,rules,{canSelect})=>{opened.race={tracks,cars,activeCar,launch,rules,canSelect};}});
