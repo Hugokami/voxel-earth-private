@@ -707,3 +707,30 @@ body.mode-car-arena #touch-actions .t-btn:not(#t-brake){display:none!important}
   .arena-powers{grid-template-columns:1fr}
   .arena-kit span{min-height:44px}
 }
+
+/* Phantom’s one-shot ability lives beside Nitro, without moving the existing pedals. */
+#car-phase[hidden],body:is(.mode-br,.mode-race,.mode-car-arena) #car-phase{display:none!important}
+#car-phase{
+  position:absolute;left:0;bottom:calc(100% + 8px);min-width:46px;min-height:46px;
+  color:#ddd0ff;border-color:#8f77d6;background:#18182a;
+}
+#car-phase::before{
+  content:"";position:absolute;inset:auto 12% 5px;height:2px;background:#b6a0ff;
+  transform:scaleX(var(--phase-meter,1));transform-origin:left;pointer-events:none;
+}
+#car-phase .phase-state{
+  color:#eee6ff;font:700 8px/1 var(--font-mono,monospace);white-space:nowrap;
+  position:relative;z-index:2;margin-bottom:2px;
+}
+#car-phase[data-phase=active]{border-color:#d9c8ff;background:#364671;color:white;box-shadow:0 0 14px #7c78e780}
+#car-phase[data-phase=returning]{border-color:#f0c081;background:#342b42}
+#car-phase[data-phase=cooldown]{border-color:#6c668d;background:#181927}
+#car-phase:focus-visible{outline:2px solid #f1e4ff;outline-offset:2px}
+@media (pointer:coarse){
+  #car-phase{width:56px;height:56px;bottom:calc(100% + 8px)}
+  #car-phase .v-key{display:none}
+  #car-phase svg{width:19px;height:19px}
+}
+@media(prefers-reduced-motion:reduce){
+  #car-phase{transition:none}
+}

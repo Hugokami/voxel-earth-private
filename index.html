@@ -1345,6 +1345,13 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
 <div class="map-key"><span>● Landmark</span><span>■ Train stop</span><span>◆ Job</span><span>● You</span></div><p id="map-status"></p><div class="map-actions"><label>Destination <select id="map-dest"></select></label><button id="map-pin">Set waypoint</button><button id="map-clear">Clear</button></div>
 </dialog>
 <div id="veh-controls" aria-label="Vehicle Controls">
+  <button id="car-phase" class="v-ctrl" type="button" aria-label="Phantom Phase" aria-describedby="phantom-phase-state" aria-keyshortcuts="Q" aria-disabled="false" data-phase="ready" hidden>
+    <span class="v-key" aria-hidden="true">Q</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M10 3L4 12l6 9M14 3l6 9-6 9M3 12h7m4 0h7M12 7v10"/>
+    </svg>
+    <span class="v-ctrl-lbl">PHASE</span><small id="phantom-phase-state" class="phase-state">READY</small>
+  </button>
   <button id="car-nitro" class="v-ctrl" title="Hold Nitro Boost (Shift)">
     <div id="nitro-btn-fill"></div>
     <span class="v-key">SHIFT</span>

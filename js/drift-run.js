@@ -147,5 +147,5 @@ export function createDriftRun(scene,courses,ground,prompt) {
       run.refresh=run.time+.12;
     }
   }
-  return {start,stop,tick,get grip(){return run?[1,1.22,.72][setup]:1;}};
+  return {start,stop,tick,get active(){return Boolean(run);},get grip(){return run?[1,1.22,.72][setup]:1;}};
 }
