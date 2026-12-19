@@ -15,7 +15,8 @@ export function createCreativeSandboxController({
   equipCarSpec, equipPlaneSpec, loadTankGLB,canTestDriveCars=()=>false,
   interior,groundY, raycastDir, explodeAt, spawnParticle, enterMode,
   showPrompt, getAimRay, tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
-  setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = []
+  setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = [],
+  metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true
 }) {
   let active = false;
   let activeMap = null;
@@ -228,6 +229,7 @@ export function createCreativeSandboxController({
   }
 
   async function spawnAndEnterVehicle(kind, idx = 0) {
+    if(!canSpawnVehicles()){showPrompt('Exit the train at a station first.',2);return false;}
     if(kind==='car'&&(!Number.isInteger(idx)||!carFleet[idx]||!canTestDriveCars()))return false;
     let sx = state.px - Math.sin(state.yaw) * 6.5;
     let sz = state.pz - Math.cos(state.yaw) * 6.5;
@@ -240,7 +242,7 @@ export function createCreativeSandboxController({
     const gy = groundY(sx, sz);
 
     if (kind === 'car') {
-      if(await equipCarSpec(idx)!==true||!canTestDriveCars())return false;
+      if(await equipCarSpec(idx)!==true||!canTestDriveCars()||!canSpawnVehicles())return false;
       const c = vehicles.car;
       Object.assign(c,{destroyed:false,hp:1000,maxHp:1000,speed:0,steer:0,drift:false,boosting:false});
       c.pos.set(sx, gy + 0.08, sz);
@@ -253,6 +255,7 @@ export function createCreativeSandboxController({
       return true;
     } else if (kind === 'plane') {
       await equipPlaneSpec(idx);
+      if(!canSpawnVehicles())return false;
       const p = vehicles.plane;
       p.destroyed = false; p.hp = 1000; p.maxHp = 1000; p.speed = 18; p.throttle = 0.65;
       p.pos.set(sx, Math.max(gy+24,(activeMap?.maxY??60)+12,state.py+12), sz);
@@ -448,6 +451,17 @@ export function createCreativeSandboxController({
         makeBtn('M1X TITAN TANK', false, () => spawnAndEnterVehicle('tank', 0)),
         makeBtn('MARINER-X YACHT', false, () => spawnAndEnterVehicle('boat', 0))
       );
+      if(!activeMap&&metroRailEnabled()){
+        const rail=document.createElement('div');rail.className='sb-grid';
+        const train=makeBtn('TRAIN - GO TO STATION', false, () => {
+          if(warpToMetroStation())setDockOpen(false);
+        });
+        train.dataset.vehicleId='metropolis-train';
+        train.setAttribute('aria-describedby','metro-tools-note');
+        const note=document.createElement('p');
+        note.id='metro-tools-note';note.textContent='Go to the nearest platform. Board once the train stops.';
+        rail.append(train);body.append(rail,note);
+      }
       body.append(makeCarTrialGrid(),hdrA,gridA);
     } else if (activeTab === 'world') {
       const hdrM = document.createElement('div'); hdrM.className = 'sb-sec'; hdrM.textContent = 'MOVEMENT, TIME & WEATHER';
@@ -609,6 +623,7 @@ export function createCreativeSandboxController({
     stop,
     update,
     fireActiveWeapon,
+    clearADS:()=>setScopedUI(false),
     toggleADS,
     setScopedUI,
     equipWeapon,

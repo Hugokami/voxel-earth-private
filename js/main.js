@@ -27,6 +27,7 @@ import {createGarageShowroom,getSavedPaintHex} from './garage-showroom.js';
 import {BR_WEAPONS} from './gunplay-models.js';
 import {buildArchitecturalPbrAtlas} from './pbr-atlas.js';
 import {createCreativeSandboxController} from './creative-sandbox.js';
+import {metroStations,safeMetroPlatform,atMetroPlatform,nearestMetroStation,stoppedMetroTrain,nextMetroStation} from './metropolis-rail.js';
 import {createEnvFx,advanceEnvFx} from './env-fx.js';
 import {bakeOutdoorReflections,OUTDOOR_COLOR_OUTPUT} from './outdoor-visuals.js';
 import {slotKey,installLibrary,readBackup,exportWorld} from './world-library.js';
@@ -3724,6 +3725,7 @@ function primaryAction(){
     });
   }
   if (creativeSandbox?.active) {
+    if(riding?.train&&metroRailEnabled())return false;
     creativeSandbox.fireActiveWeapon();
     return;
   }
@@ -4794,6 +4796,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'KeyC' && state.mode === 'foot' && !e.repeat) { triggerSlide(); }
   if(k==='KeyJ'&&state.mode==='car')setDrift(!vehicles.car.drift);
   if (k === 'KeyT' && !brMatch?.active && !racingCtrl?.active) cycleTimeOfDay();
+  if(k==='KeyE'&&useMetroTrainAction())return;
   if (k === 'KeyE' && !racingCtrl?.active) { if(!doorAction.hidden){if(!e.repeat)useDoor();return;} if(creativeSandbox?.active&&openLift())return; if(!brMatch?.active&&!creativeSandbox?.active&&(openLift()||state.mode==='foot'&&survivalWorld.interact()||fieldLife.interact()||leaveRail()||boardExpress()||canEditWorld()&&useWorldBlock(authoringHit())))return; if (state.mode === 'foot') { const nv = findNearestVehicle(); if (nv) enterMode(nv.type, nv); } else requestVehicleExit(); }
   if (k === 'KeyV') { state.camFirstPerson = !state.camFirstPerson; updateModeUI(); }
   if (k === 'KeyM') toggleMute();
@@ -5014,6 +5017,7 @@ brVehicleEntry=createBrVehicleEntry({
   readKey:()=>IS_MOBILE||!doorAction.hidden?'':keyLabel('KeyE','creative')
 });
 document.getElementById('t-act').addEventListener('click', () => {
+  if(useMetroTrainAction())return;
   if(!doorAction.hidden){useDoor();return;}
   if (brMatch?.active) {
     if (brMatch.phase === 'plane') { brMatch.ejectFromPlane(false); return; }
@@ -5629,6 +5633,7 @@ async function launchCreativeSandbox(mapSpec) {
   startExp('foot', () => {
     for(const v of vehicleList)v.mesh.visible=!cfg.packUrl;
     creativeSandbox?.start(cfg.packUrl ? cfg : null);
+    if(cfg.id==='open_world')readyMetroRail();
     resetCreativeRecovery({x:sx,y:sy,z:sz,yaw:state.yaw});
     updateModeUI();
     updateScopeBtnUI();
@@ -6012,7 +6017,8 @@ function updateCamera(dt) {
       camera.lookAt(tx, ty, tz);
       return;
     }
-    camera.position.set(tp.x + Math.cos(rot) * 6.4, tp.y + 1.85, tp.z - Math.sin(rot) * 6.4);
+    if(metroRailEnabled())camera.position.set(tp.x-.6*Math.cos(rot),tp.y+1.58,tp.z+.6*Math.sin(rot));
+    else camera.position.set(tp.x + Math.cos(rot) * 6.4, tp.y + 1.85, tp.z - Math.sin(rot) * 6.4);
     _camEuler.set(state.pitch, state.yaw, state.slideTimer > 0 ? 0.055 : 0, 'YXZ');
     camera.quaternion.setFromEuler(_camEuler);
     return;
@@ -6174,6 +6180,132 @@ function driftEffects(c,dt,active){
 }
 const rollingStock=[];
 let riding=null;
+const metroStopList=metroStations(RAIL_STATIONS,NS_RAIL_STATIONS);
+const metroStatusEl=document.getElementById('metro-train-status');
+const metroActionButton=document.getElementById('metro-train-action');
+const metroStatusText=document.getElementById('metro-train-label');
+let metroPrepared=false,lastMetroLabel='',metroSurfaceCheck=null;
+
+function metroRailEnabled(){
+  return standardEarth&&!activeCustomMap&&creativeSandbox?.active&&state.gameMode==='creative'&&
+    !brMatch?.active&&!racingCtrl?.active&&!carArena?.active;
+}
+function metroRailAvailable(){
+  return metroRailEnabled()&&state.started&&!state.loading&&!state.invOpen&&!blocked()&&
+    !document.getElementById('sandbox-dock').classList.contains('open')&&
+    !document.body.classList.contains('menu-open')&&
+    !document.querySelector('dialog[open],#tactical-map-modal.open,#train-list-modal.open');
+}
+function metroPlatform(station){
+  return safeMetroPlatform(station,isSolid,(x,y,z)=>getBlock(x,y,z)===B.AIR);
+}
+const metroPlayerPose=()=>({x:state.px,y:state.py,z:state.pz});
+function standingMetroStation(){
+  if(state.mode!=='foot'||state.flyMode||riding)return null;
+  const pose=metroPlayerPose();
+  return metroStopList.find(s=>atMetroPlatform(s,pose))??null;
+}
+function stoppedMetroService(station){
+  return rollingStock.find(train=>stoppedMetroTrain(train,station))??null;
+}
+function readyMetroRail(){
+  if(metroPrepared)return;
+  metroPrepared=true;
+  // Seed both central services at their real platforms, so a new sandbox
+  // player can discover the route without first waiting through a full line.
+  for(const [axis,along] of [['x',34],['z',0]]){
+    const t=rollingStock.find(r=>r.train&&r.axis===axis&&r.dir===1);
+    if(!t)continue;
+    t.group.position[axis]=along;
+    t.nextSt=getNextExpressStation(axis,along,1);t.wait=12;t.speed=0;
+  }
+}
+function placeMetroPassenger(pose){
+  releaseControls();
+  state.flyMode=false;state.camFirstPerson=true;
+  Object.assign(state,{px:pose.x,py:pose.y,pz:pose.z,yaw:pose.yaw,pitch:0,vx:0,vy:0,vz:0});
+  stairOffset=0;state.onGround=true;
+  updateModeUI();updateScopeBtnUI();
+}
+function warpToMetroStation(){
+  if(!metroRailEnabled()||!state.started||state.loading||blocked())return false;
+  if(riding?.train){showPrompt('Stay aboard until the next station.',2);return false;}
+  const station=nearestMetroStation(metroStopList,metroPlayerPose());
+  // Do not kick the player out of their vehicle if the platform is obstructed.
+  const pose=station&&metroPlatform(station);
+  if(!pose){showPrompt('This platform is obstructed.',2);return false;}
+  if(state.mode!=='foot')enterMode('foot');
+  if(state.mode!=='foot')return false;
+  riding=null;placeMetroPassenger(pose);
+  showPrompt(station.name+' - wait on the platform to board.',2.6);
+  return true;
+}
+function useMetroTrainAction(){
+  if(!metroRailAvailable())return false;
+  if(riding?.train){
+    const station=metroStopList.find(s=>stoppedMetroTrain(riding,s));
+    const pose=station&&metroPlatform(station);
+    if(!pose){showPrompt(station?'This exit is blocked. Try the next stop.':'Exit when the train stops at a station.',2);return true;}
+    riding=null;placeMetroPassenger(pose);updateMetroTrainHud();
+    showPrompt('Arrived at '+station.name,2);
+    return true;
+  }
+  const station=standingMetroStation(), train=station&&stoppedMetroService(station);
+  if(!train||!metroPlatform(station))return false;
+  releaseControls();
+  if(document.pointerLockElement)document.exitPointerLock();
+  creativeSandbox?.clearADS?.();
+  riding=train;
+  trainCamManual=false;
+  state.camFirstPerson=true;state.orbitYaw=train.group.rotation.y-Math.PI/2+.24;
+  state.yaw=train.group.rotation.y-Math.PI/2+.4;state.pitch=0;
+  state.vx=state.vy=state.vz=0;
+  updateModeUI();updateMetroTrainHud();
+  showPrompt('On board - use V to change view.',2);
+  return true;
+}
+function updateMetroTrainHud(){
+  let station=null,phase='',label='',action='';
+  if(metroRailAvailable()){
+    if(riding?.train){
+      station=metroStopList.find(s=>stoppedMetroTrain(riding,s))??null;
+      if(station){
+        phase='exit';label=station.name;
+        // Revalidate again at click; the display test is only a convenience.
+        if(cachedMetroPlatform(station))action='Exit train';
+        else label+=' - exit obstructed';
+      }else{
+        station=nextMetroStation(riding,metroStopList);
+        phase='riding';label=station?'Next: '+station.name:'On board';
+      }
+    }else if((station=standingMetroStation())){
+      const train=stoppedMetroService(station);
+      phase=train?'boarding':'waiting';
+      label=station.name;
+      if(cachedMetroPlatform(station)){
+        if(train)action='Board train';
+        else label+=' - waiting for train';
+      }else label+=' - platform obstructed';
+    }
+  }
+  if(metroStatusEl.dataset.phase!==phase){
+    metroStatusEl.dataset.phase=phase;metroStatusEl.hidden=!phase;
+  }
+  const stationId=station?.id??'';
+  if(metroStatusEl.dataset.station!==stationId)metroStatusEl.dataset.station=stationId;
+  if(lastMetroLabel!==label){lastMetroLabel=label;metroStatusText.textContent=label;}
+  if(metroActionButton.hidden===!!action)metroActionButton.hidden=!action;
+  if(action&&metroActionButton.textContent!==action)metroActionButton.textContent=action;
+}
+function cachedMetroPlatform(station){
+  const now=performance.now();
+  if(metroSurfaceCheck?.station!==station||now-metroSurfaceCheck.at>180){
+    metroSurfaceCheck={station,at:now,pose:metroPlatform(station)};
+  }
+  return metroSurfaceCheck.pose;
+}
+metroActionButton.addEventListener('pointerdown',event=>event.stopPropagation());
+metroActionButton.addEventListener('click',event=>{event.stopPropagation();useMetroTrainAction();});
 for(const train of standardEarth?[false,true]:[]){
   const group=new THREE.Group(), mat=new THREE.MeshStandardMaterial({color:train?0x0f766e:0x777e83,metalness:0.35,roughness:0.25});
   const dark=new THREE.MeshStandardMaterial({color:0x1e242b,metalness:0.4,roughness:0.55});
@@ -6334,6 +6466,7 @@ for(const train of standardEarth?[false,true]:[]){
       showPrompt(`SHINKANSEN (${lineTag}) · V=CAM · E=EXIT`, 3);
     }
     const boardTrain = () => {
+      if(metroRailEnabled()){warpToMetroStation();return;}
       const trains = rollingStock.filter(r => r.train);
       let chosen = trains[0];
       if (riding && riding.train) {
@@ -6367,11 +6500,12 @@ for(const train of standardEarth?[false,true]:[]){
             <div class="train-name">SHINKANSEN #${idx + 1} · ${axis === 'x' ? 'E–W' : 'N–S'} ${dirName}</div>
             <div class="train-sub">POS: (${Math.round(p.x)}, ${Math.round(p.y)}, ${Math.round(p.z)}) · NEXT: ${nextSt.name} (${distM}M) · ${spdKmh} KM/H</div>
           </div>
-          <span class="train-badge">${isRiding ? 'RIDING' : 'BOARD'}</span>
+          <span class="train-badge">${isRiding ? 'RIDING' : metroRailEnabled()?'GO TO PLATFORM':'BOARD'}</span>
         `;
         row.onclick = () => {
           document.getElementById('train-list-modal').classList.remove('open');
-          boardTrainObj(tr);
+          if(metroRailEnabled())warpToMetroStation();
+          else boardTrainObj(tr);
         };
         grid.appendChild(row);
       });
@@ -6413,6 +6547,7 @@ function boardExpress(){
 }
 function leaveRail(){
   if(!riding)return false;
+  if(riding.train&&metroRailEnabled())return useMetroTrainAction();
   state.pz=riding.group.position.z+1.8;state.vy=0;riding=null;updateModeUI();return true;
 }
 function tickRail(dt){
@@ -6799,6 +6934,7 @@ function animate() {
   }
 
   tickRail(dt);
+  updateMetroTrainHud();
   let curSpeed = 0;
   if(state.started&&state.mode==='foot'&&phantomPhase.state.mode==='cooldown'&&!state.invOpen&&!blocked())phantomPhase.tickCooldown(dt);
   if (state.started && !state.invOpen && !fieldLife.paused()) {
@@ -7726,6 +7862,8 @@ creativeSandbox = createCreativeSandboxController({
   interior:roomDetails.physics,raycastDir, explodeAt, spawnParticle, enterMode, showPrompt,
   getAimRay: getBRAimRay, tracerOrigin, tankViewDirection, sandboxParking, releaseControls,
   openGarage: (tab = 'car') => garageShowroom.open(tab),
+  metroRailEnabled,warpToMetroStation,
+  canSpawnVehicles:()=>!(riding?.train&&metroRailEnabled()),
   setTimeOfDay: (v) => { state.timeOfDay = v; },
   setWeatherMode: (mode) => { climate.mode = mode; showPrompt(`WEATHER: ${mode.toUpperCase()}`, 1.4); },
   onWarpPoint: (x, z, label) => {
