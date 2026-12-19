@@ -45,7 +45,10 @@ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const css=readFileSync(new URL('./launcher.css',import.meta.url),'utf8');
 
 class Element{
-  constructor(){this.listeners={};this.attributes={};this.hidden=false;this.open=false;this.textContent='';}
+  constructor(){
+    this.listeners={};this.attributes={};this.hidden=false;this.open=false;this.textContent='';
+    this.styleValues=new Map();this.style={setProperty:(key,value)=>this.styleValues.set(key,value)};
+  }
   addEventListener(name,fn){this.listeners[name]=fn;}
   fire(name,details={}){
     const event={stopped:false,prevented:false,stopPropagation(){this.stopped=true;},preventDefault(){this.prevented=true;},...details};
@@ -351,4 +354,56 @@ test('Momentum directions yield to combat warnings, hit feedback and spawn shiel
   assert.match(e.feedback.textContent,/behind/);
   ui.update({momentumText:'Momentum',hp:100,shielded:true});
   assert.equal(e.status.textContent,'Spawn shield');
+});
+
+
+test('Arena deck paints bounded real recharge, primed and locked states without activating Fire',()=>{
+  const {ui,elements:e,events}=setup();
+  ui.openPicker({cars:[{name:'Roadster'}],activeCar:0,kit:'pulse'});
+  ui.showHud();
+  const state=options=>{ui.update({hp:99,secondsLeft:50,...options});return [
+    e.action.getAttribute('data-charge'),e.action.styleValues.get('--arena-charge-fill')
+  ];};
+  assert.deepEqual(state({cooldownSeconds:.95}),['reload','0']);
+  assert.deepEqual(state({cooldownSeconds:.36}),['reload','0.6']);
+  assert.deepEqual(state({cooldownSeconds:.1}),['reload','0.9']);
+  assert.deepEqual(state({actionReady:true,chargePrimed:true}),['primed','1']);
+  assert.deepEqual(state({charging:true,cooldownSeconds:.37}),['charging','0']);
+  assert.deepEqual(state({cooldownSeconds:900}),['reload','0']);
+  assert.deepEqual(state({actionReady:true,respawnSeconds:2}),['locked','0']);
+  assert.deepEqual(state({actionReady:true}),['ready','1']);
+  ui.showPause();
+  assert.equal(e.action.getAttribute('data-charge'),'locked');
+  assert.equal(e.action.styleValues.get('--arena-charge-fill'),'0');
+  assert.deepEqual(events,[]);
+});
+
+test('Arena deck gives distinct cues for the existing momentum route, burst and spawn shield',()=>{
+  const {ui,elements:e}=setup();
+  ui.showHud();
+  ui.update({momentumText:'Next: East gate'});
+  assert.equal(e.status.getAttribute('data-kind'),'route');
+  assert.equal(e.status.textContent,'Next: East gate');
+  ui.update({momentumText:'Momentum'});
+  assert.equal(e.status.getAttribute('data-kind'),'boost');
+  ui.update({momentumText:'Momentum',shielded:true});
+  assert.equal(e.status.getAttribute('data-kind'),'shield');
+  ui.hide();
+  assert.equal(e.status.getAttribute('data-kind'),'');
+});
+
+test('dedicated Deck styles are loaded, preserve native Arena controls and separate the phone action targets',()=>{
+  const deck=readFileSync(new URL('./car-arena-hud.css',import.meta.url),'utf8');
+  const runtime=readFileSync(new URL('./bench/runtime.mjs',import.meta.url),'utf8');
+  const deployment=readFileSync(new URL('./bench/vercel-build.mjs',import.meta.url),'utf8');
+  assert.match(html,/href="\.\/car-arena-hud.css"/);
+  assert.match(deck,/body\.mode-car-arena #car-arena-hud #car-arena-action \{[\s\S]*?width:124px;max-width:124px;min-width:124px;min-height:68px/);
+  assert.match(deck,/body\.mode-car-arena #touch-actions #t-brake \{[\s\S]*?width:62px;height:50px;min-width:62px;min-height:50px/);
+  assert.match(deck,/right:calc\(var\(--arena-deck-right\) \+ 134px\)/);
+  assert.match(deck,/\(orientation:portrait\)[\s\S]*?bottom:calc\(var\(--arena-deck-base\) \+ 78px\)/);
+  assert.match(deck,/#car-arena-hud #car-arena-action \.arena-recharge i \{[\s\S]*?scaleX\(var\(--arena-charge-fill\)\)/);
+  assert.match(html,/class="arena-recharge" aria-hidden="true"/);
+  assert.match(runtime,/'car-arena-hud\.css'/);
+  assert.match(deployment,/'car-arena-hud\.css'/);
+  assert.doesNotMatch(deck,/#car-nitro|\.mode-br|\.mode-race|\.mode-creative/);
 });

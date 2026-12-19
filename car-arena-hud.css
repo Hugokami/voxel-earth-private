@@ -1,0 +1,161 @@
+/* Car Arena only: utilitarian circuit instrumentation, not BR's touch HUD. */
+body.mode-car-arena {
+  --arena-deck-left:max(12px,env(safe-area-inset-left));
+  --arena-deck-right:max(12px,env(safe-area-inset-right));
+  --arena-deck-top:max(10px,env(safe-area-inset-top));
+  --arena-deck-base:max(14px,env(safe-area-inset-bottom));
+  --arena-deck-ink:#eff6f5;
+  --arena-deck-sub:#aec3c9;
+  --arena-deck-surface:#101e26f0;
+  --arena-deck-line:#69858b;
+  --arena-deck-signal:#9ed6cb;
+  --arena-deck-gold:#ffce83;
+  --arena-deck-danger:#ffaaa0;
+}
+body.mode-car-arena #car-arena-hud {
+  color:var(--arena-deck-ink);
+  --arena-charge-fill:0;
+}
+body.mode-car-arena #car-arena-hud .arena-stats {
+  position:absolute;
+  top:var(--arena-deck-top);left:var(--arena-deck-left);
+  width:min(405px,calc(100vw - var(--arena-deck-left) - var(--arena-deck-right) - 56px));
+  display:grid;
+  grid-template-columns:minmax(0,1.38fr) repeat(3,minmax(0,1fr));
+  align-items:start;gap:5px;
+  padding:5px;box-sizing:border-box;
+  background:var(--arena-deck-surface);
+  border:1px solid var(--arena-deck-line);
+  border-top:2px solid #a9c0c0;
+  border-radius:8px 8px 12px 12px;
+  box-shadow:0 4px 12px #07121959;
+}
+body.mode-car-arena #car-arena-hud .arena-stats>div {
+  display:grid;align-content:start;justify-items:start;
+  gap:2px;min-width:0;min-height:42px;
+  padding:3px 6px 2px;
+  border-left:1px solid #8daeb33f;
+}
+body.mode-car-arena #car-arena-hud .arena-stats>.arena-health {
+  border-left:none;
+}
+body.mode-car-arena #car-arena-hud .arena-stats dt {
+  color:var(--arena-deck-sub);
+  font:700 10px/1.15 system-ui,sans-serif;
+  white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:100%;
+}
+body.mode-car-arena #car-arena-hud .arena-stats dd {
+  color:var(--arena-deck-ink);
+  font:750 clamp(16px,3.2vw,24px)/1 ui-monospace,monospace;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+body.mode-car-arena #car-arena-hud dd#car-arena-hp {
+  font-size:clamp(13px,2.8vw,17px);
+}
+body.mode-car-arena #car-arena-hud dd:is(#car-arena-points,#car-arena-leader) {color:var(--arena-deck-signal)}
+body.mode-car-arena #car-arena-hud dd#car-arena-time[data-low=true] {color:var(--arena-deck-gold)}
+body.mode-car-arena #car-arena-hud dd#car-arena-hp:is([data-low=true],[data-hit=true]) {color:var(--arena-deck-danger)}
+body.mode-car-arena #car-arena-hud #car-arena-meter {
+  margin:0;width:100%;height:6px;min-width:0;
+}
+body.mode-car-arena #car-arena-hud #car-arena-meter::-webkit-meter-bar {background:#314047}
+body.mode-car-arena #car-arena-hud #car-arena-meter::-webkit-meter-optimum-value {background:var(--arena-deck-signal)}
+body.mode-car-arena #car-arena-hud #car-arena-meter::-moz-meter-bar {background:var(--arena-deck-signal)}
+body.mode-car-arena #car-arena-hud #car-arena-hp:is([data-low=true],[data-hit=true])+#car-arena-meter::-webkit-meter-optimum-value {background:var(--arena-deck-danger)}
+body.mode-car-arena #car-arena-hud #car-arena-hp:is([data-low=true],[data-hit=true])+#car-arena-meter::-moz-meter-bar {background:var(--arena-deck-danger)}
+body.mode-car-arena #car-arena-hud #car-arena-guard:not([hidden]) {
+  margin:0;max-width:100%;font:750 10px/12px system-ui,sans-serif;
+  color:var(--arena-deck-gold);
+}
+body.mode-car-arena #car-arena-hud #car-arena-pause-btn {
+  top:var(--arena-deck-top);right:var(--arena-deck-right);
+  width:46px;height:46px;
+  border-color:var(--arena-deck-line);
+  color:var(--arena-deck-ink);background:var(--arena-deck-surface);
+  border-radius:8px;
+}
+/* A passive, single reading track. Held actions own the lower edges only. */
+body.mode-car-arena #car-arena-hud .arena-notices {
+  position:absolute;left:var(--arena-deck-left);top:calc(var(--arena-deck-top) + 61px + var(--arena-guard-offset,0px));
+  display:grid;justify-items:start;gap:4px;
+  width:min(290px,70vw);
+  pointer-events:none;
+}
+body.mode-car-arena #car-arena-hud .arena-notices :is(#car-arena-status,#car-arena-feedback,#car-arena-warning):not(:empty) {
+  position:static;translate:none;max-width:100%;min-width:0;box-sizing:border-box;
+  padding:4px 8px;border-radius:5px;
+  text-align:left;color:var(--arena-deck-ink);
+  background:#21343df2;border:1px solid #76949aaa;border-left:3px solid #91a9ac;
+  font:750 11px/1.3 system-ui,sans-serif;
+}
+body.mode-car-arena #car-arena-hud .arena-notices :is(#car-arena-status,#car-arena-feedback,#car-arena-warning):empty {display:none}
+body.mode-car-arena #car-arena-hud .arena-notices #car-arena-status[data-kind=route] {border-left-color:#aebce6}
+body.mode-car-arena #car-arena-hud .arena-notices #car-arena-status[data-kind=boost] {border-left-color:var(--arena-deck-signal);color:#d0f7e8}
+body.mode-car-arena #car-arena-hud .arena-notices #car-arena-status[data-kind=shield] {border-left-color:var(--arena-deck-gold)}
+body.mode-car-arena #car-arena-hud .arena-notices #car-arena-feedback[data-kind=incoming] {border-left-color:var(--arena-deck-danger);background:#442b31;color:#fff0eb}
+body.mode-car-arena #car-arena-hud .arena-notices #car-arena-feedback[data-kind=confirmed] {border-left-color:var(--arena-deck-gold)}
+body.mode-car-arena #car-arena-hud .arena-notices #car-arena-feedback[data-kind=pickup] {border-left-color:var(--arena-deck-signal)}
+body.mode-car-arena #car-arena-hud .arena-notices #car-arena-warning:not(:empty) {border-left-color:var(--arena-deck-gold);color:#ffebc7}
+body.mode-car-arena #car-arena-hud #car-arena-action {
+  right:var(--arena-deck-right);bottom:var(--arena-deck-base);
+  width:124px;max-width:124px;min-width:124px;min-height:68px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  box-sizing:border-box;align-content:center;row-gap:2px;
+  color:var(--arena-deck-ink);background:var(--arena-deck-surface);
+  border:1px solid #94a6a8;border-radius:12px;
+  padding:6px 10px;
+}
+body.mode-car-arena #car-arena-hud #car-arena-action[aria-disabled=false] {
+  border-color:var(--arena-deck-gold);color:#fff0d5;background:#443927;
+  box-shadow:inset 0 -2px #d5a45d;
+}
+body.mode-car-arena #car-arena-hud #car-arena-action:active {box-shadow:inset 0 0 0 2px #ffe0ad95}
+body.mode-car-arena #car-arena-hud #car-arena-action .arena-fire-label {
+  font:850 18px/.97 system-ui,sans-serif;letter-spacing:.025em;
+}
+body.mode-car-arena #car-arena-hud :is(#car-arena-action-name,#car-arena-action-state) {
+  align-self:start;font:750 10px/1.15 system-ui,sans-serif;white-space:nowrap;
+}
+body.mode-car-arena #car-arena-hud #car-arena-action-state {color:var(--arena-deck-sub)}
+body.mode-car-arena #car-arena-hud #car-arena-action .arena-recharge {
+  grid-column:1/-1;
+  height:4px;overflow:hidden;
+  border-radius:2px;background:#56636b;pointer-events:none;
+}
+body.mode-car-arena #car-arena-hud #car-arena-action .arena-recharge i {
+  display:block;width:100%;height:100%;
+  transform:scaleX(var(--arena-charge-fill));transform-origin:left;
+  background:var(--arena-deck-signal);
+}
+body.mode-car-arena #car-arena-hud #car-arena-action[data-charge=primed] .arena-recharge i {background:var(--arena-deck-gold)}
+body.mode-car-arena #car-arena-hud #car-arena-action[data-charge=charging] .arena-recharge {
+  background:repeating-linear-gradient(115deg,#87aab0 0 5px,#3c535a 5px 10px);
+}
+@media (pointer:coarse) {
+  body.mode-car-arena #touch-actions {
+    right:calc(var(--arena-deck-right) + 134px);
+    bottom:var(--arena-deck-base);
+    width:62px;
+    pointer-events:none;
+  }
+  body.mode-car-arena #touch-actions .touch-row {display:contents}
+  body.mode-car-arena #touch-actions #t-brake {
+    width:62px;height:50px;min-width:62px;min-height:50px;
+    padding:3px;box-sizing:border-box;
+    color:var(--arena-deck-ink);background:#1b2b34;
+    border:1px solid #8fa7aa;border-radius:9px;
+    pointer-events:auto;
+  }
+  body.mode-car-arena #touch-actions #t-brake.down {
+    background:#506668;border-color:#e0efed;
+  }
+  body.mode-car-arena #touch-joy {bottom:var(--arena-deck-base)}
+  body.mode-car-arena:has(#car-arena-hud[hidden]) :is(#touch-actions,#touch-joy) {display:none!important}
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  body.mode-car-arena #touch-actions {
+    right:var(--arena-deck-right);
+    bottom:calc(var(--arena-deck-base) + 78px);
+  }
+}

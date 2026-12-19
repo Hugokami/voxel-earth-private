@@ -17,7 +17,7 @@ function walk(path){
     else if(entry.isFile()&&!/\.test\.|\.map$/.test(child))add(child);
   }
 }
-for(const path of ['index.html','challenge.css','launcher.css','travel.css','survival.css','tactical-ui.css','br-hud-top.css','br-hud-combat-shelf.css','favicon.ico','manifest.webmanifest'])add(path);
+for(const path of ['index.html','challenge.css','launcher.css','travel.css','survival.css','tactical-ui.css','br-hud-top.css','br-hud-combat-shelf.css','car-arena-hud.css','favicon.ico','manifest.webmanifest'])add(path);
 walk('js/');walk('assets/');
 export function read(path){
   if(!files.has(path))throw Error('Outside runtime manifest');

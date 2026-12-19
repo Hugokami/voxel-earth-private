@@ -1,5 +1,5 @@
 import {ARENA_PICKUP_KINDS} from './car-arena-pickups.js';
-import {ARENA_KIT_LABELS as KITS} from './arena-loadouts.js';
+import {ARENA_KIT_LABELS as KITS,ARENA_POWER_KITS} from './arena-loadouts.js';
 const HIT_DIRECTIONS=Object.freeze({left:'left',right:'right',front:'ahead',rear:'behind'});
 // The earlier Power-only mode used ve_car_arena_v1 and incomparable scores.
 export const CAR_ARENA_RECORD_KEY='ve_car_arena_arcade_v1';
@@ -49,13 +49,24 @@ export function createCarArenaUi({
   const resultTitle=$('result-title'),resultPoints=$('result-points');
   const resultLeader=$('result-leader'),resultLeaderPanel=$('result-leader-panel');
   const bestTitle=$('best-title'),bestEl=$('best'),resultStatus=$('result-status');
-  let firePointer=null;
+  let firePointer=null,lastChargeFill=null;
   let kit='pulse',ready=false,touchTime=-Infinity,lastResultPoints=null;
   let allowCarIndex=()=>false;
 
   function text(el,value){const data=String(value);if(el.textContent!==data)el.textContent=data;}
   function visible(el,show){if(el.hidden!==!show)el.hidden=!show;}
   function attr(el,name,value){const data=String(value);if(el.getAttribute(name)!==data)el.setAttribute(name,data);}
+  function paintRecharge(kind,remaining=0){
+    const capacity=ARENA_POWER_KITS[kit].cooldown;
+    const fraction=kind==='ready'||kind==='primed'?1:
+      kind==='reload'?Math.max(0,Math.min(.95,1-remaining/capacity)):0;
+    const fill=String(Math.round(fraction*20)/20);
+    attr(action,'data-charge',kind);
+    if(fill!==lastChargeFill){
+      action.style.setProperty('--arena-charge-fill',fill);
+      lastChargeFill=fill;
+    }
+  }
   function dialogs(active){
     for(const dlg of [picker,pause,results])if(dlg!==active&&dlg.open)dlg.close();
     if(active&&!active.open)active.showModal();
@@ -70,6 +81,9 @@ export function createCarArenaUi({
       attr(action,'aria-disabled',true);
       showFeedback(null);
       showGuard(0);
+      paintRecharge('locked');
+      text(status,'');
+      attr(status,'data-kind','');
       text(warning,'');
     }
   }
@@ -179,10 +193,13 @@ export function createCarArenaUi({
       visible(leaderPanel,lead);if(lead)text(leader,leaderPoints);
       const momentum=!feedback&&!threatWarning&&!hud.hidden&&typeof momentumText==='string'?momentumText:'';
       text(status,respawning?'Respawning':shielded?'Spawn shield':momentum);
+      attr(status,'data-kind',respawning?'respawn':shielded?'shield':momentum==='Momentum'?'boost':momentum?'route':'');
       ready=Boolean(actionReady)&&!respawning&&!shielded&&!charging;
       attr(action,'aria-disabled',!ready);
       const cooldown=Number.isFinite(cooldownSeconds)&&cooldownSeconds>0?Math.ceil(cooldownSeconds*10)/10:0;
       text(actionState,respawning?'Respawning':shielded?'Shielded':charging?'Charging shot':ready?(chargePrimed?'Charge primed':'Ready'):cooldown?'Reload '+cooldown.toFixed(1)+' s':'Waiting');
+      paintRecharge(hud.hidden||respawning||shielded?'locked':charging?'charging':
+        ready?(chargePrimed?'primed':'ready'):cooldown?'reload':'locked',cooldownSeconds);
       showGuard(hud.hidden||respawning?0:guardSeconds);
       showFeedback(hud.hidden?null:feedback);
       text(warning,!hud.hidden&&!respawning&&!shielded&&threatWarning?'Rival preparing to fire':'');

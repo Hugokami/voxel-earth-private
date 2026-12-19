@@ -1006,6 +1006,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
 <link rel="stylesheet" href="./challenge.css">
 <link rel="stylesheet" href="./launcher.css">
 <link rel="stylesheet" href="./survival.css">
+<link rel="stylesheet" href="./car-arena-hud.css">
 <link rel="stylesheet" href="./tactical-ui.css">
 <link rel="stylesheet" href="./br-hud-top.css">
 <link rel="stylesheet" href="./br-hud-combat-shelf.css">
@@ -1274,12 +1275,15 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
     <div id="car-arena-leader-panel" hidden><dt>Leader</dt><dd id="car-arena-leader">0</dd></div>
   </dl>
   <button type="button" id="car-arena-pause-btn" aria-label="Pause Car Arena" title="Pause Car Arena"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg></button>
-  <div id="car-arena-status" role="status"></div>
-  <div id="car-arena-feedback" role="status" aria-atomic="true"></div>
-  <div id="car-arena-warning" role="status" aria-atomic="true"></div>
+  <div class="arena-notices">
+    <div id="car-arena-status" role="status"></div>
+    <div id="car-arena-feedback" role="status" aria-atomic="true"></div>
+    <div id="car-arena-warning" role="status" aria-atomic="true"></div>
+  </div>
   <button type="button" id="car-arena-action" aria-label="Fire arcade weapon" aria-describedby="car-arena-action-name car-arena-action-state" aria-disabled="true" aria-keyshortcuts="F">
     <strong class="arena-fire-label">Fire</strong><kbd aria-hidden="true">F</kbd>
     <span id="car-arena-action-name">Pulse</span><small id="car-arena-action-state">Waiting</small>
+    <span class="arena-recharge" aria-hidden="true"><i></i></span>
   </button>
 </div>
 <dialog id="car-arena-pause" class="arena-dialog arena-narrow" aria-labelledby="car-arena-pause-title">
