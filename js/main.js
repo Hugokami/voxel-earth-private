@@ -444,7 +444,15 @@ const roomDetails=furnish(scene,(x,y,z)=>{
   return (loadedChunks.get(id)??importedChunks.get(id))?.data?.[(x&15)+(z&15)*16+y*256]??0;
 },traceVoxels,cell=>creativeTowerLiftTerrain&&creativeTowerLift?.reservesBay(cell),{
   reservesFurniture:cell=>creativeOpenTerrain&&twinSpireClearBay(cell),
-  leaveOpen:door=>creativeOpenTerrain&&twinSpireOpenLanding(door)
+  leaveOpen:door=>creativeOpenTerrain&&twinSpireOpenLanding(door),
+  exteriorReady:(x,z,width,span,axis)=>{
+    // Do not render floating leaves before both jamb depths have terrain.
+    for(const a of [-1,width])for(const n of [0,span-1]){
+      const cx=(x+axis*a+(1-axis)*n)>>4,cz=(z+(1-axis)*a+axis*n)>>4;
+      if(!loadedChunks.get(cx+','+cz)?.mesh)return false;
+    }
+    return true;
+  }
 });
 scene.fog = new THREE.FogExp2(0x9bc7ef, 0.0019);
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 2600);
@@ -7212,7 +7220,7 @@ function animate() {
       : curVeh.yaw) : null);
   const indoors=state.started&&!state.loading&&state.mode==='foot'&&!riding&&!racingCtrl?.active&&(!brMatch?.active||brMatch.phase==='combat')&&
     !(creativeTowerLiftTerrain&&creativeTowerLift?.moving);
-  roomDetails.update(focus,activeCustomMap,indoors,dt);
+  roomDetails.update(focus,activeCustomMap,indoors,dt,state.started&&!state.loading&&brMatch?.active&&brMatch.phase==="combat");
   const automaticDoors=brPlay&&!state.invOpen&&!doorTacticalMap?.classList.contains('open');
   const actionText=roomDetails.physics.tick(focus,indoors,dt,brMatch?.active?brMatch.bots:creativeSandbox?.bots,automaticDoors);
   doorAction.hidden=!actionText;

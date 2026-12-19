@@ -19,7 +19,7 @@ export function interiorPhysics(scene,wallHit){
   mesh.count=0;mesh.frustumCulled=false;mesh.name='Sliding entry doors';scene.add(mesh);
   const transform=new T.Object3D(),color=new T.Color(),ray=new T.Ray(),point=new T.Vector3();
   const approachOrigin=new T.Vector3(),approachDir=new T.Vector3();
-  let doors=[],near=null,changed=false,active=false,approachDelay=0;
+  let doors=[],ids=new Set(),exterior=[],near=null,changed=false,active=false,approachDelay=0;
   function box(x,y,z,w,h,d){
     return new T.Box3(new T.Vector3(x-w/2,y,z-d/2),new T.Vector3(x+w/2,y+h,z+d/2));
   }
@@ -28,12 +28,12 @@ export function interiorPhysics(scene,wallHit){
   }
   function render(){
     mesh.count=0;panels.length=0;
-    for(const door of doors){
+    function drawDoor(door,solid){
       const {x,y,z,ax,az,width,h,id}=door;
-      const {t}=states.get(id),industrial=h>=5,top=Math.min(h,industrial?4.65:2.85);
-      function piece(u,v,w,height,depth,tint,solid=false){
+      const t=states.get(id)?.t??0,industrial=h>=5,top=Math.min(h,industrial?4.65:2.85);
+      function piece(u,v,w,height,depth,tint,hasPanel=false){
         const a=x+u*ax,b=z+u*az,sx=ax?w:depth,sz=ax?depth:w;
-        if(solid)panels.push(box(a,y+v,b,sx,height,sz));
+        if(solid&&hasPanel)panels.push(box(a,y+v,b,sx,height,sz));
         transform.position.set(a,y+v+height/2,b);
         transform.scale.set(sx,height,sz);transform.updateMatrix();
         mesh.setMatrixAt(mesh.count,transform.matrix);mesh.setColorAt(mesh.count++,color.setHex(tint));
@@ -62,8 +62,13 @@ export function interiorPhysics(scene,wallHit){
         }
       }
     }
-    mesh.instanceMatrix.needsUpdate=true;
-    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    if(active)for(const door of doors)drawDoor(door,true);
+    for(const door of exterior)if(!active||!ids.has(door.id))drawDoor(door,false);
+    if(mesh.count)for(const [attribute,stride] of [[mesh.instanceMatrix,16],[mesh.instanceColor,3]]){
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0,mesh.count*stride);
+      attribute.needsUpdate=true;
+    }
   }
   function occupied(d,p){
     const a=p.x-d.x,b=p.z-d.z;
@@ -113,15 +118,21 @@ export function interiorPhysics(scene,wallHit){
         }
     },
     rebuild(list){
-      doors=list.slice(0,30);
+      doors=list.slice(0,30);ids=new Set(doors.map(door=>door.id));
       for(const d of doors)if(!states.has(d.id))states.set(d.id,{t:0,open:false,fresh:true,approachHeld:false});
       changed=true;
     },
-    reset(){bins.clear();states.clear();doors=[];near=null;active=mesh.visible=false;approachDelay=0;panels.length=furniture.length=0;},
+    hasDoor:id=>active&&ids.has(id),
+    showExterior(list){
+      if(exterior===list)return;
+      exterior=list;changed=true;
+    },
+    reset(){bins.clear();states.clear();doors=[];ids.clear();exterior=[];near=null;mesh.count=0;active=mesh.visible=false;approachDelay=0;changed=false;panels.length=furniture.length=0;},
     tick(p,enabled,dt,others=[],automatic=false){
-      active=mesh.visible=enabled;near=null;
+      if(active!==enabled){active=enabled;changed=true;}
+      mesh.visible=enabled||exterior.length>0;near=null;
       if(!enabled||!automatic)approachDelay=0;
-      if(!enabled)return '';
+      if(!enabled){if(changed){render();changed=false;}return '';}
       let best=2.45;
       for(const d of doors){
         const s=states.get(d.id);

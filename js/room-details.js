@@ -5,6 +5,7 @@ import {ProfileGeometry} from './profile-geometry.js';
 import {roomTile,doorway} from './room-layout.js';
 import {isBrEntrywayDoor} from './br-entryways.js';
 import {meridianDoorFix,meridianSharedDoor,meridianDoorFloorCells,meridianDoorCellKey} from './meridian-doors.js';
+import {meridianExteriorDoors} from './meridian-exterior-doors.js';
 
 const graphite=0x202930,bronze=0xc69960,oak=0xa67248,walnut=0x564032,ivory=0xe8dfca;
 const themes={
@@ -14,8 +15,9 @@ const themes={
   library:[0x866951,0x463a32,0x904e42,0xffdda6],
   depot:[0x697176,0x35424a,0xf0a636,0xe3f4ff]
 };
-export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveOpen}={}){
+export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveOpen,exteriorReady}={}){
   const physics=interiorPhysics(scene,wallHit);
+  const exterior=meridianExteriorDoors(read,exteriorReady);
   const diffuse=new T.MeshStandardMaterial({roughness:.73});
   // Model-space noise travels with each piece. A fine directional grain
   // keeps larger panels from reading as one sheet of flat colour.
@@ -215,6 +217,7 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
   return {
     physics, renderWarmupSample:panel,
     changed(cx,cz){
+      exterior.changed();
       if(Math.abs(cx*16+8-anchorX)<=30&&Math.abs(cz*16+8-anchorZ)<=30){
         for(const id of cache.keys()){
           const [u,,w]=id.split(',').map(Number);
@@ -223,8 +226,10 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
         last='';
       }
     },
-    reset(){physics.reset();anchorY=null;last='';cache.clear();group.visible=false;},
-    update(p,map,enabled,dt){
+    reset(){physics.reset();exterior.reset();anchorY=null;last='';cache.clear();group.visible=false;},
+    update(p,map,enabled,dt,exteriorVisible=false){
+      if((enabled||exteriorVisible)&&world!==map){this.reset();world=map;sites=compounds(map);}
+      physics.showExterior(exterior.update(p,map,exteriorVisible,dt,physics.hasDoor));
       if(!enabled){group.visible=false;return;}
       if((delay-=dt)>0)return;
       delay=.055;
@@ -232,7 +237,6 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
       let y=Math.floor(p.y+.12);
       while(y>p.y-2&&!read(Math.floor(p.x),y-1,Math.floor(p.z)))y--;
       const key=[x,y,z].join();
-      if(world!==map){this.reset();world=map;sites=compounds(map);}
       anchorX=p.x;anchorZ=p.z;
       if(!read(Math.floor(p.x),y-1,Math.floor(p.z))&&Math.abs(anchorY-p.y)<4)y=anchorY;
       anchorY=y;
