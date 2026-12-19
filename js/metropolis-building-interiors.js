@@ -6,6 +6,7 @@ import {getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './metropo
 
 const TWIN_FEET=Object.freeze([21,26,32,38,44,50,56,62,68,74,80,86,92,98,103,109,115,121,127,133,139,145,151,157,163,169,175]);
 const SMALL_FEET=Object.freeze([21,26,31,36]);
+const TWIN_STAIR_FIRST=4,TWIN_STAIR_LAST=9;
 const BRIDGE_Y=108;
 const RESERVE=Object.freeze({x:21,z:31,minX:20,maxX:22,minZ:30,maxZ:32,
   call:Object.freeze({x:21,z:28.5}),exit:Object.freeze({x:21,z:28.5,yaw:0}),thresholdZ:29});
@@ -17,7 +18,12 @@ function site(id,name,x,z,style,feet){
     const last=i>0?i-1:null;
     decks[y]={index:i,previous:last};
     if(i>=feet.length-1)continue;
-    for(let n=0;n<feet[i+1]-feet[i];n++)steps[feet[i]+n]={flight:i,z:i%2===0?5+n:10-n};
+    const direction=i%2===0?1:-1;
+    // Twin preserves the two alternating side lanes and all levels; shifting
+    // their treads north leaves a full extra walking row beside the lift hall.
+    const z0=style===3?
+      (direction===1?TWIN_STAIR_FIRST:TWIN_STAIR_LAST):(direction===1?5:10);
+    for(let n=0;n<feet[i+1]-feet[i];n++)steps[feet[i]+n]={flight:i,z:z0+direction*n};
   }
   return Object.freeze({id,name,x,z,style,feet,roof:style===3?177:35,decks,steps,mask:lotPlan(style)});
 }
@@ -53,8 +59,20 @@ export function getMetropolisInteriorTerrain(x,z,liftShaft=false){
   return info;
 }
 
+export function twinSpireClearBay({x,y,z}){
+  const u=x-TWIN.x,v=z-TWIN.z;
+  return y>=TWIN.feet[0]&&y<TWIN.roof&&u>=0&&u<18&&v>=TWIN_STAIR_FIRST&&v<=13&&
+    TWIN.mask[u+18*v]===1;
+}
+
+// The east landing's new four-voxel cross-section resembles a doorway
+// to the generic fitter. It is an open room, not a gate or lift portal.
+export function twinSpireOpenLanding(door){
+  return door.id==='29,109,28,1'&&door.width===4&&door.h===5;
+}
+
 function stairLane(s,x,z){
-  if(z<5||z>10)return -1;
+  if(s===TWIN?(z<TWIN_STAIR_FIRST||z>TWIN_STAIR_LAST):(z<5||z>10))return -1;
   if(s===TWIN){
     // Twin wings are only four usable voxels across. A flight against each
     // wall preserves a permanent two-wide corridor between the stairs.
@@ -67,7 +85,11 @@ function stairLane(s,x,z){
 function hasStairOpening(s,index,lane,z){
   if(index===null||lane!==index%2)return false;
   const rise=s.feet[index+1]-s.feet[index];
-  return index%2===0?z>=5&&z<5+rise:z<=10&&z>10-rise;
+  const n=index%2===0?z-(s===TWIN?TWIN_STAIR_FIRST:5):(s===TWIN?TWIN_STAIR_LAST:10)-z;
+  // Keep a tall soffit above the lower treads. Leave the highest four open
+  // so the player can take the next full step without catching the slab.
+  const firstOpen=s===TWIN?Math.max(0,rise-4):0;
+  return n>=firstOpen&&n<rise;
 }
 
 function deckMaterial(s,x,z,index) {
@@ -79,17 +101,6 @@ function deckMaterial(s,x,z,index) {
     return z===4||z===11?B.MARBLE_TRIM:B.CONCRETE;
   }
   return (x===7||x===11)&&(z===4||z===12)?B.SEA_LANTERN:B.CONCRETE;
-}
-
-function tinyFurnishing(s,x,y,z){
-  if(s!==TWIN)return null;
-  // One repeated tall-wing nook, well away from all treads, landing, and
-  // future lift pads. Low block count and no generated emissive mesh props.
-  const floor=s.decks[y-1]??s.decks[y-2];
-  if(!floor||floor.index===0||floor.index===s.feet.length-1||floor.index%3!==0)return null;
-  const bottom=s.feet[floor.index];
-  if(x===3&&z===2)return floor.index%2===0?B.BOOKSHELF:(y===bottom?B.MARBLE_TRIM:null);
-  return null;
 }
 
 function liftShaftVoxel(s,x,y,z,mask){
@@ -117,7 +128,7 @@ function pilotVoxel(q,y){
     }
     if(step&&lane===step.flight%2&&z===step.z)return B.OAK_PLANK;
     if(deck)return hasStairOpening(s,deck.previous,lane,z)?B.AIR:deckMaterial(s,x,z,deck.index);
-    return tinyFurnishing(s,x,y,z)??B.AIR;
+    return B.AIR;
   }
   if(mask!==1)return null;
   // Replace only the broken stock well; refill its excess slot on each

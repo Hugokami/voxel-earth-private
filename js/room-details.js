@@ -14,7 +14,7 @@ const themes={
   library:[0x866951,0x463a32,0x904e42,0xffdda6],
   depot:[0x697176,0x35424a,0xf0a636,0xe3f4ff]
 };
-export function furnish(scene,read,wallHit,reservesBay){
+export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveOpen}={}){
   const physics=interiorPhysics(scene,wallHit);
   const diffuse=new T.MeshStandardMaterial({roughness:.73});
   // Model-space noise travels with each piece. A fine directional grain
@@ -206,7 +206,8 @@ export function furnish(scene,read,wallHit,reservesBay){
       part(0,h-drop,0,.83,.12,.28,trim,soft);
       part(0,h-drop-.065,0,.75,.027,.22,lamp,glow);
     }
-    for(const wall of walls)bay(cell,noFurniture?{...wall,clear:false}:wall);
+    const keepClear=noFurniture||reservesFurniture?.(cell);
+    for(const wall of walls)bay(cell,keepClear?{...wall,clear:false}:wall);
   }
   const cache=new Map();
   let anchorX,anchorZ,anchorY;
@@ -263,7 +264,7 @@ export function furnish(scene,read,wallHit,reservesBay){
       function addDoor(candidate,authored=false){
         if(!candidate)return;
         const d=meridian?meridianSharedDoor(candidate,read):candidate;
-        if(known.has(d.id)&&(meridian||!authored))return;
+        if(leaveOpen?.(d)||known.has(d.id)&&(meridian||!authored))return;
         entries.push(d);known.add(d.id);
       }
       for(const {cx,cz,hx,hz,floor} of sites){

@@ -31,7 +31,7 @@ import {metroStations,safeMetroPlatform,atMetroPlatform,nearestMetroStation,stop
 import {LOOP_COACH_PITCH,metroLoopDistance,metroLoopPose,metroLoopState,metroLoopStops,metroLoopArticulates,stepMetroLoop} from './metropolis-loop.js';
 import {makeMetropolisLoopArt} from './metropolis-loop-art.js';
 import {createMetroCoachCabin,METRO_COACH_DIMENSIONS} from './metropolis-coach-cabin.js';
-import {METROPOLIS_TWIN_LIFT} from './metropolis-building-interiors.js';
+import {METROPOLIS_TWIN_LIFT,twinSpireClearBay,twinSpireOpenLanding} from './metropolis-building-interiors.js';
 import {createCreativeTowerLift} from './creative-tower-lift.js';
 import {createEnvFx,advanceEnvFx} from './env-fx.js';
 import {bakeOutdoorReflections,OUTDOOR_COLOR_OUTPUT} from './outdoor-visuals.js';
@@ -433,7 +433,10 @@ const roomDetails=furnish(scene,(x,y,z)=>{
   if(towerDoorRange(x,z)&&creativeTowerLift?.isDoorwayVoxel(x,y,z))return B.STEEL;
   const id=(x>>4)+','+(z>>4);
   return (loadedChunks.get(id)??importedChunks.get(id))?.data?.[(x&15)+(z&15)*16+y*256]??0;
-},traceVoxels,cell=>creativeTowerLiftTerrain&&creativeTowerLift?.reservesBay(cell));
+},traceVoxels,cell=>creativeTowerLiftTerrain&&creativeTowerLift?.reservesBay(cell),{
+  reservesFurniture:cell=>creativeOpenTerrain&&twinSpireClearBay(cell),
+  leaveOpen:door=>creativeOpenTerrain&&twinSpireOpenLanding(door)
+});
 scene.fog = new THREE.FogExp2(0x9bc7ef, 0.0019);
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 2600);
 
