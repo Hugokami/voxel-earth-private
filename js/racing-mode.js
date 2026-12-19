@@ -1,9 +1,11 @@
 import {newEconomyReceipt,matchCredits,formatCredits} from './economy-rules.js';
 import {ProfileGeometry,Extrusion} from './profile-geometry.js';
-import {projectedSample,shiftLane,earnShift,fireShift,shiftAvailable,SHIFT_MAX,SHIFT_SECONDS,SHIFT_TOP_SPEED} from './track-rewards.js';
+import {projectedSample,shiftLane,earnShift,shiftAvailable,SHIFT_MAX} from './track-rewards.js';
+import {firePixelBlink,planPixelBlink,PIXEL_BLINK_COOLDOWN} from './pixel-blink.js';
+import {pixelBlinkArt} from './pixel-blink-art.js';
 import {circuitPoints} from './circuit-bed.js';
 import {courseTheme,courseScenery} from './race-course-scenery.js';
-import {checkpoint,lanternGates,pixelTrail,pixelDashFlash,marketSet} from './race-art.js';
+import {checkpoint,lanternGates,pixelTrail,marketSet} from './race-art.js';
 import {makeRaceCourseFx,raceCourseFxProfile} from './race-course-fx.js';
 import {MARKET_TRACK,marketShiftLane,marketLine,sectorName} from './market-racing.js';
 import {VOLCANIC_TRACK,volcanicTunnelAt,volcanicHazardAt} from './volcanic-racing-world.js';
@@ -140,10 +142,10 @@ export function createRacingController({
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const motionReduced=()=>reduced.matches||Boolean(reduceMotion());
   const touch=matchMedia('(pointer:coarse)');
-  let gates=[],course,trail,dashFlash,courseFx,marketLayout,marketExit=0;
+  let gates=[],course,trail,blinkArt,courseFx,marketLayout,marketExit=0;
   const shift={charge:0,time:0,uses:0};
-  let lastDashGain=0;
-  const comparisonRules=()=>signature?'signature':'dash';
+  let lastBlinkDistance=0;
+  const comparisonRules=()=>signature?'signature':'blink';
   const shiftButton=document.getElementById('race-shift');
   const shiftMeter=document.getElementById('race-shift-meter');
   const shiftCopy=document.getElementById('race-shift-copy');
@@ -187,7 +189,7 @@ export function createRacingController({
     shiftButton.setAttribute('aria-disabled',String(!ready));
     shiftButton.dataset.state=shift.time>0?'active':ready?'ready':'charging';
     shiftMeter.value=shift.charge;
-    const copy=shift.time>0?(lastDashGain?'Dash +'+lastDashGain+' km/h':'Dash active'):ready?(marketExit>0?(touch.matches?'Tap · Exit Dash':'F · Exit Dash'):(touch.matches?'Tap to dash':'F · Dash ready')):shift.charge===SHIFT_MAX?'Accelerate to dash':`${shift.charge}/${SHIFT_MAX} · Amber gates`;
+    const copy=shift.time>0?(lastBlinkDistance?'Blink '+lastBlinkDistance+' m':'Blink cooldown'):ready?(marketExit>0?(touch.matches?'Tap · Exit Blink':'F · Exit Blink'):(touch.matches?'Tap to blink':'F · Blink ready')):shift.charge===SHIFT_MAX?'Accelerate to blink':`${shift.charge}/${SHIFT_MAX} · Amber gates`;
     if(shiftCopy.textContent!==copy)shiftCopy.textContent=copy;
   }
 
@@ -199,12 +201,19 @@ export function createRacingController({
       shiftHUD(car);
       return true;
     }
-    const previousSpeed=car?.speed??0;
-    if(!fireShift(shift,car,wrongWay,(driveSpec??car.spec)?.topSpeed))return false;
-    lastDashGain=Math.round(3.6*(car.speed-previousSpeed));
-    if(!motionReduced())dashFlash?.(car,1);
+    if(!shiftAvailable(shift,car,wrongWay)||!Number.isFinite(car.speed))return false;
+    const plan=planPixelBlink({car,samples:splineSamples,nearest:nearestSplineSample,width:track.width||24,
+      gates,rivals:event.solo?[]:bots,obstacles:obstacleRun?.sections,
+      hazard:chassis?(x,z)=>volcanicHazardAt(x,z):undefined});
+    if(!firePixelBlink(shift,car,wrongWay,plan)){
+      showPrompt('SHIFT BLOCKED · CHARGE KEPT',.85);return false;
+    }
+    // Continue physical movement and scoring from the arrival, never the swept blink.
+    previous={...plan.to};
+    lastBlinkDistance=plan.distance;
+    if(!motionReduced()){blinkArt?.trigger(plan,car.yaw);blinkArt?.update(1);}
     if(!marketLayout||marketExit<=0)audio.playNoteBlock?.(14);
-    if(!marketLayout)showPrompt('PIXEL DASH',.58);
+    if(!marketLayout)showPrompt('PIXEL BLINK',.58);
     clearMarketCue();
     shiftHUD(car);
     return true;
@@ -485,7 +494,7 @@ export function createRacingController({
     clearMarketCue();
     lanternGates(gates,props,track.width);
     trail=pixelTrail(props);
-    dashFlash=pixelDashFlash(props);
+    blinkArt=pixelBlinkArt(props,typeof lowGraphics==='function'?lowGraphics:()=>lowGraphics);
     courseFx=raceCourseFxProfile(track.id)?makeRaceCourseFx({scene,courseId:track.id,lowGraphics,reducedMotion:motionReduced}):null;
     path=(format==='Touge'?splineSamples.slice(0,gates[9].idx+1):splineSamples).map(s=>[s.pos.x,s.pos.z]);
     tape=[];ghost=null;
@@ -696,7 +705,7 @@ export function createRacingController({
     if(signature)resetSignature(signature);
     clearMarketCue();
     if(driftLabel)driftLabel.hidden=true;
-    trail?.(playerCar,0);dashFlash?.(playerCar,0);shiftHUD();
+    trail?.(playerCar,0);blinkArt?.update(0);shiftHUD();
     courseFx?.update({readabilityZone:true});
     playerCar._splineIdx = s.idx;
     if(chassis){chassis.hot=false;chassis.clean=false;syncCinderUI();}
@@ -710,7 +719,7 @@ export function createRacingController({
     statePhase = 'finished';
     clearMarketCue();
     if(driftLabel)driftLabel.hidden=true;
-    shift.time=0;if(signature)resetSignature(signature);trail?.(playerCar,0);dashFlash?.(playerCar,0);shiftHUD();
+    shift.time=0;if(signature)resetSignature(signature);trail?.(playerCar,0);blinkArt?.update(0);shiftHUD();
     courseFx?.update({readabilityZone:true});
     releaseControls?.();
     if (document.pointerLockElement) document.exitPointerLock();
@@ -722,7 +731,7 @@ export function createRacingController({
     let info=track.name;
     if(chassis?.recovered)info+=' · '+chassis.recovered+(chassis.recovered===1?' recovery':' recoveries');
     if(signature?.uses)info+=' · '+signature.uses+(signature.uses===1?' ability':' abilities');
-    if(shift.uses)info+=' · '+shift.uses+(shift.uses===1?' Pixel Dash':' Pixel Dashes');
+    if(shift.uses)info+=' · '+shift.uses+(shift.uses===1?' Pixel Blink':' Pixel Blinks');
     if(format==='Checkpoint Rush')info+=' · '+Math.max(0,event.remaining).toFixed(1)+'s left';
     if(format==='Endurance')info+=' · '+event.services+' tire changes';
     if(format==='Elimination')info+=' · '+(7-bots.length)+' cuts survived';
@@ -912,9 +921,9 @@ export function createRacingController({
       if(earned){
         if(exitReady){
           marketExit=1.35;
-          if(exitStatus)exitStatus.textContent='Pixel Dash ready at Lantern Exit';
+          if(exitStatus)exitStatus.textContent='Pixel Blink ready at Lantern Exit';
           audio.playMarketExitCue?.();
-        }else if(!marketLayout)showPrompt(shift.charge===SHIFT_MAX?'PIXEL DASH READY':'CLEAN GATE · +1 CHARGE',1.15);
+        }else if(!marketLayout)showPrompt(shift.charge===SHIFT_MAX?'PIXEL BLINK READY':'CLEAN GATE · +1 CHARGE',1.15);
         shiftHUD(playerCar);
       }
       const crossingTime=elapsed-dt*(1-fraction)*(finishGate&&event.format==='Checkpoint Rush'?0:1);
@@ -953,18 +962,16 @@ export function createRacingController({
     let boostBonus = (perfectBoost > 0 ? 18 : 0)+(event.format==='Hyperloop'&&throttlePressed?16:0);
     shift.time=Math.max(0,shift.time-dt);
     if(signature)tickSignature(signature,dt,wrongWay);
-    if(playerCar.braking||wrongWay)shift.time=0;
-    const shiftBoost=shift.time>0;
-    dashFlash?.(playerCar,motion&&shiftBoost?Math.max(0,1-(SHIFT_SECONDS-shift.time)/.26):0);
+    blinkArt?.update(motion?Math.max(0,1-(PIXEL_BLINK_COOLDOWN-shift.time)/.28):0);
     const burst=signature?.active;
-    trail?.(playerCar,motion?(signature?(burst?signature.remaining/burst.seconds:0):(shiftBoost?shift.time/SHIFT_SECONDS:0)):0);
+    trail?.(playerCar,motion&&burst?signature.remaining/burst.seconds:0);
     if(courseFx){
       const idx=playerCar._splineIdx??0,crest=signature?gates[signature.course.gate].idx:null;
       const readabilityZone=Boolean((marketLayout&&idx>=marketLayout.brake&&idx<=marketLayout.last+3)||
         (crest!=null&&Math.abs(idx-crest)<=4)||(chassis&&(volcanicTunnelAt(playerCar.pos.x,playerCar.pos.z)||
           volcanicHazardAt(playerCar.pos.x,playerCar.pos.z))));
       courseFx.update({position:playerCar.pos,yaw:playerCar.travelYaw??playerCar.yaw,speed:playerCar.speed,
-        drift:playerCar.raceSlide,shift:!!burst||shiftBoost,braking:playerCar.braking,readabilityZone,dt});
+        drift:playerCar.raceSlide,shift:!!burst,braking:playerCar.braking,readabilityZone,dt});
     }
     drafting = false;
     for (const b of bots) {
@@ -1013,7 +1020,7 @@ export function createRacingController({
     }
 
     if(elapsed>=hudTime){syncUI(playerCar);hudTime=elapsed+.075;}
-    return { locked: false, boostBonus, shiftBoost };
+    return { locked: false, boostBonus };
   }
 
   let raceGoal='';
@@ -1088,7 +1095,7 @@ export function createRacingController({
       active:signature.active?.name??null,trackReady:signature.trackReady,spentTrack:signature.spentTrack}:null;},
     get reducedMotion(){return motionReduced();},
     coachesMarketTurn(car){return Boolean(marketLayout&&car._splineIdx>=marketLayout.first&&car._splineIdx<=marketLayout.last);},
-    get speedLimit(){return active?(signature?(!wrongWay?signature.active?.effect.top:1)??1:shift.time>0?SHIFT_TOP_SPEED:1):1;},
+    get speedLimit(){return active?(signature?(!wrongWay?signature.active?.effect.top:1)??1:1):1;},
     activateShift,
     startRace,
     stopRace,

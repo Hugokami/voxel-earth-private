@@ -65,4 +65,4 @@ export function touchObstacle(run,oldX,oldZ,x,y,z,grounded){
 export const obstacleClean=run=>run.hits===0&&!run.reset;
 export const obstacleTime=time=>Number.isFinite(time)&&time>=5&&time<=3600;
 export const obstacleBestKey=(track,car)=>track===OBSTACLE_TRACK&&typeof car==='string'&&car
-  ? 've_race_obstacle_1:'+JSON.stringify([track,car]) : null;
+  ? 've_race_obstacle_blink_1:'+JSON.stringify([track,car]) : null;

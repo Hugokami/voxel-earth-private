@@ -4864,7 +4864,7 @@ window.addEventListener('keydown', (e) => {
   }
   if(e.code==='KeyQ'&&state.mode==='car'&&vehicles.car.spec?.id==='phantom'&&phantomDrive()&&
      !e.target.closest?.('input,select,textarea,a')){e.preventDefault();activatePhantomPhase();return;}
-  if (racingCtrl?.active && e.code === 'KeyF') { e.preventDefault(); racingCtrl.activateShift(vehicles.car); return; }
+  if (racingCtrl?.active && e.code === 'KeyF') { e.preventDefault(); if(!e.repeat)racingCtrl.activateShift(vehicles.car); return; }
   if (racingCtrl?.active && k === 'KeyR') { racingCtrl.resetToCheckpoint(vehicles.car); return; }
   if(k==='KeyR'&&canRecoverCreativeCar()){
     if(!e.repeat&&!e.target.closest?.('input,select,textarea,a')){e.preventDefault();recoverCreativeCar();}
@@ -7320,7 +7320,7 @@ function animate() {
       const rc = racingCtrl.update(dt, t, vehicles.car, thrHeld);
       if (rc.locked) { vehicles.car.speed = 0; }
       else if(!vehicles.car.braking){
-        const thrust=(thrHeld?rc.boostBonus:0)+(rc.shiftBoost?33:0);
+        const thrust=thrHeld?rc.boostBonus:0;
         if(thrust>0)vehicles.car.speed=Math.min((racingCtrl.driveSpec??vehicles.car.spec).topSpeed*racingCtrl.speedLimit,vehicles.car.speed+thrust*dt);
       }
     } else if (creativeSandbox?.active) {
