@@ -147,6 +147,27 @@ test('the modest clear-pace change fades before sharp corners and preserves thei
   assert.ok(.92*rivalClearTempo(0).speed<1,'unboosted clean straight still below the equivalent player class cap');
 });
 
+test('the rival tempo stays off in the full existing avoidance corridor without changing normal traffic steering',()=>{
+  const samples=Array.from({length:220},(_,idx)=>({idx,pos:vec(0,21,idx),tan:vec(0,0,1),right:vec(1,0,0),yaw:Math.PI}));
+  const course=prepareCourse(samples),gates=[samples[0],samples[100]],dt=.05;
+  const base=target=>40+(target-40)*(1-Math.exp(-1.55*dt));
+  const drive=(ahead,lateral=0,finished=false)=>{
+    const b=driver(samples[25],0,40);
+    const field=ahead===null?[]:[{pos:vec(lateral,21.08,25+ahead),finished}];
+    advanceRival(b,course,gates,field,{format:'Grand Prix'},dt,0,20,true);
+    return b;
+  };
+  for(const forward of [5,8,11.99]){
+    const b=drive(forward);
+    assert.equal(b.speed,base(55));
+    assert.ok(b.lane>0,'prior avoidance steer holds');
+  }
+  assert.equal(drive(4).speed,base(55*.75),'prior close-car slowdown holds');
+  const clear=drive(null).speed;
+  assert.ok(clear>base(55));
+  for(const b of [drive(12),drive(-5),drive(8,2.31),drive(8,0,true)])assert.equal(b.speed,clear);
+});
+
 test('normal live Time Attack rejects dirty saves, writes clean layout keys, and reopens the right ghost',()=>{
   const scene=new T.Scene(),ui={},store=new Map(),settled=[];
   globalThis.matchMedia=()=>({matches:true});

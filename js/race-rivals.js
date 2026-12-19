@@ -49,12 +49,13 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   if(gate.shiftLane&&ahead<12)lane=gate.shiftLane.center;
   shift.time=Math.max(0,shift.time-dt);
   if(signature)tickSignature(signature,dt);
-  let blocked=false;
+  let blocked=false, trafficAhead=false;
   for(const other of field){
     if(other===b||other.finished)continue;
     const dx=other.pos.x-b.pos.x,dz=other.pos.z-b.pos.z;
     const forward=dx*here.tan.x+dz*here.tan.z;
     if(forward>0&&forward<12&&Math.abs(dx*here.right.x+dz*here.right.z)<2.3){
+      trafficAhead=true;
       lane=b.laneOffset+(b.laneOffset>=0?2.7:-2.7);
       if(forward<5)blocked=true;
     }
@@ -94,7 +95,7 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   if(guidance)target=Math.min(target,guidance.cap);
   // Slight road pace when clear only. Leave pit, tight bends, traffic,
   // terrain hazards, special boosts and the prior gap policy unchanged.
-  const safe=!pit&&!blocked&&!guidance&&event.format!=='Hyperloop'&&shift.time<=0&&!signature?.active&&
+  const safe=!pit&&!trafficAhead&&!guidance&&event.format!=='Hyperloop'&&shift.time<=0&&!signature?.active&&
     !(b.chassis&&(b.chassis.hot||cinderRivalLane(here,0)>0));
   const tempo=safe?rivalClearTempo(bend):null;
   if(tempo)target*=tempo.speed;
