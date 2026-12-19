@@ -1281,7 +1281,7 @@ body.mode-creative #sandbox-dock {
 @media(pointer:coarse) and (orientation:landscape){
  body.mode-br #br-hud{
   --br-pack-movement:calc(max(var(--hud-left),var(--hud-right)) + var(--br-touch-stick,clamp(94px,27dvh,144px)) * max(1,var(--pad-scale,1)) + 12px);
-  --br-pack-actions:calc(max(var(--hud-left),var(--hud-right)) + var(--br-touch-action-width,calc(var(--thumb,44px) * 3.6)) + 12px);
+  --br-pack-actions:calc(max(var(--hud-left),var(--hud-right)) + var(--br-touch-safe-width,var(--br-touch-action-width,calc(var(--thumb,44px) * 3.6))) + 12px);
   --br-pack-left:var(--br-pack-movement);--br-pack-right:var(--br-pack-actions);
   --br-pack-top:max(52px,calc(env(safe-area-inset-top) + 46px));
  }
@@ -1291,7 +1291,7 @@ body.mode-creative #sandbox-dock {
 @media(pointer:coarse) and (orientation:portrait){
  body.mode-br #br-hud{
   --br-pack-top:max(105px,calc(env(safe-area-inset-top) + 101px));
-  --br-pack-clear-bottom:calc(var(--br-touch-floor,calc(112px + env(safe-area-inset-bottom))) + max(var(--br-touch-stick,110px) * max(1,var(--pad-scale,1)),var(--br-touch-action-height,calc(var(--thumb,62px) * 3.7))) + 8px);
+  --br-pack-clear-bottom:calc(var(--br-touch-floor,calc(112px + env(safe-area-inset-bottom))) + max(var(--br-touch-stick,110px) * max(1,var(--pad-scale,1)),var(--br-touch-safe-height,var(--br-touch-action-height,calc(var(--thumb,62px) * 3.7)))) + 8px);
  }
  body.mode-br #br-pack-panel{top:var(--br-pack-top);left:max(8px,env(safe-area-inset-left));bottom:auto;width:min(460px,calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:min(540px,max(0px,calc(100dvh - var(--br-pack-top) - var(--br-pack-clear-bottom))))}
 }
@@ -1573,6 +1573,12 @@ body.in-air #touch-actions .t-btn.down{background:#b77718!important}
     --br-touch-optional:calc(var(--br-touch-inner) + var(--br-touch-row));
     --br-touch-action-width:calc(var(--br-touch-optional) + var(--br-touch-tap));
     --br-touch-action-height:calc(var(--br-touch-row)*2 + var(--br-touch-fire));
+    --br-touch-quick:52px;
+    --br-touch-clear:5px;
+    --br-touch-quick-inner:calc(var(--br-touch-fire) + var(--br-touch-clear));
+    --br-touch-jetpack:max(var(--br-touch-optional),calc(var(--br-touch-quick-inner) + var(--br-touch-quick) + var(--br-touch-clear)));
+    --br-touch-safe-width:max(var(--br-touch-action-width),calc(var(--br-touch-jetpack) + var(--br-touch-tap)));
+    --br-touch-safe-height:calc(var(--br-touch-action-height) + var(--br-touch-quick) - var(--br-touch-tap));
   }
   body.mode-br:not(.in-vehicle) #touch-joy {
     bottom:var(--br-touch-floor)!important;
@@ -1644,20 +1650,28 @@ body.in-air #touch-actions .t-btn.down{background:#b77718!important}
     height:28px!important;
   }
   body.mode-br:not(.in-vehicle) #touch-actions #t-atk .t-lbl {font-size:9px}
+  body.mode-br:not(.in-vehicle) #touch-actions :is(#t-scope,#t-up,#t-reload,#t-slide) {
+    width:var(--br-touch-quick)!important;
+    height:var(--br-touch-quick)!important;
+    min-width:var(--br-touch-quick)!important;
+  }
   body.mode-br:not(.in-vehicle) #touch-actions #t-up {
     --br-action-y:calc(var(--br-touch-action-height) - var(--br-touch-tap));
   }
   body.mode-br:not(.in-vehicle) #touch-actions #t-scope {
     --br-action-x:var(--br-touch-inner);
-    --br-action-y:calc(var(--br-touch-row)*2);
+    --br-action-y:max(calc(var(--br-touch-row)*2),calc(var(--br-touch-row) + var(--br-touch-quick) + var(--br-touch-clear)));
   }
   body.mode-br:not(.in-vehicle) #touch-actions #t-reload {
-    --br-action-x:var(--br-touch-inner);
+    --br-action-x:var(--br-touch-quick-inner);
     --br-action-y:var(--br-touch-row);
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-slide {
+    --br-action-y:min(0px,calc(var(--br-touch-row) - var(--br-touch-quick) - var(--br-touch-clear)));
   }
   body.mode-br:not(.in-vehicle) #touch-actions #t-act {--br-action-x:var(--br-touch-inner)}
   body.mode-br:not(.in-vehicle) #touch-actions #t-jetpack {
-    --br-action-x:var(--br-touch-optional);
+    --br-action-x:var(--br-touch-jetpack);
     --br-action-y:var(--br-touch-row);
   }
   body.mode-br:not(.in-vehicle) #touch-actions button.t-btn:is(:active,.held,.down) {
@@ -1692,6 +1706,7 @@ body.in-air #touch-actions .t-btn.down{background:#b77718!important}
 @media (pointer:coarse) and (orientation:portrait) and (max-width:350px) {
   body.mode-br {
     --br-touch-stick:96px;
+    --br-touch-quick:50px;
     --br-touch-tap:46px;
     --br-touch-fire:64px;
     --br-touch-gap:6px;
@@ -1780,6 +1795,16 @@ body:has(:is(#tactical-map-modal,#quick-pause-modal,#br-result-modal).open) #br-
  body.mode-br.pref-left #br-hud #br-loot-strip{left:max(8px,env(safe-area-inset-left));right:auto}
 }
 
+/* Keep the live pickup strip outside the optional Jetpack edge when it is equipped. */
+@media (pointer:coarse) and (orientation:landscape){
+ body.mode-br.br-has-jetpack:not(.in-vehicle) #br-hud #br-loot-strip{
+  right:max(var(--br-loot-side),calc(var(--hud-right) + var(--br-touch-safe-width) + var(--br-touch-clear)));
+ }
+ body.mode-br.br-has-jetpack.pref-left:not(.in-vehicle) #br-hud #br-loot-strip{
+  left:max(16vw,calc(var(--hud-left) + var(--br-touch-safe-width) + var(--br-touch-clear)));right:auto;
+ }
+}
+
 /* Creative-only test-drive surfaces (sandbox dock and saved worlds). */
 .sb-test-drives{display:grid;gap:7px}
 .sb-test-drives h3,.sb-test-drives p,#creative-test-drive-dialog h2{margin:0}
@@ -1852,6 +1877,9 @@ body.mode-br #btn-quick-pause svg{width:17px;color:#f3eee3}
   body.mode-br:not(.in-vehicle) #touch-actions #t-atk .br-compact-fire-icon{display:block;width:23px!important;height:23px!important;color:#fff}
   body.mode-br:not(.in-vehicle) #touch-actions .t-lbl{font-size:7.5px;letter-spacing:.015em}
   body.mode-br:not(.in-vehicle) #touch-actions #t-atk .t-lbl{display:none}
+  body.mode-br:not(.in-vehicle) #touch-actions :is(#t-scope,#t-up,#t-reload,#t-slide)::after{inset:3px;border-color:#eee9dfa0}
+  body.mode-br:not(.in-vehicle) #touch-actions :is(#t-scope,#t-up,#t-reload,#t-slide) svg{width:21px!important;height:21px!important}
+  body.mode-br:not(.in-vehicle) #touch-actions :is(#t-scope,#t-up,#t-reload,#t-slide) .t-lbl{font-size:9px;letter-spacing:.015em}
   body.mode-br:not(.in-vehicle) #touch-joy{
     background:radial-gradient(circle,transparent 0 48%,#e3e0d947 49% 50%,rgba(16,16,16,.16) 51% 64%,transparent 66%);
     border-color:#ede9e04a;box-shadow:none;
