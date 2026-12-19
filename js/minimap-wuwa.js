@@ -1,6 +1,7 @@
 import {districts} from './island-events.js';
 import { MAP_HALF, WATER_Y } from './world.js';
 import { RARE_SPAWNS } from './br-vehicles.js';
+import {brRingGuide,syncBrRingGuide} from './br-ring-guide.js';
 
 export const ISLAND_POIS = [
   { name: 'DOWNTOWN CITY', x: 24, z: 24, c: '#38bdf8' },
@@ -21,6 +22,7 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
   const northBadge = document.getElementById('wuwa-north');
   const zoneTag = document.getElementById('wuwa-zone-tag');
   const coordEl = document.getElementById('wuwa-coords');
+  const ringGuide = document.getElementById('br-ring-guide');
 
   let waypoint = null;
   let zoom = 1.0;
@@ -387,6 +389,8 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
     miniCtx.scale(1 / scaleFactor, 1 / scaleFactor);
 
     const br = getBr?.();
+    syncBrRingGuide(ringGuide,br?.active&&br.phase==='combat'
+      ? brRingGuide(br.zone,fx,fz,rot,(half-1)/pxPerWorld):null);
     if (br?.active) {
       const z = br.zone;
       // Safe Zone ring + outside storm tint

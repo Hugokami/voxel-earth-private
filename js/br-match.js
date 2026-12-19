@@ -1,9 +1,9 @@
 import {districtSigns} from './district-signs.js';
 import {lootRenderer} from './loot-renderer.js';
 import {ProfileGeometry} from './profile-geometry.js';
-import {FieldGrid} from './field-grid.js';
+import {FieldGrid,fieldReachDistance} from './field-grid.js';
 import {districts,islandSchedule,islandReplay} from './island-events.js';
-import {placement} from './competition.js';
+import {placement,blocked as competitionBlocked} from './competition.js';
 import {syncBrWeaponGlyph} from './br-weapon-hud.js';
 import * as THREE from 'three';
 import { hash2 } from './world.js';
@@ -1003,6 +1003,20 @@ export function createBattleRoyaleController({
     return best;
   }
 
+  function lootInSight(it){
+    toward.set(it.x,it.y+.32,it.z).sub(eye);
+    const len=toward.length();
+    return len<.3||!raycastDir(eye,toward.normalize(),len-.12);
+  }
+
+  function tapNearbyLoot(it){
+    if(!it||!active||phase!=='combat'||state.mode!=='foot'||loadout.hp<=0||
+      competitionBlocked()||document.getElementById('tactical-map-modal')?.classList.contains('open')||
+      lootItems[it.id-1]!==it||fieldReachDistance(it,state.px,state.py,state.pz)===Infinity)return;
+    eye.set(state.px,state.py+1.2,state.pz);
+    if(lootInSight(it))collectLootItem(it,true);
+  }
+
   function updateLoot(dt){
     visibilityDelay-=dt;
     if(visibilityDelay<=0){
@@ -1013,11 +1027,7 @@ export function createBattleRoyaleController({
     }
     if(hudDelay>0)return;
     eye.set(state.px,state.py+1.2,state.pz);
-    nearby=grid.nearby(state.px,state.py,state.pz,it=>{
-      toward.set(it.x,it.y+.32,it.z).sub(eye);
-      const len=toward.length();
-      return len<.3||!raycastDir(eye,toward.normalize(),len-.12);
-    });
+    nearby=grid.nearby(state.px,state.py,state.pz,lootInSight);
     for(const it of nearby)if(canAutoPickup(loadout,it.item))collectLootItem(it,false);
   }
 
@@ -1385,7 +1395,7 @@ export function createBattleRoyaleController({
     // Nearby manual loot strip (cached so mobile touch clicks don't get canceled mid-tap)
     const lootBar = document.getElementById('br-loot-strip');
     if (lootBar) {
-      const near = phase === 'combat' ? nearby.filter(it=>!it.taken).slice(0,4) : [];
+      const near = phase === 'combat'&&state.mode==='foot' ? nearby.filter(it=>!it.taken).slice(0,4) : [];
       const lKey = near.map(it => it.id).join(',');
       if (lKey !== lastLootKey) {
         lastLootKey = lKey;
@@ -1397,8 +1407,12 @@ export function createBattleRoyaleController({
           b.type = 'button';
           b.className = 'br-loot-btn';
           b.style.setProperty('--rarity',RARITIES[it.item.rarity || 'common']?.color || '#38bdf8');
-          b.textContent = it.item.label;
-          b.onclick=()=>collectLootItem(it,true);
+          const name=document.createElement('span');
+          name.className='br-loot-name';
+          name.textContent=it.item.label;
+          b.append(name);
+          b.setAttribute('aria-label','Pick up '+it.item.label);
+          b.onclick=()=>tapNearbyLoot(it);
           b.onpointerdown=e=>e.stopPropagation();
           lootBar.appendChild(b);
         }

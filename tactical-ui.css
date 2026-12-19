@@ -1518,3 +1518,45 @@ body:is(.in-vehicle,.br-in-plane,.br-skydiving,.menu-open) #br-vehicle-entry,bod
 #door-action:not([hidden]){position:fixed;z-index:88;top:40%;left:64%;transform:translate(-50%,-50%);min-height:46px;padding:0 16px;background:#ffbf48;color:#101722;border:1px solid #ffe3a6;border-radius:6px;font:800 14px system-ui;box-shadow:0 4px 12px #06081160;touch-action:manipulation;pointer-events:auto}
 #door-action:active{background:white}
 body:has(.open:is(#quick-pause-modal,#garage-modal,#br-map-modal,#br-result-modal),dialog[open]) #door-action{display:none!important}
+
+/* BR-only guidance below the map; it never changes the map's hit area. */
+body.mode-br #br-ring-guide:not([hidden]){
+ position:absolute;top:calc(100% + 4px);left:0;display:inline-flex;gap:5px;align-items:center;
+ white-space:nowrap;pointer-events:none;border:1px solid #659ab3;border-radius:5px;padding:3px 6px;
+ background:#0d2133eb;color:#ecf8ff;font:700 11px/1.15 system-ui;
+}
+#br-ring-guide i{
+ width:11px;height:11px;flex:none;background:#7ee7ff;
+ clip-path:polygon(50% 0,100% 98%,50% 70%,0 98%);
+}
+body:not(.mode-br) #br-ring-guide,body.menu-open #br-ring-guide,
+body:has(:is(#tactical-map-modal,#quick-pause-modal,#br-result-modal).open) #br-ring-guide{
+ display:none!important;
+}
+
+/* A small scrollable pickup list, separated from the existing thumb controls. */
+@media (pointer:coarse){
+ body.mode-br #br-hud #br-loot-strip{
+  --br-loot-side:max(16vw,calc(var(--hud-right) + var(--thumb)*3.6 + 8px));
+  bottom:27%;right:var(--br-loot-side);left:auto;width:min(164px,29vw);max-height:100px;
+  box-sizing:border-box;gap:3px;padding:3px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+ }
+ body.mode-br.pref-left #br-hud #br-loot-strip{
+  left:max(16vw,calc(var(--hud-left) + var(--thumb)*3.6 + 8px));right:auto;
+ }
+ body.mode-br #br-hud #br-loot-strip::before{display:none}
+ body.mode-br #br-hud #br-loot-strip button{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;box-sizing:border-box;
+  min-height:44px;touch-action:pan-y;
+ }
+ body.mode-br #br-hud #br-loot-strip .br-loot-name{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ }
+}
+@media (pointer:coarse) and (orientation:portrait){
+ body.mode-br #br-hud #br-loot-strip{
+  right:max(8px,env(safe-area-inset-right));left:auto;width:min(154px,37vw);
+  bottom:max(39%,calc(114px + var(--thumb)*3.5 + env(safe-area-inset-bottom)));
+ }
+ body.mode-br.pref-left #br-hud #br-loot-strip{left:max(8px,env(safe-area-inset-left));right:auto}
+}

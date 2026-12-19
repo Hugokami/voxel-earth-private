@@ -1,4 +1,9 @@
 // World coordinates, independent of chunk residency and negative map origins.
+export function fieldReachDistance(item,x,y,z){
+  if(!item||item.taken||!(Math.abs(item.y-y)<=1.65))return Infinity;
+  const distance=(item.x-x)**2+(item.z-z)**2;
+  return distance<=9.5?distance:Infinity;
+}
 export class FieldGrid {
   cells=new Map();
   add(item){
@@ -13,9 +18,8 @@ export class FieldGrid {
         const entries=this.cells.get(i+','+j);
         if(!entries)continue;
         for(const it of entries){
-          if(it.taken||Math.abs(it.y-y)>1.65)continue;
-          const distance=(it.x-x)**2+(it.z-z)**2;
-          if(distance>9.5||!clear(it))continue;
+          const distance=fieldReachDistance(it,x,y,z);
+          if(distance===Infinity||!clear(it))continue;
           it.distance=distance;
           out.push(it);
         }
