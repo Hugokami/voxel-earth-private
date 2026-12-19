@@ -6,6 +6,7 @@ import {FieldGrid,fieldReachDistance} from './field-grid.js';
 import {districts,islandSchedule,islandReplay} from './island-events.js';
 import {placement,blocked as competitionBlocked} from './competition.js';
 import {syncBrWeaponGlyph} from './br-weapon-hud.js';
+import {placeMuzzleTracer,visualLaunchOffset,updateLaunchVisual} from './rendered-muzzle.js';
 import * as THREE from 'three';
 import { hash2 } from './world.js';
 import {dropRoute} from './drop-route.js';
@@ -42,7 +43,7 @@ const ATT_POOL        = ['red_dot', 'scope_2x', 'scope_4x', 'scope_8x', 'suppres
 export function createBattleRoyaleController({
   scene, camera, audio, state, vehicles, carFleet, carColors, loadCarGLB, loadTransportGLB, loadTankGLB,
   interior,groundY,packedGround, raycastDir, isSolid, explodeAt, spawnParticle, awardCredits, showPrompt,
-  train,pace,onToggleMap, getAimRay, tracerOrigin, releaseControls
+  train,pace,onToggleMap, getAimRay, tracerOrigin, visualTracerOrigin=tracerOrigin, releaseControls
 }) {
   let active = false;
   let activeMap = null;
@@ -891,7 +892,9 @@ export function createBattleRoyaleController({
       rMesh.position.copy(tracerOrigin());
       rMesh.lookAt(rMesh.position.clone().add(ray.direction));
       scene.add(rMesh);
-      projectiles.push({ kind: 'rocket', mesh: rMesh, vel: ray.direction.clone().multiplyScalar(58), life: 3.5, dmg: stats.damage, ejectCallback });
+      const simulation=rMesh.position.clone(),visual=visualLaunchOffset(simulation,visualTracerOrigin(stats.id));
+      updateLaunchVisual(rMesh.position,simulation,visual,0);
+      projectiles.push({ kind: 'rocket', mesh: rMesh, pos:simulation, visual, vel: ray.direction.clone().multiplyScalar(58), life: 3.5, dmg: stats.damage, ejectCallback });
       if (ammoRes.emptyAfter) startReload(loadout);
       syncUI();
       return true;
@@ -899,6 +902,7 @@ export function createBattleRoyaleController({
 
     const origin = ray.origin.clone();
     let impact='';
+    const startPt=visualTracerOrigin(stats.id);
     for (let p = 0; p < (stats.pellets || 1); p++) {
       const dir = ray.direction.clone();
       const sp = stats.spread * (scoped ? 0.35 : 1.0);
@@ -919,8 +923,7 @@ export function createBattleRoyaleController({
         spawnFloatingDmg(vehHit.point, Math.round(stats.damage * 0.9), false);
         triggerHitmarker(false, true);
         for (let k = 0; k < 4; k++) spawnParticle(vehHit.point.x, vehHit.point.y, vehHit.point.z, (Math.random() - 0.5) * 4, 1 + Math.random() * 3, (Math.random() - 0.5) * 4, 0.35, 0.3);
-        const startPt = tracerOrigin();
-        spawnTracerLine(startPt, vehHit.point);
+        spawnTracerLine(startPt, vehHit.point,dir);
         if (res.exploded) showPrompt(`${vehHit.veh.name} DESTROYED!`, 2.0);
       } else if (botHit) {
         const dmg = Math.round(stats.damage * (botHit.isHead ? stats.headshotMult : 1));
@@ -932,12 +935,10 @@ export function createBattleRoyaleController({
         if (ch) { ch.classList.add('hit'); clearTimeout(ch._ht); ch._ht = setTimeout(() => ch.classList.remove('hit'), 110); }
         impact='hit';
 
-        const startPt = tracerOrigin();
-        spawnTracerLine(startPt, botHit.point);
+        spawnTracerLine(startPt, botHit.point,dir);
       } else {
         const endPt = origin.clone().addScaledVector(dir, maxD);
-        const startPt = tracerOrigin();
-        spawnTracerLine(startPt, endPt);
+        spawnTracerLine(startPt, endPt,dir);
         if(vox){
           impact||='surface';
           spawnParticle(vox.hit[0]+.5,vox.hit[1]+.5,vox.hit[2]+.5,-dir.x*2,1.8,-dir.z*2,.3,.25);
@@ -966,12 +967,10 @@ export function createBattleRoyaleController({
 
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
   const localTracers = [], spareLines=[],lineGeo=new ProfileGeometry(.032,.032,1);
-  function spawnTracerLine(start, end) {
-    const d = end.clone().sub(start);
+  function spawnTracerLine(start,end,direction){
+    if(!start)return;
     const m=spareLines.pop()||new THREE.Mesh(lineGeo,tracerMat);
-    m.scale.z=Math.max(.4,d.length());
-    m.position.copy(start).addScaledVector(d, 0.5);
-    m.lookAt(end);
+    if(!placeMuzzleTracer(m,start,end,direction)){spareLines.push(m);return;}
     scene.add(m);
     localTracers.push({ mesh: m, life: 0.07 });
   }
@@ -1208,8 +1207,9 @@ export function createBattleRoyaleController({
       const pr = projectiles[i];
       if (pr.kind === 'rocket') {
         pr.life -= dt;
-        pr.mesh.position.addScaledVector(pr.vel, dt);
-        const p = pr.mesh.position;
+        const p=pr.pos??pr.mesh.position;
+        p.addScaledVector(pr.vel,dt);
+        if(pr.pos)updateLaunchVisual(pr.mesh.position,p,pr.visual,dt);
         const hitVeh = vehMgr.raycast(p, pr.vel.clone().normalize(), 2.2, [vehicles.plane, vehicles.heli].filter(Boolean));
         const hitBot = botSys.raycast(p, pr.vel.clone().normalize(), 2.0);
         if (isSolid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) || p.y <= groundY(p.x, p.z) + 0.2 || hitVeh || hitBot || pr.life <= 0) {

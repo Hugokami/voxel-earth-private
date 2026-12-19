@@ -1,6 +1,7 @@
 import {savedKit} from './career.js';
 import {getEffectiveStats} from './br-loadout.js';
 import {Extrusion} from './profile-geometry.js';
+import {placeMuzzleTracer,visualLaunchOffset,updateLaunchVisual} from './rendered-muzzle.js';
 import * as THREE from 'three';
 import { BR_WEAPONS, buildDetailedWeaponMesh, buildHeavyTankMesh } from './gunplay-models.js';
 import { createBRBotSystem } from './br-bots.js';
@@ -15,7 +16,7 @@ export function createCreativeSandboxController({
   scene, audio, state, vehicles, carFleet, planeFleet,
   equipCarSpec, equipPlaneSpec, loadTankGLB,canTestDriveCars=()=>false,
   interior,groundY, raycastDir, explodeAt, spawnParticle, enterMode,
-  showPrompt, getAimRay, tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
+  showPrompt, getAimRay, tracerOrigin, visualTracerOrigin=tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
   setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = [],
   metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true, botGround=null
 }) {
@@ -60,13 +61,10 @@ export function createCreativeSandboxController({
     onSpawnDeathCrate: null
   });
 
-  function spawnTracer(start, end) {
-    const dir = new THREE.Vector3().subVectors(end, start);
-    const len = Math.max(0.5, Math.min(180, dir.length()));
-    const mesh = linePool.pop() || new THREE.Mesh(lineShape,tracerMat);
-    mesh.scale.z=len;
-    mesh.position.copy(start).addScaledVector(dir.normalize(), len * 0.5);
-    mesh.lookAt(start.clone().addScaledVector(dir, len));
+  function spawnTracer(start,end,direction){
+    if(!start)return;
+    const mesh=linePool.pop()||new THREE.Mesh(lineShape,tracerMat);
+    if(!placeMuzzleTracer(mesh,start,end,direction)){linePool.push(mesh);return;}
     scene.add(mesh);
     tracers.push({ mesh, life: 0.075 });
   }
@@ -146,7 +144,9 @@ export function createCreativeSandboxController({
       m.position.copy(tracerOrigin());
       m.lookAt(m.position.clone().add(ray.direction));
       scene.add(m);
-      projectiles.push({ mesh: m, pos: m.position, vel: ray.direction.clone().multiplyScalar(54), life: 4.0 });
+      const simulation=m.position.clone(), visual=visualLaunchOffset(simulation,visualTracerOrigin(weaponId));
+      updateLaunchVisual(m.position,simulation,visual,0);
+      projectiles.push({ mesh: m, pos: simulation, visual, vel: ray.direction.clone().multiplyScalar(54), life: 4.0 });
       recoil = Math.min(0.24, recoil + 0.14);
       return true;
     }
@@ -156,6 +156,7 @@ export function createCreativeSandboxController({
     const pellets = spec.pellets || 1;
     const baseSpread = spec.spread * (scoped ? 0.18 : 0.72);
     let impact='';
+    const startPt=visualTracerOrigin(weaponId);
     for (let p = 0; p < pellets; p++) {
       const dir = ray.direction.clone();
       dir.x += (Math.random() - 0.5) * baseSpread * 2;
@@ -165,17 +166,16 @@ export function createCreativeSandboxController({
       const worldHit = raycastDir(ray.origin, dir, spec.range || 160);
       const maxD = worldHit ? worldHit.dist : (spec.range || 160);
       const botHit = botSys.raycast(ray.origin, dir, maxD);
-      const startPt = tracerOrigin();
 
       if (botHit) {
         impact='hit';triggerHitmarker(botHit.isHead);
         const dmg = Math.round((spec.damage || 36) * (botHit.isHead ? 1.8 : 1.0));
         botSys.damageBot(botHit.bot, dmg, dir.x * 4, dir.z * 4, 'YOU', spec.name, true);
-        spawnTracer(startPt, botHit.point);
+        spawnTracer(startPt, botHit.point,dir);
         spawnParticle(botHit.point.x, botHit.point.y, botHit.point.z, (Math.random() - 0.5) * 3, 2, (Math.random() - 0.5) * 3, 0.3, 0.32);
       } else {
         const endPt = worldHit ? worldHit.point : ray.origin.clone().addScaledVector(dir, maxD);
-        spawnTracer(startPt, endPt);
+        spawnTracer(startPt, endPt,dir);
         if (worldHit) {
           impact||='surface';
           spawnParticle(worldHit.point.x, worldHit.point.y, worldHit.point.z, (Math.random() - 0.5) * 2.5, 1.8, (Math.random() - 0.5) * 2.5, 0.25, 0.24);
@@ -575,6 +575,7 @@ export function createCreativeSandboxController({
       pr.life -= dt;
       const step = pr.vel.clone().multiplyScalar(dt);
       pr.pos.add(step);
+      if(pr.pos!==pr.mesh.position)updateLaunchVisual(pr.mesh.position,pr.pos,pr.visual,dt);
       const hitWorld = raycastDir(pr.pos, pr.vel.clone().normalize(), 1.4);
       const hitBot = botSys.raycast(pr.pos, pr.vel.clone().normalize(), 1.6);
       if (hitWorld || hitBot || pr.life <= 0) {

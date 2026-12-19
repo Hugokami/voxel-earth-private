@@ -4,6 +4,7 @@ import * as meridianHouses from './meridian-br-rowhouse.js';
 import {createMeridianHouseNav} from './meridian-br-house-nav.js';
 const {appliedBrMeridianRowhouse,meridianRowhouseDetour,meridianRowhouseLanding}=meridianHouses;
 import * as THREE from 'three';
+import {renderedMuzzle,placeMuzzleTracer} from './rendered-muzzle.js';
 import { BR_WEAPONS, buildDetailedWeaponMesh } from './gunplay-models.js';
 
 const BOT_NAMES = [
@@ -51,19 +52,17 @@ export async function preparePassengers(){
 
 export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, audio, spawnParticle, onKillFeed, onGunshotPing, onSpawnDeathCrate, practice=null }) {
   const bots = [];
-  const tracers = [], spare=[], trail=new Extrusion(.035,.035,1),delta=new THREE.Vector3();
+  const tracers = [], spare=[], trail=new Extrusion(.035,.035,1);
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 });
   let mapHalfX=330,mapHalfZ=330,eastArea=null,rowhouse=false,houseNav=null;
 
-  function addTracer(start, end) {
-    const dir = delta.subVectors(end, start);
-    const len = Math.max(0.5, dir.length());
+  const botMuzzle=new THREE.Vector3();
+  function addTracer(start,end,direction){
+    if(!start)return;
     const mesh=spare.pop()||new THREE.Mesh(trail,tracerMat);
-    mesh.scale.z=len;
-    mesh.position.copy(start).addScaledVector(dir, 0.5);
-    mesh.lookAt(end);
+    if(!placeMuzzleTracer(mesh,start,end,direction)){spare.push(mesh);return;}
     scene.add(mesh);
-    tracers.push({ mesh, life: 0.07 });
+    tracers.push({mesh,life:.07});
   }
 
   function clear() {
@@ -381,9 +380,8 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
             b.kick=1;
             if((px-b.pos.x)**2+(pz-b.pos.z)**2<14400){
               const model=b.rig.weaponSlot.children[0];
-              const start=model?.userData.tip&&b.rig.weaponSlot.visible
-                ? model.localToWorld(new THREE.Vector3(...model.userData.tip)):origin;
-              addTracer(start, hitEnd);
+              const start=renderedMuzzle(model,botMuzzle,b.weaponId);
+              addTracer(start,hitEnd,aimDir);
             }
             onGunshotPing?.(b.pos.x, b.pos.z, b.id);
 

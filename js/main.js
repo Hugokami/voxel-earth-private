@@ -1,4 +1,5 @@
 import {createCreativeBlastFx} from './creative-blast-fx.js';
+import {renderedMuzzle} from './rendered-muzzle.js';
 import {furnish} from './room-details.js';
 import {ProfileGeometry,Extrusion} from './profile-geometry.js';
 import {destination,unlocked} from './realms.js';
@@ -3699,6 +3700,11 @@ function tankViewDirection(tank){
   const dir=camera.getWorldDirection(new THREE.Vector3());
   const hit=raycastDir(camera.position,dir,180);
   return camera.position.clone().addScaledVector(dir,hit?.dist??180).sub(tank.pos).sub(new THREE.Vector3(0,2,0)).normalize();
+}
+const visualMuzzlePoint=new THREE.Vector3();
+function visualTracerOrigin(weaponId){
+  const slot=state.camFirstPerson?handWeaponSlot:steve.weaponSlot;
+  return renderedMuzzle(slot.children[0],visualMuzzlePoint,weaponId);
 }
 function tracerOrigin(){
   const model=(state.camFirstPerson?handWeaponSlot:steve.weaponSlot).children[0];
@@ -8007,7 +8013,7 @@ async function prepareIsland(){
   packedGround:brPackedFloor,interior:roomDetails.physics,raycastDir, isSolid, explodeAt, spawnParticle, awardCredits: awardModesCredits,
   pace:()=>preferences.rivals/100,
   train:()=>rollingStock.find(s=>s.train)?.group.position,
-  showPrompt, getAimRay: getBRAimRay, tracerOrigin, releaseControls
+  showPrompt, getAimRay: getBRAimRay, tracerOrigin, visualTracerOrigin, releaseControls
 });
   return brMatch;
 }
@@ -8104,7 +8110,7 @@ creativeSandbox = createCreativeSandboxController({
   loadTankGLB: () => loadCachedGLB('assets/models/tank_bastion.glb', 7.4, 0),
   groundY: (x,z,floor) => getFloorUnder(x,z,floor??(activeCustomMap ? activeCustomMap.maxY + 12 : 60)),
   interior:roomDetails.physics,raycastDir, explodeAt, spawnParticle, enterMode, showPrompt,
-  getAimRay: getBRAimRay, tracerOrigin, tankViewDirection, sandboxParking, releaseControls,
+  getAimRay: getBRAimRay, tracerOrigin, visualTracerOrigin, tankViewDirection, sandboxParking, releaseControls,
   openGarage: (tab = 'car') => garageShowroom.open(tab),
   metroRailEnabled,warpToMetroStation,
   canSpawnVehicles:()=>!(riding?.train&&metroRailEnabled())&&!(creativeTowerLiftTerrain&&creativeTowerLift?.riding),

@@ -275,11 +275,13 @@ function buildFieldBadge(part, glow, mode, light){
 export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
   const spec = BR_WEAPONS[weaponId] || BR_WEAPONS.m416;
   const [hue,light]=FIELD_COLORS[spec.id];
+  // Render anchor identity guards same-frame weapon switches.
   const longShell=attachments.muzzle==='suppressor'||attachments.suppressor;
   const tallCell=attachments.mag==='ext_mag'||attachments.ext_mag;
   const lowerPad=attachments.grip==='vert_grip'||attachments.vert_grip;
   const g=new THREE.Group();
   const {solid:p,beveled:b,sculpt:q,paint:d,signal:s,finish}=fieldModel(g);
+  g.userData.visualWeaponId=spec.id;
   const inlay=new THREE.Color(hue).lerp(new THREE.Color(PANEL),.65).getHex();
   const dark=new THREE.Color(hue).lerp(new THREE.Color(FRAME),.78).getHex();
   const ceramic=new THREE.Color(PANEL).lerp(new THREE.Color(hue),.30).getHex();
@@ -302,6 +304,7 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
 
   if(spec.id==='rpg'){
     g.userData.tip=[0,.02,-.85];
+    g.userData.visualMuzzle=[0,.023,-.813];
     p(FRAME,.104,.104,.90,0,.02,-.14,0,true);
     p(hue,.154,.132,.33,0,.022,-.34,0,true);
     p(PANEL,.169,.119,.095,0,.022,-.53,0,true);
@@ -320,6 +323,7 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
 
   if(spec.cat==='pistol'){
     g.userData.tip=[0,.032,longShell?-.43:-.28];
+    g.userData.visualMuzzle=[0,.032,longShell?-.431:-.276];
     q('z','fold',true,dark,.080,.076,.265,0,.022,-.071);
     q('y','heel',true,FRAME,.060,.143,.091,0,-.068,.019,.24);
     q('z','crest',true,ceramic,.090,.045,.117,0,.051,-.145);
@@ -347,6 +351,7 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
   // for the existing sprite/visual effects, not game behavior or collision.
   const front=-.06-core*.5-nose*.92;
   g.userData.tip=[0,.032,front-(longShell?.215:.025)];
+  g.userData.visualMuzzle=[0,.032,front-(longShell?.2185:.023)];
 
   const [shoulder,crown,frontPanel,markOffset,marks]=FIELD_LIVERY[spec.id];
   const [mainForm,toeForm,tailForm]=FIELD_RELIEF[spec.id];
