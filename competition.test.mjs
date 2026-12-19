@@ -81,6 +81,35 @@ test('actual controllers finish each event once and only after the correct gate'
   const ctrl=createRacingController({scene:new THREE.Scene(),groundY:()=>20,audio:{},spawnParticle(){},awardCredits:(n,e)=>payouts.push(e),showPrompt(){}});
   const car={spec:{id:'test',nitroCap:1,topSpeed:60},pos:new THREE.Vector3(),mesh:new THREE.Group(),name:'test'};
   const tick=dt=>ctrl.update(dt,0,car,false);
+  function driveGate(gate,samples){
+    const [x,z,y]=gate,center=new THREE.Vector3(x,y,z),n=samples.length;
+    const idx=samples.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<
+      (samples[best].x-x)**2+(samples[best].z-z)**2?i:best,0);
+    const tan=samples[(idx+1)%n].clone().sub(samples[(idx+n-1)%n]).normalize();
+    const right=new THREE.Vector3(-tan.z,0,tan.x).normalize();
+    const edge=ctrl.track.width/2-3;
+    const approaches=[0,edge,-edge,edge*.5,-edge*.5].map(offset=>center.clone().addScaledVector(right,offset));
+    const clear=p=>ctrl.bots.every(b=>{
+      const dx=b.pos.x-p.x,dz=b.pos.z-p.z;
+      const longitudinal=dx*tan.x+dz*tan.z,lateral=dx*right.x+dz*right.z;
+      return b.finished||Math.abs(b.pos.y-p.y)>1.6||Math.abs(lateral)>2.6||longitudinal< -7||longitudinal>5;
+    });
+    let lane=approaches.find(clear);
+    for(let i=0;!lane&&i<12;i++){tick(.04);lane=approaches.find(clear);}
+    assert.ok(lane,'clear local approach at '+ctrl.track.id+' '+gate.join(','));
+    assert.deepEqual(ctrl.nextCheckpoint,gate,'prior gate progress must be intact');
+    // Reanchor this short driving sample without sweeping a teleport across the intervening course.
+    ctrl.resetToCheckpoint(car);
+    car.pos.copy(lane).addScaledVector(tan,-1.45);
+    car._splineIdx=idx;
+    car.yaw=car.travelYaw=Math.atan2(-tan.x,-tan.z);
+    tick(.02);
+    assert.deepEqual(ctrl.nextCheckpoint,gate,'staging/reset does not count as crossing');
+    car.speed=50;
+    ctrl.applyTrackPhysics(car,.06,tan.x*3,tan.z*3,false);
+    tick(.06);
+    assert.notDeepEqual(ctrl.nextCheckpoint,gate,'bounded forward drive should cross the actual gate');
+  }
   for(const [event,index] of [...Object.keys(formats).filter(name=>name!==OBSTACLE_FORMAT).map(name=>[name,name==='Touge'?4:name==='Hyperloop'?5:0]),['Time Attack',0],['Grand Prix',1],['Grand Prix',2],['Grand Prix',3]]){
     const startCount=payouts.length;resultCard.scrollTop=25;
     document.getElementById('race-speed').textContent='209';
@@ -105,13 +134,13 @@ test('actual controllers finish each event once and only after the correct gate'
       }
       car.pos.set(x,pts[0][2],z);tick(.04);
     }
+    const samples=circuitPoints(ctrl.track,THREE).slice(0,-1);
     for(let lap=0;lap<ctrl.track.laps;lap++){
       const gates=event==='Touge'?pts.slice(1,10):pts.slice(1);
-      for(const [x,z,y] of gates){car.pos.set(x,y,z);tick(.12);}
+      for(const gate of gates)driveGate(gate,samples);
       if(event!=='Touge'){
         assert.equal(payouts.length,startCount,event);
-        const [x,z,y]=pts[0];
-        car.pos.set(x,y,z);tick(.16);
+        driveGate(pts[0],samples);
       }
     }
     tick(.2);
