@@ -1770,6 +1770,7 @@ audio.setVehicleProvider(() => vehicles);
 import {contourBorder} from './landscape-mesh.js';
 import {performer} from './performer.js';
 import {buildCyberViewHand} from './cyber-robot.js';
+import {buildCreativeViewGlove} from './creative-view-gloves.js';
 function buildTacticalOperator(){
   const rig=performer(0,true),{torso}=rig;
   const heldBlock=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),new THREE.MeshStandardMaterial());
@@ -2105,19 +2106,10 @@ const handMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.17,1), new THREE.
 handMesh.position.set(0.42, -0.34, -0.62); handMesh.rotation.set(0.25, 0.55, 0.1);
 const handWeaponSlot = new THREE.Group();
 const sleeves=new THREE.Group();
-const cloth=new THREE.MeshStandardMaterial({color:0x444e43,roughness:.83});
-const glove=new THREE.MeshStandardMaterial({color:0x232932,roughness:.71});
-const cuff=new THREE.MeshStandardMaterial({color:0x93613b,roughness:.63});
 const wrist=new THREE.Group(),supportHand=new THREE.Group(),sleeveSkins=[];
 for(const hand of [wrist,supportHand]){
-  const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.069,.26,4,10),cloth);
-  forearm.position.set(0,-.134,.142);forearm.rotation.x=-.89;
-  const palm=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),glove);
-  palm.scale.set(.062,.066,.091);
-  const seam=new THREE.Mesh(new THREE.TorusGeometry(.063,.009,6,12),cuff);
-  seam.position.set(0,-.064,.063);seam.rotation.x=.72;
+  const standard=buildCreativeViewGlove(hand===supportHand);
   const explorer=buildCyberViewHand();explorer.visible=false;
-  const standard=new THREE.Group();standard.add(forearm,palm,seam);
   hand.add(standard,explorer);sleeves.add(hand);
   sleeveSkins.push({standard,explorer});
 }
