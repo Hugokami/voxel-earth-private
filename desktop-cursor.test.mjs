@@ -36,15 +36,18 @@ test('real runtime Ctrl release frees canvas; relock click is inert and browser 
   };
   const attach=()=>{const events={};return {events,addEventListener(type,fn,options){events[type+(options===true?'Capture':'')]=fn;}};};
   const el={hidden:true,textContent:''},classes=new Set();
-  const doc=Object.assign(attach(),{hidden:false,activeElement:null,querySelector:()=>null,getElementById:id=>id==='desktop-cursor-status'?el:{open:false},
+  const overlays=new Set();
+  const doc=Object.assign(attach(),{hidden:false,activeElement:null,querySelector:selector=>[...overlays].some(open=>selector.includes(open))?{}:null,
+    getElementById:id=>id==='desktop-cursor-status'?el:{open:false},
     body:{classList:{contains:c=>classes.has(c),toggle(c,on){if(on)classes.add(c);else classes.delete(c);}}},
     exitPointerLock(){doc.pointerLockElement=null;doc.events.pointerlockchange();}});
-  let look=0,shots=0,requested=0,released=0,prevent=0,recover=0,deny=true,now=0;
+  let look=0,shots=0,requested=0,released=0,prevent=0,recover=0,deny=true,now=0,pending=null,delayCapture=false;
   const canvas=Object.assign(attach(),{isConnected:true,requestPointerLock(){
     requested++;
     if(deny)return Promise.reject(Error('browser denied keyboard relock'));
-    doc.pointerLockElement=canvas;doc.events.pointerlockchange();
-    return Promise.resolve();
+    const grant=()=>{doc.pointerLockElement=canvas;doc.events.pointerlockchange();};
+    if(delayCapture)return new Promise(resolve=>{pending=()=>{grant();resolve();};});
+    grant();return Promise.resolve();
   }});
   doc.pointerLockElement=canvas;
   const win=attach(),keys={};
@@ -54,9 +57,9 @@ test('real runtime Ctrl release frees canvas; relock click is inert and browser 
     brMatch:null,creativeSandbox:null,ruralWorld:false,sandboxSession:false,savedWorldPlaying:()=>false,cmdBar:{classList:{contains:()=>false}},fieldLife:{paused:()=>false},survivalWorld:{paused:()=>false},
     blocked:()=>false,createControlTap,isControlCode,performance:{now:()=>now},mappedCode:code=>code,
     releaseControls(){released++;ctx.dragging=false;ctx.state.holdBtn=-1;},keys,
-    roadCombat:{active:false},audio:{init(){}},primaryAction:()=>{shots++;},pickBlockUnderCrosshair:()=>{shots++;},
+    roadCombat:{active:false},metroRailEnabled:()=>true,audio:{init(){}},primaryAction:()=>{shots++;},pickBlockUnderCrosshair:()=>{shots++;},
     canBrFire:()=>false,applyLookDelta:()=>{look++;},clearBrMousePress(){},brPressBuffer:{clear(){}},brMousePending:false,
-    dragging:false,dragDist:0,bumpInput:0,canRecoverCreativeCar:()=>true,recoverCreativeCar:()=>{recover++;}});
+    dragging:false,dragDist:0,lastMX:0,lastMY:0,bumpInput:0,canRecoverCreativeCar:()=>true,recoverCreativeCar:()=>{recover++;}});
   runInContext(span('const desktopCursorStatus=','window.addEventListener(\'keyup\', (e) => { keys[')+
     span("document.addEventListener('pointerlockchange'","renderer.domElement.addEventListener('pointerdown'"),ctx);
   const key=(code,more={})=>event(code,{preventDefault(){prevent++;},...more});
@@ -90,4 +93,30 @@ test('real runtime Ctrl release frees canvas; relock click is inert and browser 
   win.events.keydown(key('KeyR',{ctrlKey:true}));assert.equal(recover,0);
   win.events.keydown(key('KeyR'));assert.equal(recover,1,'plain R still recovers the Creative car');
   assert.ok(released>=3);
+
+  ctx.state.mode='foot';tap();
+  assert.equal(classes.has('desktop-cursor-free'),true);
+  for(const selector of ['#train-list-modal.open','#tactical-map-modal.open','#creative-map-modal.open']){
+    overlays.add(selector);tap();canvas.events.mousedown(mouse(0));
+    assert.equal(requested,2,selector+' is never captured behind');assert.equal(doc.pointerLockElement,null);
+    overlays.delete(selector);
+  }
+  delayCapture=true;tap();assert.equal(requested,3);
+  overlays.add('#train-list-modal.open');pending();await Promise.resolve();
+  assert.equal(doc.pointerLockElement,null,'queued grant is refused if a menu opened in flight');
+  assert.equal(classes.has('desktop-cursor-free'),true);
+  overlays.clear();delayCapture=false;
+  ctx.riding={train:true};runInContext('paintDesktopCursor()',ctx);
+  assert.equal(el.hidden,true,'cursor hint is hidden on board');
+  tap();assert.equal(requested,3,'train rejects keyboard capture');
+  canvas.events.mousedown(mouse(1));win.events.mouseup(mouse(1));
+  canvas.events.mousedown({...mouse(0),clientX:10,clientY:10});
+  win.events.mousemove({...mouse(0),clientX:20,clientY:20});win.events.mouseup(mouse(0));
+  canvas.events.mousedown(mouse(2));win.events.mouseup(mouse(2));
+  assert.equal(look,2,'train camera accepts drag');
+  assert.equal(shots,0,'train clicks cannot arm gameplay, even after drag or middle click');
+  assert.equal(requested,3,'train click cannot recapture');
+  ctx.riding=null;runInContext('paintDesktopCursor()',ctx);
+  assert.equal(el.hidden,false,'free-cursor hint is restored on the platform');
+  assert.match(span('function updateModeUI() {','let brCarSafe='),/if\(!IS_MOBILE\)paintDesktopCursor\(\);/);
 });

@@ -2723,6 +2723,7 @@ function updateModeUI() {
   const onTrain = Boolean(riding && riding.train);
   document.body.classList.toggle('in-vehicle', state.mode !== 'foot' || Boolean(riding));
   document.body.classList.toggle('in-car', state.mode === 'car');
+  if(!IS_MOBILE)paintDesktopCursor();
   if(state.mode!=='car'){clearCreativeRecoveryCue();creativeRecoverPause.hidden=true;}
   document.body.classList.toggle('creative-test-drive',state.mode==='car'&&liveCreativeTrial());
   document.body.classList.toggle('in-tank', state.mode === 'tank');
@@ -2811,7 +2812,6 @@ function enterMode(newMode, vehObj = null, exitPose=null) {
   if(newMode!=='car'){phantomPhase.interrupt();updatePhantomHud(false);}
   brVehicleEntry?.clear();
   state.mode = newMode; updateModeUI();updateScopeBtnUI();
-  if(!IS_MOBILE)paintDesktopCursor();
 }
 
 let promptTimer = 0;
@@ -4655,7 +4655,7 @@ function desktopPointerAvailable(event){
   return desktopPointerMode()&&!state.invOpen&&!document.hidden&&!desktopTyping(event?.target)&&
     !desktopTyping(document.activeElement)&&!blocked()&&!fieldLife.paused()&&!survivalWorld.paused()&&
     !document.body.classList.contains('menu-open')&&
-    !document.querySelector('dialog[open],#cmd-bar.open,#craft-modal.open,#chest-modal.open,#sandbox-dock.open');
+    !document.querySelector('dialog[open],#cmd-bar.open,#craft-modal.open,#chest-modal.open,#sandbox-dock.open,#creative-map-modal.open,#tactical-map-modal.open,#train-list-modal.open');
 }
 function paintDesktopCursor(){
   const locked=document.pointerLockElement===renderer.domElement,usable=desktopPointerMode();
@@ -4832,13 +4832,18 @@ function landBrMousePress(){
 }
 function requestPointerLook(){
   const canvas=renderer.domElement;
-  if(IS_MOBILE||document.hidden||!canvas.isConnected||!canvas.requestPointerLock)return;
+  if(IS_MOBILE||document.hidden||riding?.train&&metroRailEnabled()||!canvas.isConnected||!canvas.requestPointerLock)return;
   try{canvas.requestPointerLock()?.catch(()=>{});}catch{}
 }
 document.addEventListener('pointerlockchange',()=>{
   if(!IS_MOBILE){
     if(document.pointerLockElement===renderer.domElement&&desktopCursorFree){
-      desktopCursorFree=false;desktopLockPending=0;releaseControls();paintDesktopCursor();
+      desktopLockPending=0;releaseControls();
+      if(!desktopPointerAvailable()){
+        // The browser may grant a queued request after a menu opens or the player boards.
+        document.exitPointerLock?.();paintDesktopCursor();return;
+      }
+      desktopCursorFree=false;paintDesktopCursor();
       return; // Explicit relock consumes all mouse intent; it is not a shot or build action.
     }
     paintDesktopCursor();
@@ -4862,6 +4867,11 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   }
   if (e.sourceCapabilities?.firesTouchEvents || !state.started || (roadCombat.active && e.button===0)) return; audio.init();
   if (state.invOpen) return;
+  if(riding?.train&&metroRailEnabled()){
+    // Keep camera drag on board without arming a click, build, ADS or mouse capture.
+    if(e.button===0||e.button===2){dragging=true;dragDist=0;lastMX=e.clientX;lastMY=e.clientY;}
+    return;
+  }
   if (state.mode === 'foot' && e.button === 1) { e.preventDefault(); pickBlockUnderCrosshair(); return; }
   if ((brMatch?.active || creativeSandbox?.active) && state.mode === 'tank' && e.button === 0) {
     state.holdBtn = 0; primaryAction();
@@ -4893,6 +4903,7 @@ window.addEventListener('mousemove', (e) => {
   applyLookDelta(dx, dy);
 });
 window.addEventListener('mouseup', (e) => {
+  if(riding?.train&&metroRailEnabled()){dragging=false;state.holdBtn=-1;clearBrMousePress();return;}
   if(!IS_MOBILE&&desktopCursorFree&&desktopPointerMode()){dragging=false;state.holdBtn=-1;clearBrMousePress();return;}
   if (dragging && dragDist < 6 && state.started && state.mode === 'foot') {
     if (e.button === 0) {
@@ -6523,8 +6534,12 @@ for(const train of standardEarth?[false,true]:[]){
       const modal = document.getElementById('train-list-modal');
       if (!modal) return;
       const next = typeof force === 'boolean' ? force : !modal.classList.contains('open');
-      if (next) renderTrainList();
-      modal.classList.toggle('open', next);
+      if(next){
+        releaseControls();
+        if(document.pointerLockElement)document.exitPointerLock();
+        renderTrainList();
+      }
+      modal.classList.toggle('open',next);
     };
     document.getElementById('btn-train-list')?.addEventListener('click', () => { document.body.classList.remove('menu-open'); toggleTrainList(true); });
     document.getElementById('gauge-trains-btn')?.addEventListener('click', () => toggleTrainList(true));
