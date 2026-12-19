@@ -3,6 +3,7 @@ import {files,read as localRead,build} from './runtime.mjs';
 import {carArenaProofSource,proveCarArena} from './car-arena-proof.mjs';
 import {desktopCursorProofSource,proveDesktopCursor} from './desktop-cursor-proof.mjs';
 import {metropolisRailProofSource,proveMetropolisRail} from './metropolis-rail-proof.mjs';
+import {creativeEdgeProofSource,proveCreativeEdges} from './creative-edge-proof.mjs';
 import {creativeWaterProofSource,proveCreativeWater} from './creative-water-proof.mjs';
 import {creativeTestDriveProofSource,proveCreativeTestDrive} from './creative-test-drive-proof.mjs';
 import {retiredModesProofSource,proveRetiredModes} from './retired-modes-proof.mjs';
@@ -109,9 +110,13 @@ const metropolisRailProof=process.env.VOXEL_METROPOLIS_RAIL_PROOF==='1';
 if(metropolisRailProof&&(creativeWaterProof||creativeTestDriveProof||retiredModesProof||creditLocksProof||phantomProof||raceContactProof||obstacleProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&/^(?:VOXEL_DESKTOP_CURSOR_PROOF|VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$))/.test(key))))
   throw Error('Metropolis Rail proof requires an exclusive, byte-verified local clean run');
+const creativeEdgeProof=process.env.VOXEL_CREATIVE_EDGE_PROOF==='1';
+if(creativeEdgeProof&&(creativeWaterProof||creativeTestDriveProof||retiredModesProof||creditLocksProof||phantomProof||raceContactProof||obstacleProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
+  Object.entries(process.env).some(([key,value])=>value&&/^(?:VOXEL_METROPOLIS_RAIL_PROOF|VOXEL_DESKTOP_CURSOR_PROOF|VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$))/.test(key))))
+  throw Error('Creative Edge proof requires an exclusive, byte-verified local clean run');
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
-  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof&&!raceContactProof&&!creditLocksProof&&!retiredModesProof&&!creativeTestDriveProof&&!creativeWaterProof&&!desktopCursorProof&&!metropolisRailProof)return localRead(path);
+  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof&&!raceContactProof&&!creditLocksProof&&!retiredModesProof&&!creativeTestDriveProof&&!creativeWaterProof&&!desktopCursorProof&&!metropolisRailProof&&!creativeEdgeProof)return localRead(path);
   const bytes=readFileSync(join(copy,path));
   if(createHash('sha256').update(bytes).digest('hex')!==files.get(path).sha256)throw Error('Revision mismatch '+path);
   return bytes;
@@ -129,6 +134,8 @@ const server=createServer((req,res)=>{
       res.end(bytes.toString()+desktopCursorProofSource);
     }else if(metropolisRailProof&&path==='/js/main.js'){
       res.end(bytes.toString()+metropolisRailProofSource);
+    }else if(creativeEdgeProof&&path==='/js/main.js'){
+      res.end(bytes.toString()+creativeEdgeProofSource);
     }else if(creativeWaterProof&&path==='/js/main.js'){
       res.end(bytes.toString()+creativeWaterProofSource);
     }else if(creativeTestDriveProof&&path==='/js/main.js'){
@@ -429,6 +436,8 @@ try{
       result={folder,...await proveDesktopCursor({call,evaluate,waitFor,wait,shot,touch,base,verified:true})};
     }else if(metropolisRailProof){
       result={folder,...await proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch,base,verified:true})};
+    }else if(creativeEdgeProof){
+      result={folder,...await proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified:true})};
     }else if(creativeWaterProof){
       result={folder,...await proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true,phantomLayout:process.env.VOXEL_CREATIVE_WATER_PHANTOM==='1'})};
     }else if(creativeTestDriveProof){
