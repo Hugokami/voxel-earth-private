@@ -2,6 +2,7 @@ import * as T from 'three';
 import { createArenaCombatEffects } from './car-arena-combat-effects.js';
 import { applyArenaPickup, createArenaPickups, stepArenaPickups } from './car-arena-pickups.js';
 import { createArenaPickupArt } from './car-arena-pickup-art.js';
+import { arenaForwardCue, createArenaClarity } from './car-arena-clarity.js';
 
 const KIT=['pulse','foam'];
 const COLOR={pulse:0x56d8ff,foam:0xf689ce};
@@ -91,7 +92,7 @@ export function createCarArenaController({
   reducedMotion=()=>false,lowGraphics=()=>false,playSound=()=>{},
   createEffects=createArenaCombatEffects,createRival,releaseRival=()=>{}
 }){
-  let match=null,car=null,drivers=[],fx=null,paused=false,completed=false,tune=null,playerRevision=-1,group=null;
+  let match=null,car=null,drivers=[],fx=null,clarity=null,paused=false,completed=false,tune=null,playerRevision=-1,group=null;
   let feedback=null,feedbackLeft=0,pads=null,padArt=null,pickupBits=0;
   const nav=new Map(map.aiNodes.map(n=>[n.id,n]));
   const nodes=[...nav.values()];
@@ -107,10 +108,14 @@ export function createCarArenaController({
   function refresh(){
     if(!match)return;
     const p=me(),leaderPoints=Math.max(0,...match.actors.filter(a=>a!==p).map(a=>a.score));
-    const actionReady=!locked()&&p.shield<=0&&p.powerCooldown<=0;
+    const actionable=!locked()&&p.shield<=0;
+    const actionReady=actionable&&p.powerCooldown<=0&&match.effects.length<rules.ARENA_MAX_EFFECTS;
+    const threats=actionable?drivers.filter(d=>d.actor.active&&d.windup>0&&d.focus===p).map(d=>d.actor):[];
+    const cue=actionReady?arenaForwardCue(p,car.yaw,rules.ARENA_POWER_KITS[p.kit].range,map.powerBlocked):null;
+    clarity?.show(cue,threats);
     const actionText=actionReady?'Ready':p.shield>0?'Shielded':p.powerCooldown>0?Math.ceil(p.powerCooldown)+'s cooldown':'Charging';
     onUpdate({hp:p.health,maxHp:p.maxHealth,points:p.score,leaderPoints,secondsLeft:Math.max(0,match.duration-match.elapsed),
-      actionReady,actionText,cooldownSeconds:p.powerCooldown,respawnSeconds:p.respawn,shielded:p.shield>0,guardSeconds:p.guard??0,feedback});
+      actionReady,actionText,cooldownSeconds:p.powerCooldown,respawnSeconds:p.respawn,shielded:p.shield>0,guardSeconds:p.guard??0,feedback,threatWarning:threats.length>0});
   }
   function syncCar(force=false){
     const p=me();
@@ -144,19 +149,20 @@ export function createCarArenaController({
         next:null,previous:null,legs:0,revision:-1,speed:0,think:.13+idx*.09,focus:null,windup:0,retreat:0,evade:null};
     });
     fx=createEffects({group,lowGraphics,reducedMotion,playSound,onFeedback:showFeedback});
+    clarity=createArenaClarity(group,map.driveY);
     pads=createArenaPickups();pickupBits=availablePads();
     padArt=createArenaPickupArt({pads,driveY:map.driveY});group.add(padArt.group);
     syncCar(true);refresh();
     return true;
   }
   function stop(){
-    fx?.dispose();padArt?.dispose();
+    fx?.dispose();padArt?.dispose();clarity?.dispose();
     if(group){
       group.removeFromParent();
       for(const d of drivers)releaseRival(d.mesh);
     }
     if(car)car.mesh.visible=true;
-    match=car=tune=group=fx=pads=padArt=null;pickupBits=0;drivers=[];paused=completed=false;clearFeedback();
+    match=car=tune=group=fx=clarity=pads=padArt=null;pickupBits=0;drivers=[];paused=completed=false;clearFeedback();
   }
   function move(actor,dx,dz){
     const result=arenaMotion(map,actor,pose(actor,actor.x+dx,actor.z+dz),match.actors);

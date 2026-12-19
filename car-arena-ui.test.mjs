@@ -253,3 +253,22 @@ test('active Guard remains legible after the pickup cue, independently of incomi
   assert.match(html,/<span id="car-arena-guard" hidden><\/span>/);
   assert.match(css,/#car-arena-hud:has\(#car-arena-guard:not\(\[hidden\]\)\)/);
 });
+test('Arena windup text is a non-interactive live status, separate from actual damage and Guard',()=>{
+  const {ui,elements:e}=setup();
+  ui.showHud();
+  const view={actionReady:true,cooldownSeconds:0,threatWarning:true,guardSeconds:2,
+    feedback:{kind:'incoming',direction:'left',amount:7}};
+  ui.update(view);
+  assert.equal(e.warning.textContent,'Rival preparing to fire');
+  assert.equal(e.hp.getAttribute('data-hit'),'true');
+  assert.equal(e.guard.textContent,'Guard 2s');
+  ui.update({...view,threatWarning:false});
+  assert.equal(e.warning.textContent,'');
+  ui.update(view);
+  ui.showPause();
+  assert.equal(e.warning.textContent,'');
+  ui.update(view);
+  assert.equal(e.warning.textContent,'');
+  assert.match(html,/<div id="car-arena-warning" role="status" aria-atomic="true"><\/div>/);
+  assert.match(css,/#car-arena-warning:not\(:empty\)\{[^}]*pointer-events:none/);
+});

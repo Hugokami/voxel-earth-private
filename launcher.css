@@ -598,6 +598,11 @@ body.mode-neighborhood #btn-quick-pause{top:max(12px,env(safe-area-inset-top));r
   min-width:max-content;max-width:66vw;padding:5px 8px;border-radius:6px;background:#182b41;border:1px solid #607d91
 }
 #car-arena-hud:has(#car-arena-feedback:not(:empty)) #car-arena-status{top:calc(96px + env(safe-area-inset-top) + var(--arena-guard-offset,0px))}
+#car-arena-warning:not(:empty){
+  position:absolute;left:50%;top:calc(124px + env(safe-area-inset-top) + var(--arena-guard-offset,0px));translate:-50% 0;
+  max-width:80vw;padding:5px 8px;border:1px solid #ffce83;border-radius:6px;
+  background:#47331a;color:#fff1d6;font-size:12px;font-weight:800;pointer-events:none;text-align:center
+}
 body.mode-car-arena :is(#mc-hud,#veh-gauge,#veh-exit,#car-nitro,#minimap-box,#crosshair,#btn-quick-pause,#prompt-banner){display:none!important}
 body.mode-car-arena #touch-actions .t-btn:not(#t-brake){display:none!important}
 @media(max-width:860px),(pointer:coarse){

@@ -44,7 +44,7 @@ export function createCarArenaUi({
   const picker=$('picker'),pause=$('pause'),results=$('results'),hud=$('hud'),launcher=$('launch');
   const car=$('car'),form=$('setup'),powers=$('power');
   const action=$('action'),hpEl=$('hp'),meter=$('meter'),score=$('points'),timer=$('time'),guard=$('guard');
-  const leader=$('leader'),leaderPanel=$('leader-panel'),status=$('status'),feedbackEl=$('feedback');
+  const leader=$('leader'),leaderPanel=$('leader-panel'),status=$('status'),feedbackEl=$('feedback'),warning=$('warning');
   const actionName=$('action-name'),actionState=$('action-state');
   const resultTitle=$('result-title'),resultPoints=$('result-points');
   const resultLeader=$('result-leader'),resultLeaderPanel=$('result-leader-panel');
@@ -67,6 +67,7 @@ export function createCarArenaUi({
       attr(action,'aria-disabled',true);
       showFeedback(null);
       showGuard(0);
+      text(warning,'');
     }
   }
   function showGuard(seconds){
@@ -142,7 +143,7 @@ export function createCarArenaUi({
       phase('hud');
       text(actionName,KITS[kit]);
     },
-    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,cooldownSeconds,guardSeconds,feedback}){
+    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,cooldownSeconds,guardSeconds,feedback,threatWarning}){
       const max=Math.max(1,nonnegative(maxHp,100));
       const health=Math.min(max,nonnegative(hp));
       const time=nonnegative(secondsLeft);
@@ -161,6 +162,7 @@ export function createCarArenaUi({
       text(actionState,respawning?'Respawning':shielded?'Shielded':ready?'Ready':cooldown?'Reload '+cooldown.toFixed(1)+' s':'Waiting');
       showGuard(hud.hidden||respawning?0:guardSeconds);
       showFeedback(hud.hidden?null:feedback);
+      text(warning,!hud.hidden&&!respawning&&!shielded&&threatWarning?'Rival preparing to fire':'');
     },
     showPause(){phase('pause');},
     showResults({points,leaderPoints,completed=true,won,tie,reason}){
