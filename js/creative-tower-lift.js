@@ -98,7 +98,8 @@ export function makeTowerLiftGeometry(definition,scene){
   // A real hall-facing, high-contrast portal, independent of the cabin's
   // location. One instanced draw reused on the viewer's nearby served deck.
   // Keep it below 2m for Crown, with no collider or extra world lights.
-  const frame=new THREE.InstancedMesh(unit,new THREE.MeshBasicMaterial({color:0xffffff}),11);
+  // Match the resident instanced-color room glow shader warmed by renderer.compile.
+  const frame=new THREE.InstancedMesh(unit,new THREE.MeshBasicMaterial({toneMapped:false}),11);
   frame.name='Twin Spires hall lift marker';frame.visible=false;
   const markPart=new THREE.Object3D();
   let i=0;
@@ -120,10 +121,14 @@ export function makeTowerLiftGeometry(definition,scene){
   }
   frame.instanceMatrix.needsUpdate=true;frame.instanceColor.needsUpdate=true;frame.computeBoundingSphere();
   frame.position.set(shaft.x,0,shaft.thresholdZ-.025);
+  frame.matrixAutoUpdate=false;frame.updateMatrix();
   art.add(frame);
   function showLanding(floor){
-    frame.visible=!!floor;
-    if(floor&&frame.position.y!==floor.y)frame.position.y=floor.y;
+    const visible=!!floor;
+    if(frame.visible!==visible)frame.visible=visible;
+    if(floor&&frame.position.y!==floor.y){
+      frame.position.y=floor.y;frame.updateMatrix();
+    }
   }
   scene.add(art);
   let previousDoor=null,previousAperture=0;
@@ -165,9 +170,18 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     frame=machine.snapshot();geometry.sync(frame);
   }
   reset();
-  const floorsById=new Map(machine.floors.map(f=>[f.id,f]));
+  // Authored stops do not mutate when a new ride session resets its machine.
+  const floors=machine.floors,floorsById=new Map(floors.map(f=>[f.id,f]));
   const ground=floorsById.get('g'),bridge=floorsById.get('skybridge');
   const twinGuide=TWIN&&definition===METROPOLIS_TWIN_LIFT&&ground&&bridge;
+  const inTowerLot=p=>p&&p.x>=TWIN.x&&p.x<TWIN.x+18&&p.z>=TWIN.z&&p.z<TWIN.z+18;
+  let lastFloorY=NaN,lastFloor=null;
+  function floorAt(y){
+    if(y!==lastFloorY){lastFloorY=y;lastFloor=nearestLevel(floors,y);}
+    return lastFloor;
+  }
+  const hideElement=(node,hidden)=>{if(node.hidden!==hidden)node.hidden=hidden;};
+  const settled=()=>frame.phase==='closed'||frame.phase==='open';
   const nearLevel=(p,f)=>Math.abs(p.y-f.y)<=.56;
   const permitted=()=>enabled()&&available()&&!roles.panel.open;
   const fullyOpen=()=>frame.phase==='open'&&frame.door===1;
@@ -177,7 +191,11 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   const openingHere=f=>frame.currentFloor===f.id&&(frame.phase==='opening'||frame.phase==='reopening');
   function callFloor(p){
     if(!p||p.fly||!p.onGround)return null;
-    return machine.floors.find(f=>nearLevel(p,f)&&inCallRange(p,f))??null;
+    if(!twinGuide)return floors.find(f=>nearLevel(p,f)&&inCallRange(p,f))??null;
+    // Every Twin floor uses the same physical call column.
+    if(!inCallRange(p,ground))return null;
+    const level=floorAt(p.y);
+    return nearLevel(p,level)?level:null;
   }
   function leaveExitApproach(p){
     // Let an exiting passenger look around or hop without immediately asking
@@ -185,7 +203,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     if(exitedFloor&&(!p||Math.abs(p.y-exitedFloor.y)>2.4||!inCallRange(p,exitedFloor)))exitedFloor=null;
   }
   function hide(){
-    if(!roles.hud.hidden)roles.hud.hidden=true;
+    hideElement(roles.hud,true);
     if(roles.panel.open)roles.panel.close();
   }
   function sample(){frame=machine.snapshot();geometry.sync(frame);}
@@ -195,7 +213,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     for(const [id,b] of floorButtons){b.disabled=id===buttonFloor&&buttonDoors;b.setAttribute('aria-current',String(id===buttonFloor));}
   }
   function openFloors(){
-    if(!permitted()||!frame.riding||!['closed','open'].includes(frame.phase))return false;
+    if(!permitted()||!frame.riding||!settled())return false;
     onAttach(false);checkFloorButtons();roles.status.textContent='Choose a floor.';roles.panel.showModal();return true;
   }
   function action(){
@@ -220,7 +238,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     if(!machine.call(floor.id,p)){prompt('The lift is not available at this landing yet.');return true;}
     sample();return true;
   }
-  for(const f of machine.floors){
+  for(const f of floors){
     const b=roles.list.ownerDocument.createElement('button');b.type='button';b.className='btn';
     b.dataset.towerFloor=f.id;b.textContent=f.label;
     b.addEventListener('click',()=>{
@@ -238,8 +256,8 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   roles.close.addEventListener('click',()=>roles.panel.close());
   roles.panel.addEventListener('keydown',e=>e.stopPropagation());
 
-  function updateHud(p,guideFloor,wing){
-    if(!permitted()){if(!roles.hud.hidden)roles.hud.hidden=true;return;}
+  function updateHud(p,guideFloor,wing,canUse){
+    if(!canUse){hideElement(roles.hud,true);return;}
     const at=floorsById.get(frame.currentFloor),next=floorsById.get(frame.targetFloor);
     let text='',button='';
     if(frame.riding){
@@ -258,40 +276,45 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
         text=landingDirection(p,wing,guideFloor,ground,bridge,shaft);
       }
     }
-    roles.hud.hidden=!text;
+    hideElement(roles.hud,!text);
     const phase=frame.phase,id=frame.currentFloor??'';
     if(roles.hud.dataset.phase!==phase)roles.hud.dataset.phase=phase;
     if(roles.hud.dataset.floor!==id)roles.hud.dataset.floor=id;
     if(lastLabel!==text){lastLabel=text;roles.label.textContent=text;}
-    roles.action.hidden=!button;
+    hideElement(roles.action,!button);
     if(lastAction!==button){lastAction=button;roles.action.textContent=button;roles.action.title=coarse?'':button+' (Interact)';}
-    roles.floors.hidden=!(frame.riding&&['closed','open'].includes(frame.phase));
+    hideElement(roles.floors,!(frame.riding&&settled()));
   }
 
   function tick(dt){
-    const p=actor();
-    // Nothing allocated, updated, or scanned by this module away from the small
-    // tower envelope; a running trip pauses if the player leaves the area.
-    const within=enabled()&&(frame.riding||p&&Math.abs(p.x-shaft.x)<32&&Math.abs(p.z-shaft.z)<32&&
-      p.y>=definition.stops[0].y-5&&p.y<=definition.stops.at(-1).y+6);
+    const active=enabled(),p=active?actor():null;
+    // Keep existing visibility and in-flight behavior within the tower envelope.
+    const within=active&&(frame.riding||p&&Math.abs(p.x-shaft.x)<32&&Math.abs(p.z-shaft.z)<32&&
+      p.y>=floors[0].y-5&&p.y<=floors.at(-1).y+6);
     if(!within){
       if(near){near=false;exitedFloor=null;geometry.art.visible=false;geometry.showLanding(null);hide();}
-      if(frame.riding&&!enabled())reset();
+      if(frame.riding&&!active)reset();
       return;
     }
     if(!near){near=true;geometry.art.visible=true;}
     leaveExitApproach(p);
-    if(available()&&!roles.panel.open){
-      if(!['closed','open'].includes(frame.phase)){machine.tick(dt);sample();}
+    const onLot=twinGuide&&inTowerLot(p),atRest=settled();
+    // Sidewalk and nearby buildings are inside the old radius but have no cue
+    // or call controls. A moving cabin and a passenger still tick as before.
+    if(twinGuide&&!onLot&&atRest&&!frame.riding){
+      geometry.showLanding(null);hideElement(roles.hud,true);return;
+    }
+    const canUse=!roles.panel.open&&available();
+    if(canUse){
+      if(!atRest){machine.tick(dt);sample();}
       if(frame.riderPose)onCarry(frame.riderPose.y);
     }
     let guideFloor=null,wing=null;
-    if(twinGuide&&p&&!p.fly&&p.x>=TWIN.x&&p.x<TWIN.x+18&&p.z>=TWIN.z&&p.z<TWIN.z+18){
-      guideFloor=nearestLevel(machine.floors,p.y);
-      wing=towerWing(p,guideFloor);
+    if(onLot&&!p.fly){
+      guideFloor=floorAt(p.y);wing=towerWing(p,guideFloor);
     }
     geometry.showLanding(wing==='west'&&Math.abs(p.y-guideFloor.y)<=2.5?guideFloor:null);
-    updateHud(p,guideFloor,wing);
+    updateHud(p,guideFloor,wing,canUse);
   }
 
   function doorLevel(x,y,z){
