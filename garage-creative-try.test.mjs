@@ -103,3 +103,66 @@ test('actual named Creative tries in place without reloading, then rejects a rid
   h.ctx.racingCtrl.active=false;h.state.gameMode='survival';assert.equal(h.run('requestGarageCreativeTrial("eclipse")'),false);
   assert.equal(h.spawns.length,1);
 });
+
+test('Garage mounts the free action before the stats, with a distinct 44px control outside the paid row',()=>{
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('./launcher.css',import.meta.url),'utf8');
+  assert.match(html,/<div id="gar-rank-badge"[^>]*>[^<]+<\/div>\s*<\/div>\s*<section id="gar-trial-slot" hidden><\/section>\s*<div class="gar-stat">/);
+  assert.match(css,/#garage-modal #gar-try-creative\{[^}]*width:100%;max-width:100%;min-width:min\(44px,100%\);min-height:44px[^}]*background:linear-gradient\([^}]*\)!important/);
+  assert.match(css,/#garage-modal\.challenge-picker #gar-trial-slot\{display:none\}/);
+});
+
+test('actual showroom renders the top action only when eligible and invalidates detached buttons even after returning to the car',()=>{
+  const garage=readFileSync(new URL('./js/garage-showroom.js',import.meta.url),'utf8');
+  const extract=garage.slice(garage.indexOf('  const trialSlot='),garage.indexOf('  let appearancePreview='));
+  assert.ok(extract.includes('function shop()'));
+  const makeNode=()=>({children:[],dataset:{},attrs:{},hidden:true,disabled:false,textContent:'',
+    classList:new Set(),setAttribute(name,value){this.attrs[name]=value;},
+    append(...children){for(const child of children){child.parentNode=this;this.children.push(child);}},
+    replaceChildren(){for(const child of this.children)child.parentNode=null;this.children=[];}});
+  const nodes=Object.fromEntries(['gar-trial-slot','garage-modal','gar-shop','gar-select-btn'].map(id=>[id,makeNode()]));
+  const modal=nodes['garage-modal'],slot=nodes['gar-trial-slot'],row=nodes['gar-shop'];
+  modal.classList.add('open');
+  modal.classList.contains=name=>modal.classList.has(name);
+  modal.classList.remove=name=>modal.classList.delete(name);
+  modal.dataset.garageSurface='showroom';
+  const selected=[],clears=[],carOffers=[{id:'porsche911',name:'Porsche'},{id:'ferrari458',name:'Ferrari'}];
+  const data={credits:40000,career:{...profile(),tunes:{},kits:{}}};
+  const ctx=createContext({
+    document:{getElementById:id=>nodes[id],createElement:makeNode},
+    garTab:'car',garIdx:0,garageCars:carOffers,planeFleet:[{id:'viper'}],
+    career:()=>({load:()=>data}),localStorage:{},performance:{now:()=>10000},paidActionUnlock:0,phantomPreview:'ready',
+    ownsVehicle,vehiclePrice:id=>vehicleCatalog[id]?.price,vehicleTunePrice:()=>1000,planeTunePrices:[1000],formatCredits:n=>n+' CR',
+    creativeTrialRoute:()=>ctx.route,route:{kind:'picker'},accepted:false,
+    onTryInCreative:id=>{selected.push(id);return ctx.accepted;},
+    cancelAnimationFrame(){},garRaf:1,isMobile:true,garStage:{clear(){clears.push(true);}}
+  });
+  runInContext(extract,ctx);
+  const render=()=>runInContext('shop()',ctx);
+  render();
+  const stale=slot.children[0];
+  assert.equal(slot.hidden,false);
+  assert.equal(stale.id,'gar-try-creative');
+  assert.equal(stale.attrs['aria-label'],'Try Porsche in Creative');
+  assert.equal(stale.attrs['aria-describedby'],slot.children[1].id);
+  assert.equal(!!row.children.find(n=>n.id==='gar-buy'),true,'Buy is still in the paid row');
+  assert.equal(!!row.children.find(n=>n.id==='gar-try-creative'),false);
+  assert.equal(nodes['gar-select-btn'].disabled,true);
+  ctx.garIdx=1;render();
+  assert.equal(slot.hidden,true);assert.deepEqual(slot.children,[]);
+  ctx.garIdx=0;ctx.garTab='plane';render();
+  assert.equal(slot.hidden,true);
+  ctx.garTab='car';ctx.route=null;render();
+  assert.equal(slot.hidden,true,'an unavailable launch does not leave a prior action');
+  ctx.route={kind:'world'};render();stale.onclick();
+  assert.deepEqual(selected,[],'old matching selection button is detached');
+  assert.match(slot.children[1].textContent,/this Creative world/);
+  slot.children[0].onclick();
+  assert.equal(slot.hidden,false,'rejected late policy checks refresh without leaving Garage');
+  assert.equal(slot.children[0].disabled,false);
+  ctx.accepted=true;slot.children[0].onclick();
+  assert.equal(slot.hidden,true);assert.equal(modal.classList.has('open'),false);
+  assert.deepEqual(selected,['porsche911','porsche911']);assert.equal(clears.length,1);
+  modal.classList.add('open');modal.dataset.garageSurface='other';render();
+  assert.equal(slot.hidden,true,'shared modal cannot render a showroom-only control');
+});

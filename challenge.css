@@ -91,7 +91,7 @@ body.challenge-active> :not(#canvas-wrap,#ch-ui,#ch-dialog):not(script){display:
   #garage-modal.challenge-picker .gar-body{display:grid;grid-template-columns:31% 1fr;grid-template-rows:minmax(0,1fr)}
   #garage-modal.challenge-picker .gar-stage{display:block;position:relative}
   #garage-modal.challenge-picker .gar-hud{position:absolute;bottom:5px;inset-inline:6px;padding:6px}
-  #garage-modal.challenge-picker .gar-hud>div:nth-child(2){display:none}
+  #garage-modal.challenge-picker .gar-hud>div:nth-of-type(2){display:none}
   #garage-modal.challenge-picker .gar-canvas-wrap{height:70%}
 }
 @media(prefers-reduced-motion:reduce){.mode-card,.mode-card:before{transition:none}}

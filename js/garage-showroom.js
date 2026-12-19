@@ -82,9 +82,36 @@ export function createGarageShowroom({
   let activeCarIdx=Math.max(0,garageCars.findIndex(x=>x.id===saved.vehicleSelected));
   let activePlaneIdx=Math.max(0,planeFleet.findIndex(x=>x.id===saved.fleet?.plane));
   let previewId,paidActionUnlock=0,phantomPreview='loading';
+  const trialSlot=document.getElementById('gar-trial-slot');
+  function clearGarageTrial(){
+    trialSlot.hidden=true;trialSlot.replaceChildren();
+  }
+  function renderGarageTrial(id,carName,trial){
+    const modal=document.getElementById('garage-modal');
+    if(!trial||modal?.dataset.garageSurface!=='showroom'||!modal.classList.contains('open'))return;
+    const tryButton=document.createElement('button');tryButton.type='button';tryButton.id='gar-try-creative';
+    tryButton.className='inv-act';tryButton.dataset.vehicleId=id;
+    tryButton.textContent='Try in Creative';
+    tryButton.setAttribute('aria-label','Try '+carName+' in Creative');
+    tryButton.onclick=()=>{
+      if(tryButton.parentNode!==trialSlot||tryButton.disabled||modal.dataset.garageSurface!=='showroom'||
+        !modal.classList.contains('open')||garTab!=='car'||garageCars[garIdx]?.id!==id)return;
+      tryButton.disabled=true;
+      if(onTryInCreative(id)!==true){shop();return;}
+      clearGarageTrial();
+      modal.classList.remove('open');
+      cancelAnimationFrame(garRaf);
+      if(isMobile&&garStage)garStage.clear();
+    };
+    const caption=document.createElement('p');caption.id='gar-try-creative-note';
+    caption.textContent=trial.kind==='picker'?'Choose a map. Free test drive; nothing is purchased.':
+      'Free test drive in this Creative world. Nothing is purchased.';
+    tryButton.setAttribute('aria-describedby',caption.id);
+    trialSlot.append(tryButton,caption);trialSlot.hidden=false;
+  }
   function shop(){
     const row=document.getElementById('gar-shop'),go=document.getElementById('gar-select-btn');
-    row.replaceChildren();go.disabled=false;
+    clearGarageTrial();row.replaceChildren();go.disabled=false;
     if(garTab==='tank')return;
     const weapon=garTab==='weapon', car=garTab==='car';
     const id=weapon?weaponIds[garIdx]:(car?garageCars:planeFleet)[garIdx].id;
@@ -139,28 +166,7 @@ export function createGarageShowroom({
       }catch{status.textContent='Could not save. Reopen the Garage to retry.';}
     };
     row.append(btn);
-    const trial=car&&!owned?creativeTrialRoute(id):null;
-    if(trial){
-      const tryButton=document.createElement('button');tryButton.type='button';tryButton.id='gar-try-creative';
-      tryButton.className='inv-act garage-try-creative';tryButton.dataset.vehicleId=id;
-      tryButton.textContent='Try in Creative';
-      tryButton.setAttribute('aria-label','Try '+garageCars[garIdx].name+' in Creative');
-      tryButton.onclick=()=>{
-        const modal=document.getElementById('garage-modal');
-        if(tryButton.disabled||modal?.dataset.garageSurface!=='showroom'||!modal.classList.contains('open')||
-          garTab!=='car'||garageCars[garIdx]?.id!==id)return;
-        tryButton.disabled=true;
-        if(onTryInCreative(id)!==true){shop();return;}
-        modal.classList.remove('open');
-        cancelAnimationFrame(garRaf);
-        if(isMobile&&garStage)garStage.clear();
-      };
-      const caption=document.createElement('p');caption.className='garage-credit-note';caption.id='gar-try-creative-note';
-      caption.textContent=trial.kind==='picker'?'Choose a Creative map. Free test drive; nothing is purchased.':
-        'Free test drive in this Creative world. Nothing is purchased.';
-      tryButton.setAttribute('aria-describedby',caption.id);
-      row.append(tryButton,caption);
-    }
+    if(car&&!owned)renderGarageTrial(id,garageCars[garIdx].name,creativeTrialRoute(id));
     row.append(status);
   }
   let appearancePreview=null,appearanceReceipt='',carPreviewModel=null;
@@ -368,6 +374,7 @@ export function createGarageShowroom({
 
   async function previewCurrentItem() {
     if (!garStage) return;
+    trialSlot.parentElement.scrollTop=0;
     if(garTab==='car'&&garageCars[garIdx]?.id==='phantom')phantomPreview='loading';
     shop();
     const seq = ++garLoadSeq;
@@ -599,6 +606,7 @@ export function createGarageShowroom({
     document.getElementById(`gar-tab-${t}`)?.addEventListener('click', () => {if(document.getElementById('garage-modal').dataset.garageSurface==='showroom')open(t);});
   }
   document.getElementById('gar-close')?.addEventListener('click', () => {
+    clearGarageTrial();
     document.getElementById('garage-modal').classList.remove('open');
     cancelAnimationFrame(garRaf);
     if (isMobile && garStage) garStage.clear();
@@ -610,6 +618,7 @@ export function createGarageShowroom({
       try{if(!career(localStorage).order(garTab,(garTab==='car'?garageCars:planeFleet)[garIdx].id)){shop();return;}}
       catch{document.getElementById('gar-shop').textContent='Could not save selection';return;}
     }
+    clearGarageTrial();
     document.getElementById('garage-modal').classList.remove('open');
     cancelAnimationFrame(garRaf);
     if (garTab === 'car') {

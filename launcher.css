@@ -657,9 +657,11 @@ body.mode-car-arena #touch-actions .t-btn:not(#t-brake){display:none!important}
   #garage-modal #gar-custom-row .garage-appearance-chip{justify-self:start}
 }
 
-/* The locked-car Creative action is separate from Buy and from the Garage equip/launch button. */
-#gar-shop .garage-try-creative{color:#bff7eb;border-color:rgba(89,223,190,.54)}
-#gar-shop .garage-try-creative:focus-visible{outline:2px solid #6ef2d0;outline-offset:2px}
-@media (pointer:coarse),(max-width:620px){
-  #gar-shop .garage-try-creative{min-height:44px;min-width:44px}
-}
+/* Put the free test drive above stats on the first screen, separate from the paid actions. */
+#garage-modal:not(.challenge-picker) #gar-trial-slot:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
+#garage-modal.challenge-picker #gar-trial-slot{display:none}
+#garage-modal #gar-try-creative{box-sizing:border-box;width:100%;max-width:100%;min-width:min(44px,100%);min-height:44px;margin:0;padding:5px 8px;border:1px solid #63c7ab!important;border-radius:6px!important;background:linear-gradient(130deg,#24554e,#163a3b)!important;color:#e1fff5!important;font:800 13px/1.25 var(--hud-face)!important;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}
+#garage-modal #gar-try-creative:hover:not(:disabled){border-color:#a2f5d9!important;background:#295d53!important}
+#garage-modal #gar-try-creative:disabled{opacity:.72;cursor:default}
+#garage-modal #gar-try-creative:focus-visible{outline:2px solid #a8ffe5;outline-offset:2px}
+#garage-modal #gar-try-creative-note{margin:0;color:#c1ddd9;font:600 11px/1.3 var(--hud-face);overflow-wrap:anywhere}
