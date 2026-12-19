@@ -60,6 +60,7 @@ import {LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,creativePlayBounds,clampPl
 import {creativeExpandedConfig} from './creative-expanded-terrain.js';
 import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain} from './metropolis-creative-apron.js';
 import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './metropolis-building-interiors.js';
+import {metroInteriorFaceStyle} from './metropolis-interior-mesh.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -807,7 +808,7 @@ function requestChunkBuild(cx, cz, lodFar, lodCoarse = false) {
   const imported = (resident?.data ?? importedChunks.get(key)?.data)?.slice();
   const worker = chunkWorkers.reduce((a, b) => b.pending.size < a.pending.size ? b : a);
   worker.pending.add(key);
-  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
+  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, creativeOpenResident:creativeOpenTerrain&&!!resident, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
     imported ? [imported.buffer] : []);
 }
 
@@ -1030,7 +1031,8 @@ function buildChunkNow(cx, cz, lodFar = false, lodCoarse = false) {
     const apron=apronNeighbors.get(columnKey);
     return apron?creativeApronVoxel(apron,y):B.AIR;
   }
-  const g = buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar, lodCoarse, pistonFacings,activeCustomMap?.id,contourBorder(cx,cz,readContour),brFacadeDetail());
+  const g = buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar, lodCoarse, pistonFacings,activeCustomMap?.id,contourBorder(cx,cz,readContour),brFacadeDetail(),
+    creativeOpenTerrain?metroInteriorFaceStyle(cx,cz):null);
   applyBuiltChunk(cx, cz, local, g, lodFar, lodCoarse);
 }
 

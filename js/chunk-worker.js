@@ -8,6 +8,7 @@ import {terrainFor} from './world-presets.js';
 import {creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './creative-expanded-terrain.js';
 import {getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
 import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './metropolis-building-interiors.js';
+import {metroInteriorFaceStyle} from './metropolis-interior-mesh.js';
 
 
 const facings = new Map();
@@ -54,7 +55,10 @@ self.onmessage = (e) => {
     const { cx, cz, lodFar, lodCoarse, rural } = msg;
     if(rural){configureRural(msg.seed??null,msg.villageGeneration);selectRealm(msg.realm);}
     const landscape=msg.template?terrainFor(msg.template,msg.seed,msg.options):null;
-    const metros=msg.creativeOpen===true&&!rural&&!landscape&&!customMapBorder&&!msg.imported;
+    // Quick Metro sends resident collision bytes on a render-LOD promotion.
+    // Only an explicit resident from the current Quick scene shares the pilot.
+    const metros=msg.creativeOpen===true&&!rural&&!landscape&&!customMapBorder&&
+      (!msg.imported||msg.creativeOpenResident===true);
     const terrain=rural?ruralTerrain:landscape?.terrain??(metros?getMetropolisInteriorTerrain:getTerrainInfo);
     const block=rural?ruralBlock:landscape?.block??(metros?getMetropolisInteriorBlock:computeBlockWithInfo);
     // Select once per column: the great majority of Metro voxels never call
@@ -157,14 +161,15 @@ self.onmessage = (e) => {
         edges[index]=col;
         return col[y]??B.AIR;
       }
-      if(customMapBorder||imp)return B.AIR;
+      if(customMapBorder||imp&&!metros)return B.AIR;
       const info=columnAt(x,z),height=info.inCity?CITY_HEIGHT:GENERATED_HEIGHT;
       const col=new Uint8Array(height),columnBlock=metros&&!info.metropolisInterior?getMetropolisCreativeBlock:block;
       for(let k=0;k<height;k++)col[k]=columnBlock(x,k,z,info,columnAt);
       edges[index]=col;
       return col[y]??B.AIR;
     }
-    const geo = buildChunkGeometry(cx, cz, local, chunkHeight, edge, lodFar, Boolean(lodCoarse), facings,msg.region,msg.border,msg.brFacade);
+    const geo = buildChunkGeometry(cx, cz, local, chunkHeight, edge, lodFar, Boolean(lodCoarse), facings,msg.region,msg.border,msg.brFacade,
+      metros?metroInteriorFaceStyle(cx,cz):null);
     const transfers = [
       local.buffer, geo.pos.buffer, geo.norm.buffer, geo.uv.buffer, geo.surface.buffer, geo.ind.buffer,
       geo.lPos.buffer, geo.lNorm.buffer, geo.lUv.buffer, geo.lOrigin.buffer, geo.lInd.buffer,

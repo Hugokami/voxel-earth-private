@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {B,CHUNK,CITY_HEIGHT} from './js/world.js';
 import {getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './js/metropolis-creative-apron.js';
+import {metroInteriorFaceStyle} from './js/metropolis-interior-mesh.js';
 import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock,metropolisInteriorSiteAt} from './js/metropolis-building-interiors.js';
 
 test('Quick Metropolis pilot keeps original downtown through-roads and new island approach cells',()=>{
@@ -13,6 +14,26 @@ test('Quick Metropolis pilot keeps original downtown through-roads and new islan
     for(let y=16;y<55;y++)
       assert.equal(getMetropolisInteriorBlock(x,y,z,after),getMetropolisCreativeBlock(x,y,z,before),[x,y,z].join(','));
   }
+});
+
+test('the optional greedy mask faces inward and preserves exterior, roof and plaza faces',()=>{
+  assert.equal(metroInteriorFaceStyle(10,10),null);
+  const cx=1,cz=1,fx=cx*CHUNK,fz=cz*CHUNK,policy=metroInteriorFaceStyle(cx,cz);
+  const site=metropolisInteriorSiteAt(21,21);
+  assert.ok(policy&&site);
+  let inward=0,outward=0;
+  for(let tx=1;tx<15;tx++)for(let tz=1;tz<15;tz++){
+    if(site.mask[tx+tz*18]<2)continue;
+    const lx=site.x+tx-fx,lz=site.z+tz-fz;
+    for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const next=site.mask[tx+nx+(tz+nz)*18];
+      if(next===1){assert.equal(policy(lx,45,lz,nx,0,nz),true);inward++;}
+      if(next===0){assert.equal(policy(lx,45,lz,nx,0,nz),false);outward++;}
+    }
+    assert.equal(policy(lx,20,lz,0,-1,0),false);
+    assert.equal(policy(lx,site.roof,lz,0,1,0),false);
+  }
+  assert.ok(inward>0&&outward>0,'exercise actual boundaries both ways');
 });
 
 test('shipped worker and direct terrain agree inside the pilot, with ordinary generation isolated',async()=>{
@@ -35,6 +56,11 @@ test('shipped worker and direct terrain agree inside the pilot, with ordinary ge
       assert.notDeepEqual(on.data,off.data,'opt-in geometry differs on its authored lot only');
       const low=build(cx,cz,{creativeOpen:true,lodFar:true,lodCoarse:true});
       assert.deepEqual(low.data,on.data,'geometry LOD never changes physical room/stair cells');
+      assert.ok(low.geo.ind.length<on.geo.ind.length,'horizon permits less visual work');
+      const promoted=build(cx,cz,{creativeOpen:true,creativeOpenResident:true,imported:low.data.slice()});
+      assert.deepEqual(promoted.data,on.data,'near promotion reuses collision bytes');
+      assert.deepEqual(promoted.geo.pos,on.geo.pos,'near promotion restores exact geometry and edges');
+      assert.deepEqual(promoted.geo.ind,on.geo.ind);
       let interiors=0;
       for(let x=cx*CHUNK;x<(cx+1)*CHUNK;x+=3)for(let z=cz*CHUNK;z<(cz+1)*CHUNK;z+=3){
         const info=getMetropolisInteriorTerrain(x,z),site=metropolisInteriorSiteAt(x,z);

@@ -32,7 +32,7 @@ const glowing = Uint8Array.from({length:256}, (_,id) =>
   id === B.REDSTONE_DUST_ON || id === B.REDSTONE_TORCH || id === B.REDSTONE_BLOCK ||
   id === B.REDSTONE_LAMP_ON || id === B.REPEATER_ON || id === B.OBSERVER_ON);
 
-export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar = false, lodCoarse = false, facings = new Map(), region='', border=null, brFacade=false) {
+export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar = false, lodCoarse = false, facings = new Map(), region='', border=null, brFacade=false, flatInteriorFace=null) {
   const x0 = cx * CHUNK, z0 = cz * CHUNK;
   const atlasW = CELL * ATLAS_COLS, atlasH = CELL * ATLAS_ROWS;
 
@@ -499,7 +499,12 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
           }
           if(replaced(lx,y,lz,id,f,nx,nz))continue;
           let skin=materials[id];
-          if(skin){
+          const inside=flatInteriorFace?.(lx,y,lz,nx,ny,nz);
+          // Horizon only: keep the actual outer shell and its visible ground
+          // lobby; upper room faces return on the regular near LOD promotion.
+          if(lodCoarse&&inside&&y+ny>=27)continue;
+          const plain=Boolean(skin&&inside);
+          if(skin&&!plain){
             if(!isY&&skin!==2&&(field[lx+1+nx+(lz+1+nz)*18]>>8)>y+1)skin=6;
             mask[u+v*uSize]=(1<<20)|(skin<<21)|(1<<19);
             continue;
@@ -513,7 +518,7 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
           const isWin = (id === B.CURTAIN_GLASS || id === B.DARK_GLASS || (id >= 107 && id <= 111)) ? 1 : 0;
 
           let aoKey = 0;
-          if (!lodFar && !isLamp) {
+          if (!plain && !lodFar && !isLamp) {
             let a0, a1, a2, a3;
             if (f === 0) {
               a0 = aoCorner(lx, y, lz, 0, 1, 0, 0, 1, 1);
@@ -549,7 +554,7 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
             aoKey = (a0 << 6) | (a1 << 4) | (a2 << 2) | a3;
           }
           // Non-zero sentinel bit (1<<20) so tile 0 with aoKey 0 is never treated as empty
-          mask[u + v * uSize] = (1 << 20) | (tile << 10) | (isLamp << 9) | (isWin << 8) | aoKey;
+          mask[u + v * uSize] = (plain?1<<30:0) | (1 << 20) | (tile << 10) | (isLamp << 9) | (isWin << 8) | aoKey;
         }
       }
 
@@ -575,7 +580,8 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
           }
 
           const structural=(k&(1<<19))!==0;
-          const ground=isY&&!structural?k>>>21:0;
+          const plain=(k&(1<<30))!==0;
+          const ground=isY&&!structural&&!plain?k>>>21:0;
           const tile = (k >> 10) & 0x3FF;
           const isLamp = (k >> 9) & 1;
           const isWin = (k >> 8) & 1;
@@ -635,7 +641,7 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
             else shell.wall(q0,nx,nz,w,h,k>>>21);
             continue;
           }
-          const verts = ground?[q0,q1,q2,q3]:[q0,q1,q2,q3].map(p=>shell.corner(...p));
+          const verts = (ground||plain)?[q0,q1,q2,q3]:[q0,q1,q2,q3].map(p=>shell.corner(...p));
           const uvs = [[0, 0], [w, 0], [w, h], [0, h]];
 
           if (isLamp) {
