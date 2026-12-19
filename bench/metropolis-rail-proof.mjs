@@ -122,7 +122,7 @@ export async function proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch
     'Train tool did not land the player on a clear supported pedestrian approach',origin);
   const direction=westLoop?'&&t.axis==="x"&&t.dir===-1':'';
   const nearby=s+'.trains.some(t=>t.visible&&t.wait>.65&&Math.abs(t.speed)<.15&&t.station'+direction+'&&'+
-    'Math.hypot(t.x-'+origin.x+',t.z-'+origin.z+')<18&&Math.abs(t.y-'+origin.y+')<2.2)';
+    'Math.hypot(t.x-('+origin.x+'),t.z-('+origin.z+'))<18&&Math.abs(t.y-('+origin.y+'))<2.2)';
   await waitFor(nearby,650);
   const arrived=(await read()).trains.find(t=>t.visible&&t.wait>.65&&Math.abs(t.speed)<.15&&t.station&&(!westLoop||t.axis==='x'&&t.dir===-1)&&
     Math.hypot(t.x-origin.x,t.z-origin.z)<18&&Math.abs(t.y-origin.y)<2.2);
