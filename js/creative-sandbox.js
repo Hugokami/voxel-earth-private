@@ -207,25 +207,12 @@ export function createCreativeSandboxController({
     return true;
   }
 
-  function updateTank(tank, dt, acc = 0, steerIn = 0, orbitYaw = null, orbitPitch = 0, getFloor = null, clampBounds = null) {
+  function updateTank(tank, dt, acc = 0, steerIn = 0, orbitYaw = null, orbitPitch = 0, drive = null) {
     if (!tank || tank.destroyed) return;
     tank.cannonCd = Math.max(0, (tank.cannonCd || 0) - dt);
     if (tank.recoil > 0) tank.recoil = Math.max(0, tank.recoil - dt * 1.4);
     if (dt > 0) {
-      tank.yaw += steerIn * 1.45 * dt;
-      if (Math.abs(acc) > 0.05) {
-        tank.speed = Math.max(-7.5, Math.min(15.5, (tank.speed || 0) + acc * 14.0 * dt));
-      } else {
-        tank.speed = (tank.speed || 0) * Math.exp(-5.0 * dt);
-      }
-      const nx = tank.pos.x - Math.sin(tank.yaw) * tank.speed * dt;
-      const nz = tank.pos.z - Math.cos(tank.yaw) * tank.speed * dt;
-      const b = clampBounds ? clampBounds(nx, nz) : { x: nx, z: nz };
-      tank.pos.x = b.x;
-      tank.pos.z = b.z;
-      const fy = (getFloor ? getFloor(tank.pos.x, tank.pos.z) : groundY(tank.pos.x, tank.pos.z)) + 0.05;
-      tank.pos.y += (fy - tank.pos.y) * Math.min(1, 12 * dt);
-      tank.mesh.rotation.y = tank.yaw;
+      drive?.(tank,dt,acc,steerIn);
       if (tank.rig?.turret && orbitYaw !== null) {
         tank.rig.turret.rotation.y = orbitYaw - tank.yaw;
       }

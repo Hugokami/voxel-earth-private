@@ -58,7 +58,7 @@ test('foot, mounted vehicles, tanks, Phantom, recovery and map travel share the 
   assert.match(source,/state\.pz=clampPlayAxis\(state\.pz,playable\.halfZ\)/);
   assert.match(source,/curVeh\.pos\.x=clampPlayAxis\(curVeh\.pos\.x,playable\.halfX\)/);
   assert.match(source,/curVeh\.pos\.z=clampPlayAxis\(curVeh\.pos\.z,playable\.halfZ\)/);
-  assert.match(source,/function constrainHeavyVehicle[\s\S]*?return \{x:clampPlayAxis\(x,bounds\.halfX\),z:clampPlayAxis\(z,bounds\.halfZ\)\}/);
+  assert.match(source,/const tankWorld=\{\s*contains\(x,z,inset\)\{[\s\S]*?return brMapContains\(activeCustomMap,x,z,inset\);[\s\S]*?return insidePlayBounds\(activePlayBounds\(\),x,z,inset\)&&creativeTerrainCovers\(x,z\)/);
   assert.match(source,/insidePlayBounds\(activePlayBounds\(\),x,z,1\.1\)&&creativeTerrainCovers\(x,z\)/);
   assert.match(source,/bounds!==LEGACY_PLAY_BOUNDS&&!insidePlayBounds\(bounds,x,z,1\.1\)/);
   assert.match(source,/bounds!==LEGACY_PLAY_BOUNDS&&!insidePlayBounds\(bounds,x\+\.5,z\+\.5,1\.1\)/);

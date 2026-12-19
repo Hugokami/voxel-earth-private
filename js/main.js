@@ -193,7 +193,9 @@ import {fitCircuit} from './circuit-bed.js';
 import {volcanicRaceUsesPrefab,volcanicTunnelAt} from './volcanic-racing-world.js';
 import {raceWorldFor,raceCourseSupportsFormat,raceWorldMatches,cinderChaseFraction} from './cinder-racing.js';
 import {prepareBrServiceRoad,prepareBrDrivingRoads} from './br-service-road.js';
-import {withMeridianEast,prepareMeridianEast,clampBrArea,meridianHeavyFloor} from './br-meridian-east.js';
+import {withMeridianEast,prepareMeridianEast,clampBrArea,brMapContains} from './br-meridian-east.js';
+import {createHeavyVehicleDrive} from './heavy-vehicle-drive.js';
+import {isOutsideZone} from './br-zone.js';
 import {withBrEntryways,prepareBrEntryways} from './br-entryways.js';
 import {prepareMeridianDoors} from './meridian-doors.js';
 import {applyOldvaleCompoundRefit} from './oldvale-compound-refit.js';
@@ -2804,6 +2806,7 @@ function enterMode(newMode, vehObj = null, exitPose=null) {
     state.vx = state.vy = state.vz = 0; state.camFirstPerson = true;
   } else if (newMode === 'tank' && vehObj) {
     activeTank = vehObj;
+    heavyTankDrive.reset(vehObj);
     if (document.pointerLockElement) document.exitPointerLock();
     state.camFirstPerson = false;
     state.orbitYaw = vehObj.yaw;
@@ -2871,18 +2874,50 @@ function openLift(){
   dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
   return true;
 }
-function constrainHeavyVehicle(x,z){
-  const p=activeTank.pos;
-  const quay=brMatch?.active&&activeCustomMap?.eastDistrict;
-  const floor=quay&&Math.max(x,p.x)>=quay.minX-1.25
-    ?meridianHeavyFloor(activeCustomMap,x,z,p.y,brPackedFloor):getFloorUnder(x,z,p.y);
-  if(floor===null||floor<=(activeCustomMap?.waterY??WATER_Y)||floor-p.y>1.15||
-     p.y-floor>1.6||boxCollidesWorld(x,Math.max(floor,p.y)+.25,z,1.25,2)){
-    activeTank.speed=0;
-    return {x:p.x,z:p.z};
+const tankWorld={
+  contains(x,z,inset){
+    if(brMatch?.active&&activeCustomMap)return brMapContains(activeCustomMap,x,z,inset);
+    return insidePlayBounds(activePlayBounds(),x,z,inset)&&creativeTerrainCovers(x,z);
+  },
+  floor(x,z,reference){
+    const y=brMatch?.active&&activeCustomMap?brPackedFloor(x,z,reference):getFloorUnder(x,z,reference);
+    if(!Number.isFinite(y)||y<(activeCustomMap?.waterY??WATER_Y)+.5)return null;
+    return isStaticVoxelSolid(Math.floor(x),y-1,Math.floor(z))&&getBlock(x,y,z)!==B.WATER?y:null;
+  },
+  blocked(x,y,z,width,height){return boxCollidesWorld(x,y,z,width,height);},
+  recoveryOccupied(p){
+    const nearby=(v,width)=>v!==activeTank&&!v.destroyed&&v.mesh?.visible&&v.pos&&
+      Math.abs(v.pos.y-p.y)<2.8&&Math.hypot(v.pos.x-p.x,v.pos.z-p.z)<3+width;
+    if(brMatch?.active)return brMatch.vehicles.some(v=>nearby(v,1.05))||
+      brMatch.bots.some(b=>b.alive&&b.pos&&Math.abs(b.pos.y-p.y)<2.4&&Math.hypot(b.pos.x-p.x,b.pos.z-p.z)<2.8);
+    return vehicleList.some(v=>nearby(v,1.05))||
+      creativeSandbox?.bots.some(b=>b.alive&&Math.abs(b.pos.y-p.y)<2.4&&Math.hypot(b.pos.x-p.x,b.pos.z-p.z)<2.8);
+  },
+  zoneAllowed(from,to){
+    const zone=brMatch?.active?brMatch.zone:null;
+    return !zone||isOutsideZone(zone,from.x,from.z)===isOutsideZone(zone,to.x,to.z);
   }
-  const bounds=activePlayBounds();
-  return {x:clampPlayAxis(x,bounds.halfX),z:clampPlayAxis(z,bounds.halfZ)};
+};
+const heavyTankDrive=createHeavyVehicleDrive(tankWorld,{onRecovered(t){
+  state.px=t.pos.x;state.py=t.pos.y;state.pz=t.pos.z;
+  lastCenterCX=lastCenterCZ=Infinity;
+  updateCamera(1);
+  showPrompt('Tank recovered to nearby solid ground',1.75);
+}});
+function canRecoverActiveTank(){
+  return state.mode==='tank'&&activeTank&&!activeTank.destroyed&&
+    (brMatch?.active?brMatch.phase==='combat':creativeSandbox?.active)&&state.started&&!state.loading;
+}
+function tankRecoveryCue(){return canRecoverActiveTank()?heavyTankDrive.cue(activeTank):'';}
+function recoverActiveTank(){
+  if(!canRecoverActiveTank()||blocked()||state.invOpen||fieldLife.paused()||survivalWorld.paused())return false;
+  if(!heavyTankDrive.cue(activeTank))return false;
+  if(heavyTankDrive.recover(activeTank))return true;
+  showPrompt('No clear ground nearby. Try reversing or turning toward open ground.',2);
+  return false;
+}
+function driveActiveTank(tank,dt,accel,steer){
+  if(tank===activeTank&&canRecoverActiveTank()&&!blocked())heavyTankDrive.drive(tank,dt,accel,steer);
 }
 function currentVehicle(){
   return state.mode==='tank'?activeTank:vehicles[state.mode];
@@ -4307,6 +4342,12 @@ function activatePhantomPhase(){
   return true;
 }
 function requestVehicleExit(){
+  if(state.mode==='tank'&&activeTank&&!activeTank.destroyed){
+    const p=heavyTankDrive.exit(activeTank);
+    if(p){enterMode('foot',null,p);return;}
+    showPrompt(tankRecoveryCue()?'No clear place to exit. Try Recover tank.':'No clear place to exit. Turn toward open ground.',2);
+    return;
+  }
   if(!phantomDrive()){enterMode('foot');return;}
   const {pos,yaw}=vehicles.car;
   if(!phantomPhase.stop(pos,phantomWorld)){
@@ -5189,6 +5230,7 @@ function toggleMute() {
   document.getElementById('btn-mute').innerHTML = `${muted ? 'MUTED' : 'AUDIO'} <span class="key">M</span>`;
 }
 function resetCurrent() {
+  if(state.mode==='tank')return recoverActiveTank();
   if(canRecoverCreativeCar())return recoverCreativeCar();
   if(ruralWorld){
     [state.px,state.py,state.pz]=respawnSpot();
@@ -7216,7 +7258,7 @@ function animate() {
       footAim.advance(dt);
       const acc = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touchState.joyY;
       const stIn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) - touchState.joyX;
-      (brMatch?.active ? brMatch : creativeSandbox)?.updateTank?.(activeTank, dt, acc, stIn, state.orbitYaw, state.orbitPitch, (x,z)=>getFloorUnder(x,z,activeTank.pos.y), constrainHeavyVehicle);
+      (brMatch?.active ? brMatch : creativeSandbox)?.updateTank?.(activeTank, dt, acc, stIn, state.orbitYaw, state.orbitPitch, driveActiveTank);
       if (footAim.pressed() || keys.Space || state.holdBtn === 0) primaryAction();
       curSpeed = Math.abs(activeTank.speed);
       updateGauge('M1X TITAN TANK', Math.min(1, curSpeed / 15.5), `${Math.round(curSpeed * 3.6)} KM/H`, `HP ${activeTank.hp}/${activeTank.maxHp} · FIRE CANNON`);

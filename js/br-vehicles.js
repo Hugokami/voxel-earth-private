@@ -367,24 +367,11 @@ export function createBRVehicleManager({ scene, carFleet, groundY, loadCarGLB, l
     }
   }
 
-  function updateTank(tank, dt, accel, steer, aimYaw, aimPitch, gY, clampBounds) {
+  function updateTank(tank, dt, accel, steer, aimYaw, aimPitch, drive) {
     if (!tank || tank.destroyed) return;
     tank.cannonCd = Math.max(0, tank.cannonCd - dt);
     tank.recoil = Math.max(0, tank.recoil - dt * 2.5);
-    const maxSpd = 15.5;
-    if (accel > 0) tank.speed = Math.min(maxSpd, tank.speed + 11 * dt);
-    else if (accel < 0) tank.speed = Math.max(-7.5, tank.speed - 14 * dt);
-    else tank.speed *= Math.exp(-3.6 * dt);
-
-    tank.yaw += steer * 1.15 * dt;
-    const nx = tank.pos.x - Math.sin(tank.yaw) * tank.speed * dt;
-    const nz = tank.pos.z - Math.cos(tank.yaw) * tank.speed * dt;
-    const clamped = clampBounds(nx, nz);
-    tank.pos.x = clamped.x;
-    tank.pos.z = clamped.z;
-    const gy = gY(tank.pos.x, tank.pos.z);
-    tank.pos.y += (gy - tank.pos.y) * Math.min(1, dt * 12);
-    tank.mesh.rotation.y = tank.yaw;
+    drive?.(tank,dt,accel,steer);
 
     if (tank.rig) {
       const targetRelYaw = aimYaw - tank.yaw;
