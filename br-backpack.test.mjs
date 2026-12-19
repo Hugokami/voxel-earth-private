@@ -144,7 +144,7 @@ test('Bag is a dedicated BR input, outside the weapon shelf, with a mirrored mov
   const css=readFileSync(new URL('./tactical-ui.css',import.meta.url),'utf8');
   const hud=page.slice(page.indexOf('<div id="br-hud">'),page.indexOf('<div id="race-hud">'));
   const start=hud.indexOf('<button type="button" id="br-pack-toggle"');
-  assert.ok(start>0&&start<hud.indexOf('<section id="br-pack-panel"')&&start<hud.indexOf('<div class="br-bottom">'));
+  assert.ok(start>0&&start<hud.indexOf('<section id="br-pack-panel"')&&start<hud.search(/<div class="br-bottom(?:[ "])/));
   assert.equal((page.match(/id="br-pack-toggle"/g)||[]).length,1);
   assert.match(css,/#br-hud>#br-pack-toggle\{[^}]*pointer-events:auto/);
   assert.match(css,/body\.mode-br\.pref-left #br-hud>#br-pack-toggle\{left:auto;right:var\(--hud-right/);
