@@ -75,6 +75,7 @@ import { createRoadCombat } from './road-combat.js';
 import { createArchive, freshArchive, readArchive } from './archive.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {createUtilityHelicopterArt} from './utility-helicopter-art.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -1381,28 +1382,6 @@ const matBoatDeck = new THREE.MeshStandardMaterial({ color: 0xa26d3a, metalness:
 const matHeadLt   = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5d6, emissiveIntensity: 1.8 });
 const matAfterburn= new THREE.MeshBasicMaterial({ color: 0x55c8ff, transparent: true, opacity: 0.85 });
 
-// Procedural radial motion-blur texture for Helicopter Rotor Disc!
-function makeRotorBlurTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const ctx = c.getContext('2d');
-  const cx = 128, cy = 128;
-  const gr = ctx.createRadialGradient(cx, cy, 12, cx, cy, 126);
-  gr.addColorStop(0.0, 'rgba(30,36,44,0.0)');
-  gr.addColorStop(0.18, 'rgba(35,40,48,0.28)');
-  gr.addColorStop(0.84, 'rgba(40,46,56,0.20)');
-  gr.addColorStop(0.92, 'rgba(255,77,28,0.52)'); // Spinning orange blade tips!
-  gr.addColorStop(1.0, 'rgba(255,77,28,0.0)');
-  ctx.fillStyle = gr; ctx.fillRect(0, 0, 256, 256);
-  // Subtle motion-streak spokes
-  for (let i = 0; i < 4; i++) {
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(i * Math.PI / 2);
-    ctx.fillStyle = 'rgba(20,24,30,0.22)';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 122, -0.14, 0.14); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-  return new THREE.CanvasTexture(c);
-}
-
 const BR_CAR_FLEET = [
   { id: 'ferrari458', rank: 'C', name: 'FERRARI 458 ITALIA', url: 'assets/models/ferrari.glb', yawOffset: 0, topSpeed: 58, accel: 27, steerRate: 2.35, nitroCap: 1.15, nitroBoost: 64, nitroBurn: 0.25, statSpd: 78, statAcc: 78, statHan: 80, statNit: 76 },
   { id: 'porsche911', rank: 'B', name: 'PORSCHE 911 GT3', url: 'assets/models/porsche911.glb', yawOffset: Math.PI, topSpeed: 60, accel: 28.5, steerRate: 2.50, nitroCap: 1.22, nitroBoost: 67, nitroBurn: 0.24, statSpd: 83, statAcc: 83, statHan: 84, statNit: 82 },
@@ -1636,60 +1615,8 @@ function createPlane() {
 
 // --- 7C. HIGH-RPM TWIN-TURBINE HELICOPTER WITH MOTION-BLUR ROTOR DISC ---
 function createHeli() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const hull = new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 14), matHeliNavy);
-  hull.scale.set(0.95, 0.82, 1.95); hull.position.set(0, 1.42, -0.15); hull.castShadow = true; body.add(hull);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(1.06, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), matGlass);
-  nose.rotation.x = -Math.PI * 0.45; nose.scale.set(0.92, 1.15, 0.80); nose.position.set(0, 1.45, -1.65); body.add(nose);
-  body.add(cyl(0.32, 0.34, 2.2, 14, matAccentOrg, -0.38, 2.22, 0.35, Math.PI / 2), cyl(0.32, 0.34, 2.2, 14, matAccentOrg, 0.38, 2.22, 0.35, Math.PI / 2));
-  body.add(cyl(0.18, 0.22, 0.45, 12, matChrome, -0.38, 2.22, 1.55, Math.PI / 2), cyl(0.18, 0.22, 0.45, 12, matChrome, 0.38, 2.22, 1.55, Math.PI / 2));
-  body.add(cyl(0.16, 0.36, 4.4, 14, matHeliNavy, 0, 1.62, 3.65, Math.PI / 2), box(1.9, 0.10, 0.55, matAccentOrg, 0, 1.62, 4.35));
-  const tFin = box(0.18, 1.65, 0.95, matAccentOrg, 0, 2.15, 5.65); tFin.rotation.x = -0.25; body.add(tFin);
-  body.add(cyl(0.07, 0.07, 4.1, 10, matChrome, -1.08, 0.14, -0.2, Math.PI / 2), cyl(0.07, 0.07, 4.1, 10, matChrome, 1.08, 0.14, -0.2, Math.PI / 2));
-  for (const sx of [-1.0, 1.0]) for (const sz of [-1.05, 0.95]) body.add(cyl(0.055, 0.055, 0.85, 8, matCarbon, sx, 0.52, sz));
-  body.add(cyl(0.18, 0.14, 0.26, 12, matHeadLt, 0, 0.82, -2.15, Math.PI * 0.42));
-
-  const fittings = new THREE.Group();
-  for (const side of [-1,1]) {
-    const mirror = pts => pts.map(([x,y,z]) => [side*x,y,z]);
-    for (const pane of [
-      [[0.70,1.98,-1.25],[0.89,2.02,-0.48],[1.09,1.51,-0.46],[0.93,1.48,-1.30]],
-      [[0.91,2.00,-0.34],[0.81,1.98,0.72],[0.99,1.51,0.80],[1.12,1.50,-0.33]]
-    ]) {
-      const pts=mirror(pane); body.add(panel(pts,cabinGlass));
-      pts.forEach((a,i)=>fittings.add(rail(a,pts[(i+1)%4],0.036,creme)));
-    }
-    fittings.add(rail([side*1.07,1.36,0.1],[side*1.07,1.36,0.41],0.035,matChrome));
-    fittings.add(rail([side*1.08,0.14,-2.22],[side*1.07,0.38,-2.58],0.07,matChrome));
-    fittings.add(rail([side*0.64,0.84,-0.82],[side*1.07,0.15,-1.12],0.075,satin));
-    fittings.add(rail([side*0.64,0.84,1.00],[side*1.07,0.15,0.89],0.075,satin));
-    fittings.add(rail([side*1.00,1.12,-0.98],[side*1.03,1.12,0.62],0.055,signal));
-    fittings.add(ring(0.195,0.04,satin,side*0.38,2.22,1.78));
-  }
-  // Starboard rescue hoist, cable guide and hook.
-  fittings.add(rail([0.56,2.12,0.35],[1.38,2.10,0.35],0.09,satin));
-  fittings.add(cyl(0.16,0.16,0.46,16,signal,1.26,2.09,0.35,Math.PI/2));
-  fittings.add(rail([1.38,2.05,0.38],[1.38,1.47,0.38],0.022,matCarbon));
-  fittings.add(ring(0.09,0.026,matChrome,1.38,1.40,0.38));
-  batchFittings(fittings); body.add(fittings);
-  // High-RPM Main Rotor + Motion-Blur Disc (eliminates wagon-wheel slow-spin illusion!)
-  const mainRotor = new THREE.Group(); mainRotor.position.set(0, 2.72, -0.05);
-  mainRotor.add(cyl(0.16, 0.22, 0.55, 12, matChrome, 0, -0.22, 0));
-  for (let i = 0; i < 4; i++) {
-    const piv = new THREE.Group(); piv.rotation.y = (i * Math.PI) / 2;
-    piv.add(box(4.6, 0.05, 0.24, matCarbon, 2.35, 0.06, 0), box(0.55, 0.055, 0.24, matAccentOrg, 4.35, 0.06, 0));
-    piv.add(cyl(0.09,0.09,0.12,10,satin,0.45,0.1,0));
-    batchFittings(piv); mainRotor.add(piv);
-  }
-  const blurDiscMat = new THREE.MeshBasicMaterial({ map: makeRotorBlurTex(), transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
-  const blurDisc = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 9.4), blurDiscMat);
-  blurDisc.rotation.x = -Math.PI / 2; blurDisc.position.y = 0.09;
-  mainRotor.add(blurDisc);
-  body.add(mainRotor);
-
-  const tailRotor = new THREE.Group(); tailRotor.position.set(0.24, 2.18, 5.72);
-  tailRotor.add(box(0.05, 1.45, 0.14, matChrome, 0, 0, 0), box(0.05, 0.14, 1.45, matChrome, 0, 0, 0));
-  body.add(tailRotor);
+  const g=new THREE.Group(),{body,mainRotor,tailRotor,blurDiscMat}=createUtilityHelicopterArt();
+  g.add(body);
 
   g.position.set(-15, 21.02, 0);
   scene.add(g);
