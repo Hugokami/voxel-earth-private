@@ -15,7 +15,7 @@ function installMetropolisRailProof(){
     if(!r?.train)return null;
     const axis=r.axis,p=r.group.position;
     return {idx:rollingStock.indexOf(r),axis,coord:p[axis],x:p.x,y:p.y,z:p.z,dir:r.dir,
-      wait:r.wait,speed:r.speed,station:stationAt(axis,p[axis]),next:r.nextSt?.name??null,visible:r.group.visible};
+      wait:r.wait,speed:r.speed,loopDistance:r.loop?.distance??null,coaches:r.loopVisual?.children?.length??0,station:stationAt(axis,p[axis]),next:r.nextSt?.name??null,visible:r.group.visible};
   };
   const events=[];
   for(const type of ['keydown','pointerdown','click'])addEventListener(type,e=>{
@@ -54,12 +54,37 @@ function installMetropolisRailProof(){
     }
     throw Error('No real voxel-supported platform position at '+station);
   }
-  window.veMetropolisRailProof={state:describe,placeAtStation,events:()=>events.slice()};
+  let seamFrame=0,seam=null;
+  function watchWestTurn(){
+    if(!riding?.train||riding.axis!=='x')throw Error('Loop probe needs a genuine E–W passenger');
+    cancelAnimationFrame(seamFrame);
+    const train=riding;
+    seam={samples:0,wraps:0,coaches:train.loopVisual?.children?.length??0,minX:Infinity,minZ:Infinity,maxZ:-Infinity,maxJump:0,tooFast:false,rightLane:false,leftLane:false};
+    let last=null;
+    const scan=now=>{
+      if(riding!==train)return;
+      const {x,z}=train.group.position,distance=train.loop?.distance;
+      if(last&&Number.isFinite(distance)&&Number.isFinite(last.distance)&&last.distance-distance>500)seam.wraps++;
+      if(last){
+        const jump=Math.hypot(x-last.x,z-last.z);
+        seam.maxJump=Math.max(seam.maxJump,jump);
+        if(jump>46*Math.max(.001,(now-last.now)/1000)+3)seam.tooFast=true;
+      }
+      seam.samples++;
+      seam.minX=Math.min(seam.minX,x);seam.minZ=Math.min(seam.minZ,z);seam.maxZ=Math.max(seam.maxZ,z);
+      if(Math.abs(z-88.5)<.2&&x>-495)seam.rightLane=true;
+      if(seam.rightLane&&Math.abs(z-81.5)<.2&&x>-495)seam.leftLane=true;
+      last={x,z,now,distance};seamFrame=requestAnimationFrame(scan);
+    };
+    seamFrame=requestAnimationFrame(scan);
+  }
+  function stopWestTurn(){cancelAnimationFrame(seamFrame);return seam;}
+  window.veMetropolisRailProof={state:describe,placeAtStation,watchWestTurn,stopWestTurn,events:()=>events.slice()};
 }
 export const metropolisRailProofSource='\n('+installMetropolisRailProof.toString()+')();\n';
 export async function proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch,base,verified,
   toolSelector='#sandbox-dock-body [data-vehicle-id="metropolis-train"]',boardSelector='#metro-train-action',exitSelector='#metro-train-action',
-  fixtureStation=null}){
+  fixtureStation=null,westLoop=false}){
   assert(verified===true&&/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base??''),'Rail proof is only for exact disposable loopback',base);
   const read=()=>evaluate(s);
   const point=sel=>'(()=>{const n='+q(sel)+';if(!n)return null;const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;'+
@@ -89,22 +114,26 @@ export async function proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch
   await wait(300);
   let origin=await read();
   assert(!origin.aboard,'Tools skipped the player boarding step',origin);
+  if(westLoop)fixtureStation={axis:'x',name:'WEST HARBOR'};
   const placement=fixtureStation?await evaluate(probe+'.placeAtStation('+JSON.stringify(fixtureStation.axis)+','+
     JSON.stringify(fixtureStation.name)+')'):null;
   if(placement)origin=await read();
   assert(origin.metro&&origin.mode==='foot'&&origin.support&&!origin.wet&&!origin.solidHead&&Math.abs(origin.floor-origin.y)<.65,
     'Train tool did not land the player on a clear supported pedestrian approach',origin);
-  const nearby=s+'.trains.some(t=>t.visible&&t.wait>.65&&Math.abs(t.speed)<.15&&t.station&&'+
+  const direction=westLoop?'&&t.axis==="x"&&t.dir===-1':'';
+  const nearby=s+'.trains.some(t=>t.visible&&t.wait>.65&&Math.abs(t.speed)<.15&&t.station'+direction+'&&'+
     'Math.hypot(t.x-'+origin.x+',t.z-'+origin.z+')<18&&Math.abs(t.y-'+origin.y+')<2.2)';
   await waitFor(nearby,650);
-  const arrived=(await read()).trains.find(t=>t.visible&&t.wait>.65&&Math.abs(t.speed)<.15&&t.station&&
+  const arrived=(await read()).trains.find(t=>t.visible&&t.wait>.65&&Math.abs(t.speed)<.15&&t.station&&(!westLoop||t.axis==='x'&&t.dir===-1)&&
     Math.hypot(t.x-origin.x,t.z-origin.z)<18&&Math.abs(t.y-origin.y)<2.2);
   assert(arrived?.station,'No actual station-arrival evidence');
   await waitFor(point(boardSelector)+'&&/board/i.test('+q(boardSelector)+'.textContent)',60);
   await interact(boardSelector);
   await waitFor(s+'.aboard?.idx==='+arrived.idx,35);
   const on=await read();
-  assert(on.aboard.visible&&on.aboard.next&&on.aboard.next!==arrived.station.name,'Train lacks a distinct next stop',{arrived,on});
+  assert(on.aboard.visible&&on.aboard.next&&on.aboard.next!==arrived.station.name&&(!westLoop||on.aboard.next==='WEST VILLAGE'),
+    'Train lacks the expected next stop',{arrived,on,westLoop});
+  if(westLoop)await evaluate(probe+'.watchWestTurn()');
   await shot?.('metropolis-train-real-board');
   // Leave/Exit while moving may either queue the arrival or tell the rider to wait;
   // this proof uses a fresh trusted Exit at the already stopped next station.
@@ -114,6 +143,9 @@ export async function proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch
   await waitFor(s+'.aboard?.idx==='+arrived.idx+'&&'+s+'.aboard.wait>.65&&Math.abs('+s+'.aboard.speed)<.15&&'+
     s+'.aboard.station?.name==='+JSON.stringify(on.aboard.next),650);
   const destination=await read();
+  const westTurn=westLoop?await evaluate(probe+'.stopWestTurn()'):null;
+  if(westLoop)assert(destination.aboard.dir===1&&westTurn?.samples>=30&&westTurn.minX<-519&&westTurn.wraps===1&&westTurn.coaches===4&&westTurn.rightLane&&westTurn.leftLane&&!westTurn.tooFast,
+    'Same consist did not traverse a continuous physical western wrap and return on the opposing line',{destination,westTurn});
   await waitFor(point(exitSelector)+'&&/exit/i.test('+q(exitSelector)+'.textContent)',60);
   await interact(exitSelector);
   await waitFor('!'+s+'.aboard&&'+s+'.mode==="foot"',35);
@@ -129,5 +161,5 @@ export async function proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch
   assert(trusted.some(e=>!e.riding)&&trusted.some(e=>e.riding),'No trusted boarding and dismount input evidence',trace);
   await shot?.('metropolis-train-supported-destination-exit');
   return {touch:!!touch,origin:arrived.station.name,destination:destination.aboard.station.name,
-    sameTrain:arrived.idx,rideMeters:Math.abs(destination.aboard.coord-on.aboard.coord),placement,rested,trace};
+    sameTrain:arrived.idx,westTurn,rideMeters:Math.abs(destination.aboard.coord-on.aboard.coord),placement,rested,trace};
 }
