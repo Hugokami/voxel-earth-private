@@ -1007,6 +1007,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
 <link rel="stylesheet" href="./launcher.css">
 <link rel="stylesheet" href="./survival.css">
 <link rel="stylesheet" href="./tactical-ui.css">
+<link rel="stylesheet" href="./br-hud-top.css">
 </head>
 <body class="top-collapsed">
 <div id="canvas-wrap"></div>
@@ -1046,7 +1047,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
     <p class="br-pack-live">Match stays live</p>
   </section>
   <div class="br-top-right">
-    <div class="br-pill-row"><span>ALIVE <b id="br-alive-val">30</b></span><span>KILLS <b id="br-kills-val">0</b></span><span id="br-zone-val">SAFE P1 · 35S</span></div>
+    <div class="br-pill-row" role="group" aria-label="Match status"><span class="br-status-count">Alive <b id="br-alive-val">30</b></span><span class="br-status-count">Kills <b id="br-kills-val">0</b></span><span id="br-zone-val">SAFE P1 · 35S</span></div>
     <div id="br-killfeed"></div>
   </div>
   <div id="br-drop-bar">

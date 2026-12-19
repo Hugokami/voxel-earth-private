@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 
 const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)));
 const output=join(root,'public');
-const rootFiles=new Set(['index.html','challenge.css','launcher.css','travel.css','survival.css','tactical-ui.css',
+const rootFiles=new Set(['index.html','challenge.css','launcher.css','travel.css','survival.css','tactical-ui.css','br-hud-top.css',
   'favicon.ico','manifest.webmanifest']);
 const requiredNotices=new Set(['/assets/audio/CREDITS.txt','/assets/fonts/OFL.txt','/assets/models/operator-credits.txt',
   '/assets/creatures/CREDITS.md','/assets/three-r160/LICENSE']);

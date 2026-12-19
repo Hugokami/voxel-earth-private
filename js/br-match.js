@@ -1246,6 +1246,8 @@ export function createBattleRoyaleController({
     if (killsEl) killsEl.textContent = String(loadout.kills);
     if (zoneEl) {
       const zSec = Math.ceil(zone.shrinking ? zone.shrinkLeft : zone.waitLeft);
+      const outside=String(storm.outside&&phase==='combat');
+      if(zoneEl.dataset.outside!==outside)zoneEl.dataset.outside=outside;
       zoneEl.textContent = storm.outside && phase === 'combat' ? 'OUTSIDE ZONE' : zone.shrinking ? `SHRINKING ${zSec}S` : `SAFE P${zone.phase + 1} · ${zSec}S`;
     }
     if (hpBar) hpBar.style.width = `${Math.max(0, Math.min(100, (loadout.hp / loadout.maxHp) * 100))}%`;
@@ -1332,7 +1334,13 @@ export function createBattleRoyaleController({
       const kfKey = killFeed.map(k => `${k.killer}|${k.weapon}|${k.victim}`).join(';');
       if (kfKey !== lastKfKey) {
         lastKfKey = kfKey;
-        kfEl.innerHTML = killFeed.map(k => `<div class="br-kf-item${k.isPlayer ? ' me' : ''}"><b>${k.killer}</b> [${k.weapon}] ${k.victim}</div>`).join('');
+        kfEl.replaceChildren(...killFeed.map(k=>{
+          const row=document.createElement('div'),killer=document.createElement('b'),verb=document.createElement('span');
+          row.className='br-kf-item'+(k.isPlayer?' me':'');
+          killer.textContent=k.killer;verb.className='br-kf-action';verb.textContent=' · '+k.weapon+' · ';
+          row.append(killer,verb,k.victim);
+          return row;
+        }));
       }
     }
 
