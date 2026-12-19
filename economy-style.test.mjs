@@ -24,3 +24,13 @@ test('wallet prices use tabular numerals and the Garage purchase controls keep t
   assert.match(css,/#garage-modal:not\(\.challenge-picker\) \.gar-hud:has\(#gar-shop:not\(:empty\)\)\{scroll-padding-block-end:56px/);
   assert.match(css,/max-height:calc\(100dvh - max\(8px,env\(safe-area-inset-top\)\) - max\(8px,env\(safe-area-inset-bottom\)\)\)/);
 });
+
+test('generated shop art is decorative, with color fallbacks and the independent real preview',()=>{
+  const asset='/assets/wallet/garage-credit-banner.webp';
+  assert.ok(files.get(asset).size<25000);
+  assert.match(css,/#career,#garage-modal\{--wallet-banner:url\(assets\/wallet\/garage-credit-banner\.webp\)\}/);
+  assert.match(css,/#career #wallet-total\{[^}]*var\(--wallet-banner,none\)[^}]*no-repeat,#14273a/);
+  assert.match(css,/#garage-modal #gar-shop:not\(:empty\)\{[^}]*var\(--wallet-banner,none\)[^}]*no-repeat,#192333/);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  assert.match(html,/<canvas id="garage-canvas"><\/canvas>/);
+});
