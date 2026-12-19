@@ -92,7 +92,7 @@ test('the actual Phase button and keyboard branch use the gated ability; dismoun
     phantomMayPhase,document:doc,THREE:{},ruralWorld:false,BR_CAR_FLEET:[],WATER_Y:17,activeCustomMap:null,
     brMatch:null,racingCtrl:null,raceLaunching:false,carArena:null,arenaLaunching:false,neighborhood:null,neighborhoodLoading:false,
     challenges:{active:false},driftRun:{active:false},fieldLife:{paused:()=>false},survivalWorld:{paused:()=>false},
-    creativeTrialOffer:null,liveCreativeTrial:()=>creativeTrialAllowed,visibleFleetCar:()=>owned,blocked:()=>!safeInput,audio:{init(){},playNoteBlock(){}},showPrompt:copy=>prompts.push(copy),
+    creativeTrialOffer:null,liveCreativeTrial:()=>creativeTrialAllowed,canRecoverCreativeCar:()=>false,visibleFleetCar:()=>owned,blocked:()=>!safeInput,audio:{init(){},playNoteBlock(){}},showPrompt:copy=>prompts.push(copy),
     isSolid:(_,y)=>y===19,boxCollidesWorld:(x,_,z)=>x>2&&x<10&&Math.abs(z)<5,
     enterMode:(...args)=>exits.push(args)});
   const span=(first,last)=>source.slice(source.indexOf(first),source.indexOf(last,source.indexOf(first)));

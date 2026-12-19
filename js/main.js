@@ -50,6 +50,7 @@ import { stick } from './challenge-rules.js';
 import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
 import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
 import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
+import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose} from './creative-car-recovery.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -2682,6 +2683,7 @@ function updateModeUI() {
   const onTrain = Boolean(riding && riding.train);
   document.body.classList.toggle('in-vehicle', state.mode !== 'foot' || Boolean(riding));
   document.body.classList.toggle('in-car', state.mode === 'car');
+  if(state.mode!=='car'){creativeRecoverButton.hidden=true;creativeRecoverPause.hidden=true;creativeWetSince=-1;}
   document.body.classList.toggle('creative-test-drive',state.mode==='car'&&liveCreativeTrial());
   document.body.classList.toggle('in-tank', state.mode === 'tank');
   document.body.classList.toggle('piloting',state.mode==='plane');
@@ -4010,6 +4012,94 @@ function recoverBrCar(car,map,sample){
   }
   return false;
 }
+const creativeRecoverButton=document.getElementById('creative-recover-car');
+const creativeRecoverPause=document.getElementById('qp-recover-car');
+const creativeCarBreadcrumbs=[];
+let creativeRecoveryMap,creativeRecoveryEntry=null,creativeSampleAt=0,creativeWetSince=-1,creativeRecoverAt=0;
+const creativeCarPose=c=>({x:c.pos.x,y:c.pos.y,z:c.pos.z,yaw:c.yaw});
+const canRecoverCreativeCar=()=>state.mode==='car'&&canTestDriveCars()&&
+  !vehicles.car.brVisual&&currentPersonalCarAllowed();
+const creativeRecoveryWorld={
+  contains(x,z){
+    if(activeCustomMap)return Math.abs(x)<activeCustomMap.halfX-1&&Math.abs(z)<activeCustomMap.halfZ-1&&
+      importedChunks.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK));
+    // The Overworld can sample actual procedural/saved blocks before their mesh streams in.
+    return Number.isFinite(x)&&Number.isFinite(z);
+  },
+  dryFloor(x,z,ref){
+    if(!this.contains(x,z))return null;
+    const sea=activeCustomMap?.waterY??WATER_Y;
+    const y=getFloorUnder(x,z,ref),gx=Math.floor(x),gz=Math.floor(z);
+    return y>=sea+.5&&isSolid(gx,y-1,gz)&&getBlock(gx,y,gz)!==B.WATER?y:null;
+  },
+  wetAt(x,y,z){
+    const sea=activeCustomMap?.waterY??WATER_Y;
+    if(sea<=0||y>sea+.76)return false;
+    const gx=Math.floor(x),gz=Math.floor(z);
+    return getBlock(gx,sea,gz)===B.WATER||getBlock(gx,Math.floor(y),gz)===B.WATER;
+  },
+  occupied(x,y,z,w,d){
+    if(boxCollidesWorld(x,y,z,w,1.50,d))return true;
+    const close=(p,r)=>p&&Math.abs(p.y-y)<2.2&&Math.abs(p.x-x)<w+r&&Math.abs(p.z-z)<d+r;
+    if(vehicleList.some(v=>v!==vehicles.car&&v.mesh.visible&&close(v.pos,1.8)))return true;
+    return !!creativeSandbox?.bots.some(b=>b.alive&&close(b.pos,.65))||
+      mobSys.mobs.some(m=>m.alive&&close(m.pos,.65));
+  }
+};
+function resetCreativeRecovery(entry=null){
+  creativeRecoveryMap=activeCustomMap;creativeRecoveryEntry=entry;
+  creativeCarBreadcrumbs.length=0;creativeSampleAt=0;creativeWetSince=-1;creativeRecoverAt=0;
+  creativeRecoverButton.hidden=true;
+}
+function sampleCreativeRecoveryCar(now=performance.now()){
+  if(now<creativeSampleAt)return;
+  if(creativeRecoveryMap!==activeCustomMap)resetCreativeRecovery();
+  creativeSampleAt=now+180;
+  const car=vehicles.car,p=creativeCarPose(car),len=car.spec?.targetLen;
+  const wet=creativeCarWet(p,len,creativeRecoveryWorld)&&Math.abs(car.speed)<5;
+  if(wet&&creativeWetSince!==-2)creativeWetSince=creativeWetSince<0?now:creativeWetSince;
+  else if(creativeWetSince!==-2)creativeWetSince=-1;
+  const pose=!phantomPhase.busy&&creativeDryPose(p,len,creativeRecoveryWorld);
+  if(pose){
+    creativeWetSince=-1;
+    const previous=creativeCarBreadcrumbs[0];
+    if(!previous||Math.hypot(previous.x-pose.x,previous.z-pose.z)>=3)creativeCarBreadcrumbs.unshift(pose);
+    if(creativeCarBreadcrumbs.length>5)creativeCarBreadcrumbs.length=5;
+  }
+  creativeRecoverButton.hidden=!(creativeWetSince===-2||(creativeWetSince>=0&&now-creativeWetSince>=340));
+}
+function recoverCreativeCar(){
+  if(!canRecoverCreativeCar()||blocked()||state.invOpen||
+     document.getElementById('travel-map').open||fieldLife.paused()||survivalWorld.paused())return false;
+  const now=performance.now(),car=vehicles.car;
+  if(now<creativeRecoverAt)return false;
+  if(creativeRecoveryMap!==activeCustomMap)resetCreativeRecovery();
+  creativeRecoverAt=now+1250;
+  const spawn=car.spawn&&{x:car.spawn.x,y:car.spawn.y,z:car.spawn.z,yaw:car.spawnYaw};
+  const entry=creativeRecoveryEntry??{x:state.homeX,y:state.homeY,z:state.homeZ,yaw:0};
+  const pose=findCreativeRecoveryPose({
+    recent:creativeCarBreadcrumbs,spawn,here:creativeCarPose(car),entry,length:car.spec?.targetLen,
+    world:creativeRecoveryWorld,parking:p=>sandboxParking(p.x,p.z,p.yaw,'car')
+  });
+  if(!pose){showPrompt('No clear dry spot nearby. Try another shore or choose a new car from Vehicles.',3);return false;}
+  phantomPhase.interrupt();
+  releaseControls();
+  car.pos.set(pose.x,pose.y,pose.z);
+  Object.assign(car,{yaw:pose.yaw,travelYaw:pose.yaw,speed:0,steer:0,drift:false,boosting:false,braking:false});
+  car.mesh.rotation.y=pose.yaw;
+  car.body.rotation.x=car.body.rotation.z=0;
+  car.nitroFlames.visible=false;car.nitroLight.intensity=0;car.brakeMat.opacity=.22;
+  state.orbitYaw=pose.yaw;state.orbitPitch=.24;state.bumpCd=0;
+  lastCenterCX=lastCenterCZ=Infinity;
+  document.body.classList.remove('nitro-active');
+  creativeRecoverButton.hidden=true;creativeWetSince=-1;
+  updatePhantomHud(phantomDrive());
+  updateCamera(1);
+  showPrompt('Car recovered to dry ground',2);
+  return true;
+}
+creativeRecoverButton.addEventListener('pointerdown',event=>event.stopPropagation());
+creativeRecoverButton.addEventListener('click',event=>{event.stopPropagation();recoverCreativeCar();});
 const phaseButton=document.getElementById('car-phase');
 const phaseText=phaseButton.querySelector('.phase-state');
 const phantomWorld={
@@ -4058,7 +4148,10 @@ function activatePhantomPhase(){
 function requestVehicleExit(){
   if(!phantomDrive()){enterMode('foot');return;}
   const {pos,yaw}=vehicles.car;
-  if(!phantomPhase.stop(pos,phantomWorld)){showPrompt('Phantom is backing out. Exit when clear.',2);return;}
+  if(!phantomPhase.stop(pos,phantomWorld)){
+    if(canRecoverCreativeCar()){creativeWetSince=-2;creativeRecoverButton.hidden=false;}
+    showPrompt('Phantom is backing out. Recover the car if it stays stuck.',2.5);return;
+  }
   for(const angle of [yaw+Math.PI/2,yaw-Math.PI/2,yaw+Math.PI,yaw]){
     const x=pos.x+2.85*Math.sin(angle),z=pos.z+2.85*Math.cos(angle);
     if(!phantomWorld.contains(x,z))continue;
@@ -4067,7 +4160,10 @@ function requestVehicleExit(){
       enterMode('foot',null,{x,y:y+.05,z});return;
     }
   }
-  showPrompt('Move to a clear spot to exit the Phantom.',2);
+  if(canRecoverCreativeCar()){
+    creativeWetSince=-2;creativeRecoverButton.hidden=false;
+    showPrompt('No safe place to exit. Use Recover car.',2.5);
+  }else showPrompt('Move to a clear spot to exit the Phantom.',2);
 }
 
 function updateCar(dt) {
@@ -4213,6 +4309,7 @@ function updateCar(dt) {
   c.brakeMat.opacity = c.braking ? 0.95 : 0.22;
 
   updatePhantomHud(phaseDrive);
+  if(!race&&!arena&&!brMap&&canRecoverCreativeCar())sampleCreativeRecoveryCar();
   document.body.classList.toggle('nitro-active', boosting);
   document.getElementById('car-nitro')?.classList.toggle('active', boosting);
   document.getElementById('car-handbrake')?.classList.toggle('active', handbrake);
@@ -4533,6 +4630,10 @@ window.addEventListener('keydown', (e) => {
      !e.target.closest?.('input,select,textarea,a')){e.preventDefault();activatePhantomPhase();return;}
   if (racingCtrl?.active && e.code === 'KeyF') { e.preventDefault(); racingCtrl.activateShift(vehicles.car); return; }
   if (racingCtrl?.active && k === 'KeyR') { racingCtrl.resetToCheckpoint(vehicles.car); return; }
+  if(k==='KeyR'&&canRecoverCreativeCar()){
+    if(!e.repeat&&!e.target.closest?.('input,select,textarea,a')){e.preventDefault();recoverCreativeCar();}
+    return;
+  }
   if (k === 'Backspace' || k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
   keys[k] = true;
   if (k === 'Space' && state.gameMode==='creative' && state.mode === 'foot' && !brMatch?.active && !racingCtrl?.active) {
@@ -4805,6 +4906,7 @@ function toggleMute() {
   document.getElementById('btn-mute').innerHTML = `${muted ? 'MUTED' : 'AUDIO'} <span class="key">M</span>`;
 }
 function resetCurrent() {
+  if(canRecoverCreativeCar())return recoverCreativeCar();
   if(ruralWorld){
     [state.px,state.py,state.pz]=respawnSpot();
     state.vx=state.vy=state.vz=0;
@@ -5370,6 +5472,7 @@ async function launchCreativeSandbox(mapSpec) {
   startExp('foot', () => {
     for(const v of vehicleList)v.mesh.visible=!cfg.packUrl;
     creativeSandbox?.start(cfg.packUrl ? cfg : null);
+    resetCreativeRecovery({x:sx,y:sy,z:sz,yaw:state.yaw});
     updateModeUI();
     updateScopeBtnUI();
   });
@@ -7429,8 +7532,14 @@ document.getElementById('btn-quick-pause')?.addEventListener('click', (e) => {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   _qpModal?.classList.toggle('open');
+  creativeRecoverPause.hidden=!canRecoverCreativeCar();
 });
 document.getElementById('qp-resume')?.addEventListener('click', () => _qpModal?.classList.remove('open'));
+creativeRecoverPause.onclick=()=>{
+  if(!canRecoverCreativeCar())return;
+  _qpModal?.classList.remove('open');
+  recoverCreativeCar();
+};
 document.getElementById('qp-garage')?.addEventListener('click', () => { _qpModal?.classList.remove('open'); garageShowroom.open(state.mode === 'plane' ? 'plane' : state.mode === 'tank' ? 'tank' : 'car'); });
 document.getElementById('qp-settings')?.addEventListener('click', () => { _qpModal?.classList.remove('open'); document.getElementById('btn-preferences')?.click(); });
 document.getElementById('qp-music')?.addEventListener('click', () => { _qpModal?.classList.remove('open'); document.getElementById('btn-music')?.click(); });
