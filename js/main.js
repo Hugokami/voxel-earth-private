@@ -24,7 +24,8 @@ import { BR_MAPS, RACING_WORLD } from './custom-maps.js';
 import {racePicker} from './race-picker.js';
 import {supportsSignatureRacing} from './race-pace.js';
 import {TRACK_SIGNATURES} from './race-signatures.js';
-import {createGarageShowroom,getSavedPaintHex} from './garage-showroom.js';
+import {createGarageShowroom,getSavedPaintHex,applyVehicleAppearance} from './garage-showroom.js';
+import {appearancePaintHex,equippedVehicleAppearance,stockAppearance} from './vehicle-appearance.js';
 import {BR_WEAPONS} from './gunplay-models.js';
 import {buildArchitecturalPbrAtlas} from './pbr-atlas.js';
 import {createCreativeSandboxController} from './creative-sandbox.js';
@@ -1920,7 +1921,7 @@ function clearCarModel(c){
   c.modelNode=null;
   c.wheels=[];
 }
-function installCarModel(c,m,id,paint){
+function installCarModel(c,m,id,paint,appearance=stockAppearance){
   clearCarModel(c);
   c.fallback.visible=false;
   c.wheels=[];
@@ -1935,7 +1936,7 @@ function installCarModel(c,m,id,paint){
     for(const wn of ['WheelFrontL','WheelFrontR','WheelRearL','WheelRearR']){
       const wheel=m.getObjectByName(wn);if(wheel)c.wheels.push(wheel);
     }
-  }else garageShowroom?.applyPaintToObject?.(m,paint);
+  }else applyVehicleAppearance(m,paint,appearance);
   if(id==='conceptx'){
     batchConceptBody(m);
     m.traverse(mesh=>{
@@ -1969,7 +1970,8 @@ async function equipCarSpec(idx, paintHex = null,allowSoloTune=true,readOnly=fal
   try{
     const m=await loadCachedGLB(spec.url,spec.targetLen||4.65,spec.yawOffset||0,current);
     if(!m||!current())return false;
-    installCarModel(c,m,spec.id,edition?vehicleCatalog.eclipse.paint:paintHex??getSavedPaintHex());
+    const appearance=equippedVehicleAppearance(kit,edition?'eclipse':stock.id);
+    installCarModel(c,m,spec.id,edition?vehicleCatalog.eclipse.paint:paintHex??appearancePaintHex(appearance),appearance);
   }catch(error){
     console.warn('Car GLB fallback:',error);
     if(!current())return false;
@@ -1983,7 +1985,8 @@ async function equipCreativeTrial(index){
   if(!Number.isInteger(index)||!offer||!canTestDriveCars())return false;
   const fit=++carFitSerial,generation=creativeFitGeneration,c=vehicles.car;
   const current=()=>fit===carFitSerial&&generation===creativeFitGeneration&&!c.brVisual&&canTestDriveCars();
-  const spec=creativeCarSpec(offer,savedCarOwnership(),sandboxSession&&!activeCustomMap);
+  const ownership=savedCarOwnership();
+  const spec=creativeCarSpec(offer,ownership,sandboxSession&&!activeCustomMap);
   let model;
   try{
     model=await loadCachedGLB(spec.url,spec.targetLen||4.65,spec.yawOffset||0,current);
@@ -1993,7 +1996,9 @@ async function equipCreativeTrial(index){
     return false;
   }
   if(!model||!current()||!finishCarPhase())return false;
-  installCarModel(c,model,spec.id,offer.paint??getSavedPaintHex());
+  // A free trial gets stock looks until its exact vehicle is actually owned.
+  const appearance=equippedVehicleAppearance(ownership,offer.id);
+  installCarModel(c,model,spec.id,offer.paint??appearancePaintHex(appearance),appearance);
   c.spec=spec;c.name=offer.name;c.nitro=spec.nitroCap;
   creativeTrialOffer=offer;
   return true;

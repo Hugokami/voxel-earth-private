@@ -1,36 +1,64 @@
-import {career,savedKit,syncWalletBalance,armoryKitPrice,planeTunePrices} from './career.js';
+import {career,savedKit,savedCarOwnership,syncWalletBalance,armoryKitPrice,planeTunePrices} from './career.js';
 import {vehicleCatalog,vehiclePrice,vehicleTunePrice,ownsVehicle,formatCredits} from './economy-rules.js';
 import {ProfileGeometry} from './profile-geometry.js';
+import {appearanceOptions,appearanceOption,appearancePaintHex,equippedVehicleAppearance,stockAppearance} from './vehicle-appearance.js';
+import {garageAppearanceModel,renderGarageAppearance} from './garage-appearance-controls.js';
 import {setVehicleStyle} from './wallet-models.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BR_WEAPONS, RARITIES, buildDetailedWeaponMesh, buildHeavyTankMesh } from './gunplay-models.js';
 
-export const CAR_PAINT_SWATCHES = [
-  { id: 'crimson', name: 'ROSSO CORSA', hex: 0xcc1818, css: '#cc1818' },
-  { id: 'cobalt',  name: 'APEX BLUE',   hex: 0x2563eb, css: '#2563eb' },
-  { id: 'solar',   name: 'SOLAR GOLD',  hex: 0xf59e0b, css: '#f59e0b' },
-  { id: 'emerald', name: 'VENOM GREEN', hex: 0x10b981, css: '#10b981' },
-  { id: 'violet',  name: 'CYBER VIOLET',hex: 0x9333ea, css: '#9333ea' },
-  { id: 'pearl',   name: 'GLACIER WHITE',hex: 0xe2e8f0, css: '#e2e8f0' },
-  { id: 'stealth', name: 'MATTE CARBON',hex: 0x1e293b, css: '#1e293b' },
-  { id: 'orange',  name: 'MCLAREN PAPAYA',hex: 0xff4d1c, css: '#ff4d1c' }
-];
-
-const PAINT_STORAGE_KEY = 've_car_paint_v1';
-
-export function getSavedPaintHex() {
-  try {
-    const id = localStorage.getItem(PAINT_STORAGE_KEY);
-    const f = CAR_PAINT_SWATCHES.find(s => s.id === id);
-    if (f) return f.hex;
-  } catch {}
-  return CAR_PAINT_SWATCHES[0].hex;
-}
+export const CAR_PAINT_SWATCHES=appearanceOptions.paint;
+export const getSavedPaintHex=()=>appearancePaintHex(equippedVehicleAppearance(savedCarOwnership()));
 
 export function armoryOrbitDistance(radius, fov, aspect) {
   const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * Math.min(aspect, 1));
   return Math.max(3.6, radius * 1.16 / Math.sin(halfAngle));
+}
+
+export function applyVehicleAppearance(root, hex, look=stockAppearance) {
+  const stripe=appearanceOption(look.stripe)?.slot==='stripe'?look.stripe:'plain';
+  const rim=appearanceOption(look.rims);
+  const paintHex=Number.isInteger(hex)?hex:appearancePaintHex(look);
+  if (!root) return;
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const decorate=m=>{
+      if(!m?.color)return m;
+      const name=(o.name+' '+m.name).toLowerCase();
+      const isRim=/rim|alloy|wheel_disc/.test(name)&&!/tire|tyre|rubber/.test(name);
+      const paint=/body|paint|chassis/.test(name)&&!/glass|interior/.test(name);
+      if(!isRim&&!paint)return m;
+      const base=m.userData.originalHex??m.color.getHex();
+      const next=m.clone();
+      next.userData.originalHex=base;
+      next.color.setHex(isRim?(rim?.slot==='rims'?(rim.hex??base):base):paintHex);
+      if(paint&&stripe!=='plain'){
+        const color=stripe==='ivory'?'vec3(.95,.9,.78)':'vec3(.015,.02,.03)';
+        if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+        const {min,max}=o.geometry.boundingBox;
+        const axis=max.x-min.x>max.z-min.z?'z':'x';
+        const center=((min[axis]+max[axis])/2).toFixed(6);
+        const width=Math.max(.001,max[axis]-min[axis]).toFixed(6);
+        const coord='(position.'+axis+' - ('+center+')) / '+width;
+        next.customProgramCacheKey=()=>color+coord;
+        next.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',
+            `#include <color_fragment>
+             if(abs(vLivery)>.014 && abs(vLivery)<.08)diffuseColor.rgb=${color};`);
+          shader.fragmentShader=`varying float vLivery;
+`+shader.fragmentShader;
+          shader.vertexShader=`varying float vLivery;
+`+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+            vLivery=${coord};`);
+        };
+      }
+      if(m.userData.customFinish)m.dispose();
+      next.userData.customFinish=true;
+      return next;
+    };
+    o.material=Array.isArray(o.material)?o.material.map(decorate):decorate(o.material);
+  });
 }
 
 export function createGarageShowroom({
@@ -101,7 +129,9 @@ export function createGarageShowroom({
         const next=owned?service.order(weapon?'weapon':car?'tune':'plane-tune',id,weapon?price:n,weaponPreviewAttachments):service.buyVehicle(id,price);
         if(!next){shop();return;}
         if(price)paidActionUnlock=performance.now()+650;
-        syncWalletBalance(next.credits);if(!owned)renderList();shop();
+        syncWalletBalance(next.credits);
+        if(!owned){renderList();if(car)renderAttachmentControls(garageCars[garIdx]);}
+        shop();
         const receipt=row.querySelector('output');
         if(receipt)receipt.textContent=weapon?'Kit saved.':(owned?'Upgrade installed for ':'Car purchased for ')+formatCredits(price)+'.';
         document.getElementById('gar-order')?.focus();
@@ -109,7 +139,7 @@ export function createGarageShowroom({
     };
     row.append(btn,status);
   }
-  let selectedPaintHex = getSavedPaintHex();
+  let appearancePreview=null,appearanceReceipt='',carPreviewModel=null;
   let weaponPreviewAttachments = { scope: null, muzzle: null, mag: null, grip: null };
   let showroomTank = null;
   const armoryFrame = new THREE.Sphere();
@@ -143,50 +173,6 @@ export function createGarageShowroom({
       g.add(m1, m2);
     }
     return g;
-  }
-
-  let rims='Factory',stripe='Plain';
-  try{rims=localStorage.getItem('ve_rims')||rims;stripe=localStorage.getItem('ve_stripe')||stripe;}catch{}
-  function applyPaintToObject(root, hex) {
-    if (!root) return;
-    root.traverse(o => {
-      if (!o.isMesh || !o.material) return;
-      const decorate=m=>{
-        if(!m?.color)return m;
-        const name=(o.name+' '+m.name).toLowerCase();
-        const rim=/rim|alloy|wheel_disc/.test(name)&&!/tire|tyre|rubber/.test(name);
-        const paint=/body|paint|chassis/.test(name)&&!/glass|interior/.test(name);
-        if(!rim&&!paint)return m;
-        const base=m.userData.originalHex??m.color.getHex();
-        const next=m.clone();
-        next.userData.originalHex=base;
-        next.color.setHex(rim?({Gold:0xe3ad4c,Graphite:0x343843}[rims]??base):hex);
-        if(paint&&stripe!=='Plain'){
-          const color=stripe==='Ivory'?'vec3(.95,.9,.78)':'vec3(.015,.02,.03)';
-          if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
-          const {min,max}=o.geometry.boundingBox;
-          const axis=max.x-min.x>max.z-min.z?'z':'x';
-          const center=((min[axis]+max[axis])/2).toFixed(6);
-          const width=Math.max(.001,max[axis]-min[axis]).toFixed(6);
-          const coord='(position.'+axis+' - ('+center+')) / '+width;
-          next.customProgramCacheKey=()=>color+coord;
-          next.onBeforeCompile=shader=>{
-            shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',
-              `#include <color_fragment>
-               if(abs(vLivery)>.014 && abs(vLivery)<.08)diffuseColor.rgb=${color};`);
-            shader.fragmentShader=`varying float vLivery;
-`+shader.fragmentShader;
-            shader.vertexShader=`varying float vLivery;
-`+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-              vLivery=${coord};`);
-          };
-        }
-        if(m.userData.customFinish)m.dispose();
-        next.userData.customFinish=true;
-        return next;
-      };
-      o.material=Array.isArray(o.material)?o.material.map(decorate):decorate(o.material);
-    });
   }
 
   function initShowroom() {
@@ -266,39 +252,51 @@ export function createGarageShowroom({
     });
   }
 
+  function showroomLook(spec){
+    return garageAppearanceModel(savedCarOwnership(),spec.id,appearancePreview,0).look;
+  }
+  function repaintShowroomCar(spec){
+    if(!carPreviewModel||spec.id==='phantom')return;
+    const look=showroomLook(spec);
+    applyVehicleAppearance(carPreviewModel,vehicleCatalog[spec.id]?.paint??appearancePaintHex(look),look);
+  }
+
   function renderAttachmentControls(spec) {
     const wrap = document.getElementById('gar-custom-row');
     if (!wrap) return;
     wrap.innerHTML = '';
 
-    if (garTab === 'car') {
+    if (garTab === 'car' && spec) {
       wrap.style.display = 'flex';
-      if(spec.id==='phantom'){wrap.style.display='none';return;}
-      (spec.id==='eclipse'?[]:CAR_PAINT_SWATCHES).forEach(sw => {
-        const b = document.createElement('button');
-        b.className = 'gar-swatch' + (sw.hex === selectedPaintHex ? ' active' : '');
-        b.style.background = sw.css;
-        b.title = sw.name;
-        b.onclick = () => {
-          selectedPaintHex = sw.hex;
-          try { localStorage.setItem(PAINT_STORAGE_KEY, sw.id); } catch {}
-          renderAttachmentControls(spec);
-          if (garStage.children[0]) applyPaintToObject(garStage.children[0], sw.hex);
-        };
-        wrap.appendChild(b);
+      let data,service;
+      try{service=career(localStorage);data=service.peek();}catch{}
+      const current=()=>garTab==='car'&&garageCars[garIdx]?.id===spec.id&&
+        document.getElementById('garage-modal')?.classList.contains('open');
+      const focus=slot=>document.getElementById('gar-appearance-'+slot)?.focus({preventScroll:true});
+      renderGarageAppearance(wrap,{
+        kit:data?.career??{},vehicleId:spec.id,credits:data?.credits??0,unavailable:!data,
+        previewId:appearancePreview,receipt:appearanceReceipt,cooldown:Math.max(0,paidActionUnlock-performance.now()),
+        onPreview:(id,slot)=>{
+          if(!current())return;
+          appearancePreview=id;appearanceReceipt='';
+          repaintShowroomCar(spec);renderAttachmentControls(spec);focus(slot);
+        },
+        onApply:(item,price,button)=>{
+          if(!current()||performance.now()<paidActionUnlock)return;
+          button.disabled=true;
+          try{
+            const next=service.orderVehicleAppearance(spec.id,item.id,price);
+            if(!next){appearanceReceipt='The price, balance or ownership changed. Review and try again.';}
+            else{
+              if(price)paidActionUnlock=performance.now()+650;
+              syncWalletBalance(next.credits);
+              appearancePreview=null;
+              appearanceReceipt=item.name+(price?' unlocked for '+formatCredits(price)+' and equipped.':' equipped.');
+            }
+          }catch{appearanceReceipt='Could not save this look. No unsaved preview was equipped.';}
+          repaintShowroomCar(spec);shop();renderAttachmentControls(spec);focus(item.slot);
+        }
       });
-      for(const [label,options,value,key] of [['Rims',['Factory','Gold','Graphite'],rims,'ve_rims'],['Stripes',['Plain','Ivory','Carbon'],stripe,'ve_stripe']]){
-        const select=document.createElement('select');
-        select.setAttribute('aria-label',label);
-        options.forEach(item=>select.add(new Option(label+' · '+item,item)));
-        select.value=value;
-        select.onchange=()=>{
-          if(label==='Rims')rims=select.value;else stripe=select.value;
-          try{localStorage.setItem(key,select.value);}catch{}
-          applyPaintToObject(garStage.children[0],selectedPaintHex);
-        };
-        wrap.append(select);
-      }
       return;
     }
 
@@ -349,6 +347,7 @@ export function createGarageShowroom({
     if(garTab==='car'&&garageCars[garIdx]?.id==='phantom')phantomPreview='loading';
     shop();
     const seq = ++garLoadSeq;
+    appearancePreview=null;appearanceReceipt='';carPreviewModel=null;
     garStage.clear();
     showroomTank = null;
     const badge = document.getElementById('gar-rank-badge');
@@ -473,7 +472,7 @@ export function createGarageShowroom({
       if(spec.id==='phantom'){
         let renderable=false;m.traverse(node=>{if(node.isMesh&&(node.geometry?.attributes?.position?.count??0)>0)renderable=true;});
         if(!renderable)throw Error('The Phantom showroom model is empty.');
-      }else if(garTab==='car')applyPaintToObject(m,vehicleCatalog[spec.id]?.paint??selectedPaintHex);
+      }else if(garTab==='car'){carPreviewModel=m;repaintShowroomCar(spec);}
       garStage.add(m);
       if(garTab==='car')setVehicleStyle(garStage,'car',style);
       if(spec.id==='phantom'){phantomPreview='ready';shop();}
@@ -592,7 +591,7 @@ export function createGarageShowroom({
     if (garTab === 'car') {
       activeCarIdx = garIdx;
       const offer=garageCars[garIdx];
-      const equipped=await equipCarSpec(offer.baseIndex,offer.id==='phantom'?null:vehicleCatalog[offer.id]?.paint??selectedPaintHex);
+      const equipped=await equipCarSpec(offer.baseIndex);
       if(equipped===true)onLaunchMode?.('racing');
     } else if (garTab === 'plane') {
       activePlaneIdx = garIdx;
@@ -602,5 +601,5 @@ export function createGarageShowroom({
     }
   });
 
-  return { open, getPaintHex: () => selectedPaintHex, applyPaintToObject };
+  return { open, getPaintHex:getSavedPaintHex };
 }

@@ -1,3 +1,4 @@
+import {appearanceOption,appearanceSlotAllowed,hydrateVehicleAppearance,ownsAppearance} from './vehicle-appearance.js';
 import {grade,modes,readRecord} from './neighborhood-rules.js';
 import {baseVehicle,vehiclePrice,ownsVehicle,migrateVehicleCatalog,vehicleTunePrice,matchCredits,validReceipt,formatCredits} from './economy-rules.js';
 
@@ -51,6 +52,7 @@ export function career(storage,now=()=>Date.now()){
     if(!c.owned.includes(0))c.owned.push(0);
     for(const id of Object.keys(c.tunes))c.tunes[id]=Math.min(3,count(c.tunes[id]));
     migrateVehicleCatalog(c);
+    hydrateVehicleAppearance(c,storage);
     c.matchReceipts=Array.isArray(c.matchReceipts)?[...new Set(c.matchReceipts.filter(validReceipt))].slice(-512):[];
     if(!c.routeClaims||typeof c.routeClaims!=='object'||Array.isArray(c.routeClaims))c.routeClaims={};
     c.walletOwned=Array.isArray(c.walletOwned)?c.walletOwned.filter(id=>Object.hasOwn(walletItems,id)):[];
@@ -98,6 +100,15 @@ export function career(storage,now=()=>Date.now()){
         c.vehicleSelected=id;c.fleet.car=baseVehicle(id);
       }else if(kind==='plane')c.fleet.plane=id;
       else return false;
+      return commit(data);
+    },
+    orderVehicleAppearance(vehicleId,id,quote){
+      const data=read(),c=data.career,item=appearanceOption(id);
+      if(!item||!appearanceSlotAllowed(vehicleId,item.slot)||!ownsVehicle(c,vehicleId))return false;
+      const price=ownsAppearance(c,id)?0:item.price;
+      if(price!==quote||data.credits<price)return false;
+      if(price){data.credits-=price;c.vehicleAppearance.owned.push(id);}
+      c.vehicleAppearance.equipped[item.slot]=id;
       return commit(data);
     },
     buyVehicle(id,quote){

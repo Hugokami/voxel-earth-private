@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {creativeCarOffers,creativeCarSpec} from './js/creative-test-cars.js';
 import {canSelectFleetVehicle,ownsVehicle,soloVehicleSpec,fleetVehicleLabel,vehicleCatalog} from './js/economy-rules.js';
 import {PHANTOM_SPEC} from './js/phantom-spec.js';
+import {appearancePaintHex,equippedVehicleAppearance,stockAppearance} from './js/vehicle-appearance.js';
 
 const source=readFileSync(new URL('./js/main.js',import.meta.url),'utf8').replace(/\r\n/g,'\n');
 function span(first,after){
@@ -15,7 +16,8 @@ function span(first,after){
 function runtime(){
   const state={started:true,loading:false,mode:'foot',gameMode:'creative'};
   const kit={fleet:{car:'porsche911'},vehicleSelected:'porsche911',vehiclesOwned:['porsche911'],
-    tunes:{porsche911:2,phantom:3,eclipse:3}};
+    tunes:{porsche911:2,phantom:3,eclipse:3},
+    vehicleAppearance:{version:1,owned:['cobalt','gold','ivory'],equipped:{paint:'cobalt',rims:'gold',stripe:'ivory'}}};
   const requests=[],notices=[],writes=[];
   const actor={fallback:{visible:true},body:{add(){},remove(){}}};
   const bridge=createContext({state,vehicles:{car:actor},PHANTOM_SPEC,creativeCarOffers,creativeCarSpec,vehicleCatalog,
@@ -25,7 +27,7 @@ function runtime(){
     brLaunchGate:{pending:false},brMatch:null,racingCtrl:null,raceLaunching:false,
     carArena:null,arenaLaunching:false,challenges:{active:false},driftRun:{active:false},
     phantomPhase:{busy:false,interrupt(){}},getSavedPaintHex:()=>0x123456,batchConceptBody(){},
-    garageShowroom:{applyPaintToObject:(model,hex)=>{model.paint=hex;}},
+    appearancePaintHex,equippedVehicleAppearance,stockAppearance,applyVehicleAppearance:(model,hex,look)=>{model.paint=hex;model.look=look;},
     loadCachedGLB:(url,size,yaw,needed)=>new Promise((resolve,reject)=>{
       const model={url,traverse(){},getObjectByName(){}};
       requests.push({url,resolve:()=>resolve(needed()?model:null),reject});
@@ -66,6 +68,7 @@ test('production equip uses exact Eclipse paint, read-only restore of entitled s
   assert.equal(await early,false,'slower Concept X cannot repaint the Eclipse');
   assert.equal(actor.name,'Eclipse Concept X');
   assert.equal(actor.modelNode.paint,vehicleCatalog.eclipse.paint);
+  assert.deepEqual(actor.modelNode.look,stockAppearance,'unowned edition does not inherit optional paid car looks');
   assert.equal(run('activeCarIdx'),1,'persisted personal index remains the Porsche');
 
   const failed=fit('phantom');requests[2].reject(Error('offline'));
@@ -84,6 +87,8 @@ test('production equip uses exact Eclipse paint, read-only restore of entitled s
   assert.equal(state.mode,'foot');
   assert.equal(actor.spec.id,'porsche911');
   assert.match(actor.modelNode.url,/porsche/);
+  assert.equal(actor.modelNode.paint,0x2563eb);
+  assert.deepEqual(actor.modelNode.look,{paint:'cobalt',rims:'gold',stripe:'ivory'});
   assert.equal(run('creativeTrialOffer'),null);
   assert.deepEqual(writes,[],'trial and normal restore only peek at account progress');
   assert.equal(JSON.stringify(kit),before);

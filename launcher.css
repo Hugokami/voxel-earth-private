@@ -636,3 +636,20 @@ body.mode-car-arena #touch-actions .t-btn:not(#t-brake){display:none!important}
 /* A locked car can still be inspected. Disabled drive is visibly distinct from Buy. */
 #garage-modal #gar-select-btn:disabled{background:#243245!important;border-color:#627084!important;color:#d7e0ec!important;box-shadow:none!important;cursor:not-allowed}
 #sandbox-dock .sb-btn:disabled{opacity:.65;cursor:not-allowed}
+/* Owned Garage cars: native selects keep phone/keyboard preview distinct from the paid action. */
+#gar-custom-row .garage-appearance{flex:1 1 100%;min-width:0;color:#e9f4ff}
+#gar-custom-row .garage-appearance strong{font-size:13px;color:#eef8ff}
+#gar-custom-row .garage-appearance-note{margin:3px 0 6px;color:#b4c8dc;font-size:11px;line-height:1.35}
+#gar-custom-row .garage-appearance-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:5px}
+#gar-custom-row .garage-appearance-fields label{display:block;min-width:0;color:#c7dcf4;font-size:11px;font-weight:750;line-height:1.25}
+#gar-custom-row .garage-appearance-fields select{display:block;width:100%;max-width:100%;min-height:38px;margin:3px 0 0;font-size:12px;padding-inline:5px}
+#gar-custom-row .garage-appearance-chip{display:block;width:14px;height:14px;margin:0 2px 12px;border:1px solid #e7f3ff;border-radius:50%}
+#gar-custom-row .garage-appearance-actions{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;margin-top:6px}
+#gar-custom-row #gar-appearance-apply{min-height:40px}
+#gar-custom-row #gar-appearance-status{min-height:1.2em}
+@media (pointer:coarse),(max-width:620px){
+  #garage-modal #gar-custom-row .garage-appearance-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #garage-modal #gar-custom-row .garage-appearance-fields select{min-height:44px;max-width:100%;width:100%;padding-inline:5px}
+  #garage-modal #gar-appearance-apply{min-height:44px}
+  #garage-modal #gar-custom-row .garage-appearance-chip{justify-self:start}
+}
