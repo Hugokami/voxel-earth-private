@@ -2,6 +2,7 @@
 import {files,read as localRead,build} from './runtime.mjs';
 import {carArenaProofSource,proveCarArena} from './car-arena-proof.mjs';
 import {desktopCursorProofSource,proveDesktopCursor} from './desktop-cursor-proof.mjs';
+import {metropolisRailProofSource,proveMetropolisRail} from './metropolis-rail-proof.mjs';
 import {creativeWaterProofSource,proveCreativeWater} from './creative-water-proof.mjs';
 import {creativeTestDriveProofSource,proveCreativeTestDrive} from './creative-test-drive-proof.mjs';
 import {retiredModesProofSource,proveRetiredModes} from './retired-modes-proof.mjs';
@@ -104,9 +105,13 @@ const desktopCursorProof=process.env.VOXEL_DESKTOP_CURSOR_PROOF==='1';
 if(desktopCursorProof&&(touch||creativeWaterProof||creativeTestDriveProof||retiredModesProof||creditLocksProof||phantomProof||raceContactProof||obstacleProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
   throw Error('Desktop Cursor proof requires an exclusive, byte-verified local clean desktop run');
+const metropolisRailProof=process.env.VOXEL_METROPOLIS_RAIL_PROOF==='1';
+if(metropolisRailProof&&(creativeWaterProof||creativeTestDriveProof||retiredModesProof||creditLocksProof||phantomProof||raceContactProof||obstacleProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
+  Object.entries(process.env).some(([key,value])=>value&&/^(?:VOXEL_DESKTOP_CURSOR_PROOF|VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$))/.test(key))))
+  throw Error('Metropolis Rail proof requires an exclusive, byte-verified local clean run');
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
-  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof&&!raceContactProof&&!creditLocksProof&&!retiredModesProof&&!creativeTestDriveProof&&!creativeWaterProof&&!desktopCursorProof)return localRead(path);
+  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof&&!raceContactProof&&!creditLocksProof&&!retiredModesProof&&!creativeTestDriveProof&&!creativeWaterProof&&!desktopCursorProof&&!metropolisRailProof)return localRead(path);
   const bytes=readFileSync(join(copy,path));
   if(createHash('sha256').update(bytes).digest('hex')!==files.get(path).sha256)throw Error('Revision mismatch '+path);
   return bytes;
@@ -122,6 +127,8 @@ const server=createServer((req,res)=>{
     const bytes=read(path);
     if(desktopCursorProof&&path==='/js/main.js'){
       res.end(bytes.toString()+desktopCursorProofSource);
+    }else if(metropolisRailProof&&path==='/js/main.js'){
+      res.end(bytes.toString()+metropolisRailProofSource);
     }else if(creativeWaterProof&&path==='/js/main.js'){
       res.end(bytes.toString()+creativeWaterProofSource);
     }else if(creativeTestDriveProof&&path==='/js/main.js'){
@@ -420,6 +427,8 @@ try{
       result={folder,...await localAudit.run({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,errors})};
     }else if(desktopCursorProof){
       result={folder,...await proveDesktopCursor({call,evaluate,waitFor,wait,shot,touch,base,verified:true})};
+    }else if(metropolisRailProof){
+      result={folder,...await proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch,base,verified:true})};
     }else if(creativeWaterProof){
       result={folder,...await proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true,phantomLayout:process.env.VOXEL_CREATIVE_WATER_PHANTOM==='1'})};
     }else if(creativeTestDriveProof){
