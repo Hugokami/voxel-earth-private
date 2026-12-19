@@ -7,6 +7,7 @@ import {VOLCANIC_TRACK,volcanicHazardAt,volcanicTunnelAt} from './js/volcanic-ra
 import {circuitPoints} from './js/circuit-bed.js';
 import {planObstacles,obstacleCrossing} from './js/race-obstacles.js';
 import {planCourseHazards} from './js/race-course-hazard-sites.js';
+import {buildCourseHazardArt} from './js/race-course-hazard-art.js';
 
 const tracks=[...MOUNTAIN_TRACKS.slice(0,6),MARKET_TRACK,VOLCANIC_TRACK];
 export function actualSamples(track){
@@ -110,4 +111,58 @@ test('unknown courses and out-of-date paths do not silently get mismatched hazar
   assert.deepEqual(planCourseHazards(t,s.slice(0,-1)),[]);
   const moved={...t,points:t.points.map(([x,z,y])=>[x+6,z,y])};
   assert.deepEqual(planCourseHazards(moved,actualSamples(moved)),[]);
+});
+test('rendered obstacles mirror collision rows and use at most three opaque instanced batches',()=>{
+  const mat=new T.Matrix4(),v=new T.Vector3();
+  for(const track of tracks){
+    const s=actualSamples(track),sites=planCourseHazards(track,s),scene=new T.Group();
+    const art=buildCourseHazardArt(sites,scene,T);
+    assert.equal(scene.children.length,1);
+    assert.equal(art.name,'Racing course hazards');
+    assert.equal(art.userData.courseId,track.id);
+    assert.deepEqual(art.userData.sections.map(s=>s.kind),sites.map(s=>s.kind));
+    assert.ok(art.children.length<=3&&art.children.length>=2,track.id);
+    assert.ok(art.userData.triangles<=1650,track.id+' triangles '+art.userData.triangles);
+    assert.ok(art.userData.triangles>=400,track.id+' missing geometry');
+    const solid=art.children.filter(mesh=>!mesh.material.isMeshBasicMaterial);
+    const mark=art.children.find(mesh=>mesh.material.isMeshBasicMaterial);
+    for(const mesh of art.children){
+      assert.ok(mesh.isInstancedMesh&&mesh.boundingSphere&&mesh.instanceColor,track.id);
+      assert.ok(!mesh.material.transparent&&!mesh.castShadow&&!mesh.receiveShadow,track.id);
+    }
+    for(const h of sites){
+      const marks=[0,0];
+      for(let i=0;i<mark.count;i++){
+        mark.getMatrixAt(i,mat);v.setFromMatrixPosition(mat);
+        if(Math.hypot(v.x-h.stripe.pos.x,v.z-h.stripe.pos.z)<h.width)marks[0]++;
+        if(Math.hypot(v.x-h.post.pos.x,v.z-h.post.pos.z)<h.width)marks[1]++;
+      }
+      assert.ok(marks.every(m=>m>=5),track.id+' advance and repeat must visibly render');
+      const coverage=new Array(10).fill(false);
+      for(const mesh of solid)for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,mat);v.setFromMatrixPosition(mat);
+        if(Math.hypot(v.x-h.x,v.z-h.z)>18)continue;
+        const pos=mesh.geometry.getAttribute('position');
+        let min=Infinity,max=-Infinity;
+        const len=Math.hypot(h.sample.tan.x,h.sample.tan.z);
+        for(let j=0;j<pos.count;j++){
+          v.fromBufferAttribute(pos,j).applyMatrix4(mat);
+          const dx=v.x-h.x,dz=v.z-h.z;
+          const a=dx*h.sample.right.x+dz*h.sample.right.z;
+          const f=(dx*h.sample.tan.x+dz*h.sample.tan.z)/len;
+          const y=v.y-h.sample.pos.y-f*h.sample.tan.y/len;
+          assert.ok(Math.abs(a)<=h.halfAcross+.29,track.id+' art overhangs open lane '+a);
+          assert.ok(Math.abs(f)<=h.halfDepth+.42,track.id+' part floats outside depth '+f);
+          assert.ok(y<=h.height+.15,track.id+' taller than contact bound '+y);
+          min=Math.min(min,a);max=Math.max(max,a);
+        }
+        for(let k=0;k<coverage.length;k++){
+          const across=((k+.5)/coverage.length*2-1)*h.halfAcross;
+          coverage[k] ||= across>=min&&across<=max;
+        }
+      }
+      assert.ok(coverage.filter(Boolean).length>=9,track.id+' contact width visually unmatched');
+    }
+    for(const mesh of art.children){mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}
+  }
 });
