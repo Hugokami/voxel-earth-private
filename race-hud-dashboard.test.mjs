@@ -55,5 +55,11 @@ test('the dashboard leaves gameplay and existing control IDs in place and uses a
   assert.match(css,/bottom:calc\(116px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(css,/orientation:landscape/);
   assert.match(css,/orientation:portrait/);
-  assert.doesNotMatch(css,/#touch-joy|#track-reset|body\.mode-br|body\.mode-car-arena|body\.mode-creative/);
+  assert.doesNotMatch(css,/#track-reset|body\.mode-br|body\.mode-car-arena|body\.mode-creative/);
+  const ringRules=[...css.matchAll(/body\.mode-race #touch-(?:joy|knob)[^{}]*\{([^{}]*)\}/g)];
+  assert.equal(ringRules.length,3);
+  for(const [,declarations] of ringRules){
+    const properties=declarations.split(';').map(value=>value.trim().split(':')[0]).filter(Boolean);
+    assert.ok(properties.every(property=>['background','border','box-shadow'].includes(property)),properties.join(','));
+  }
 });
