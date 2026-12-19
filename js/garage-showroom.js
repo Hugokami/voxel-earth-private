@@ -6,7 +6,8 @@ import {garageAppearanceModel,renderGarageAppearance} from './garage-appearance-
 import {setVehicleStyle} from './wallet-models.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { BR_WEAPONS, RARITIES, buildDetailedWeaponMesh, buildHeavyTankMesh } from './gunplay-models.js';
+import { BR_WEAPONS, RARITIES, buildHeavyTankMesh } from './gunplay-models.js';
+import {buildLicensedDisplayWeapon} from './licensed-weapon-art.js';
 
 export const CAR_PAINT_SWATCHES=appearanceOptions.paint;
 export const getSavedPaintHex=()=>appearancePaintHex(equippedVehicleAppearance(savedCarOwnership()));
@@ -448,7 +449,7 @@ export function createGarageShowroom({
         'RANGE', { txt: `${spec.range} M`, pct: Math.min(100, spec.range * 0.36) },
         'MAGAZINE', { txt: spec.magSize ? `${spec.magSize}` : 'MELEE', pct: Math.min(100, spec.magSize * 1.4 || 100) }
       );
-      const wMesh = buildDetailedWeaponMesh(wid, weaponPreviewAttachments);
+      const wMesh = buildLicensedDisplayWeapon(wid, weaponPreviewAttachments);
       wMesh.scale.setScalar(4.4);
       wMesh.position.set(0, 1.15, 0);
       garStage.add(wMesh);

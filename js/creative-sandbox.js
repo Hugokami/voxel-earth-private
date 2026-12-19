@@ -3,7 +3,8 @@ import {getEffectiveStats} from './br-loadout.js';
 import {Extrusion} from './profile-geometry.js';
 import {placeMuzzleTracer,visualLaunchOffset,updateLaunchVisual} from './rendered-muzzle.js';
 import * as THREE from 'three';
-import { BR_WEAPONS, buildDetailedWeaponMesh, buildHeavyTankMesh } from './gunplay-models.js';
+import { BR_WEAPONS, buildHeavyTankMesh } from './gunplay-models.js';
+import {buildLicensedDisplayWeapon} from './licensed-weapon-art.js';
 import { createBRBotSystem } from './br-bots.js';
 import {createCreativeBotGround} from './creative-bot-ground.js';
 
@@ -112,7 +113,7 @@ export function createCreativeSandboxController({
     const defaultAtts = (spec?.cat === 'sniper' || spec?.cat === 'dmr')
       ? { scope: 'scope_8x' }
       : (spec?.cat === 'ar' || spec?.cat === 'smg' ? { scope: 'red_dot', grip: 'vert_grip' } : {});
-    return buildDetailedWeaponMesh(weaponId, kits[weaponId]??defaultAtts);
+    return buildLicensedDisplayWeapon(weaponId, kits[weaponId]??defaultAtts);
   }
 
   function fireActiveWeapon() {
