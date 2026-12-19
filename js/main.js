@@ -5346,7 +5346,8 @@ async function launchRace(tr,idx,car,format,requestedRules='classic'){
       racingCtrl.stopRace();
       showLoader('racing','Preparing ' + world.name + ' · ' + tr.name);
       try {
-        await Promise.all([reuse?null:activateCustomWorldPack({...world,circuit:tr}),equipCarSpec(car,getSavedPaintHex())]);
+        await Promise.all([reuse?null:activateCustomWorldPack({...world,circuit:tr}),equipCarSpec(car,getSavedPaintHex()),
+          racingCtrl.prepareRivals(tr,format)]);
       } catch(error) { return loadFailed(error); }
       document.body.classList.add('mode-race'); document.body.classList.remove('mode-br', 'mode-creative');
       brMatch?.stopMatch();
@@ -7231,7 +7232,8 @@ async function prepareRacing(){
   awardCredits: awardModesCredits, showPrompt, releaseControls,
   lowGraphics:()=>graphics.particles==='Low',
   reduceMotion:()=>preferences.reduced,
-  loadCarGLB: _loadBrCarGLB, carFleet: CAR_FLEET, getPlayerCarSpec: () => CAR_FLEET[activeCarIdx]
+  lowRivalGraphics:()=>graphics.level===0,
+  loadRivalModel:async({url,yawOffset})=>normalizeGLBModel((await gltfLoader.loadAsync(url)).scene,4.6,yawOffset)
 });
 
   return RACE_TRACKS;

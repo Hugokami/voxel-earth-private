@@ -15,6 +15,7 @@ import { MOUNTAIN_TRACKS } from './custom-maps.js';
 import {progress} from './competition.js';
 import {gateFraction,validGhost,serviceTires,driftPoints} from './race-events.js';
 import {prepareCourse,sectorScore,advanceRival} from './race-rivals.js';
+import {createRaceRivalFleet} from './race-rival-art.js';
 import * as THREE from 'three';
 
 // [x, z, elevationY] — built exclusively from Mountain Offroad terrain contours
@@ -84,33 +85,12 @@ function makeRacerMesh(colorHex) {
   return g;
 }
 
-function tintBotCarGLB(glb, botHex) {
-  const target = new THREE.Color(botHex);
-  glb.traverse(o => {
-    if (!o.isMesh || !o.material) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    const next = mats.map(m => {
-      if (!m || m.transparent || (m.opacity !== undefined && m.opacity < 0.92) || (m.transmission && m.transmission > 0.1)) return m;
-      const nm = ((o.name || '') + ' ' + (m.name || '')).toLowerCase();
-      if (/glass|window|windshield|tire|tyre|rubber|wheel|rim|brake|light|lamp|exhaust|chrome|interior|seat|carbon/.test(nm)) return m;
-      const c = m.color;
-      if (!c) return m;
-      const lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
-      const isSaturatedOrBright = lum > 0.18 && (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 0.12 || lum > 0.62);
-      if (!isSaturatedOrBright && !/paint|body|chassis|carpaint/.test(nm)) return m;
-      const cm = m.clone();
-      cm.color.lerp(target, 0.85);
-      cm.userData.racePaint=true;
-      return cm;
-    });
-    o.material = Array.isArray(o.material) ? next : next[0];
-  });
-}
-
 export function createRacingController({
   scene, groundY, audio, spawnParticle, awardCredits, showPrompt, releaseControls,
-  loadCarGLB = null, carFleet = [], getPlayerCarSpec = null, lowGraphics = false, reduceMotion = () => false
+  loadRivalModel = null, lowRivalGraphics = () => false, lowGraphics = false, reduceMotion = () => false
 }) {
+  const rivalFleet=createRaceRivalFleet({load:loadRivalModel,isLow:lowRivalGraphics});
+  const prepareRivals=(track,format)=>setupRace(track,format).grid>1?rivalFleet.prepare():Promise.resolve();
   let active = false;
   let rules='classic',signature=null,driveSpec=null,chassis=null;
   let track = RACE_TRACKS[0];
@@ -446,19 +426,8 @@ export function createRacingController({
     return splineSamples[bestI];
   }
 
-  // Imported geometry and textures belong to the shared model cache.
-  function releaseRacer(mesh){
-    mesh.traverse(o=>{
-      if(!o.isMesh)return;
-      if(!mesh.userData.imported)o.geometry.dispose();
-      for(const m of Array.isArray(o.material)?o.material:[o.material]){
-        if(!mesh.userData.imported||m.userData.racePaint)m.dispose();
-      }
-    });
-    mesh.clear();
-  }
   function clearBots() {
-    while(bots.length)releaseRacer(bots.pop().mesh.removeFromParent());
+    while(bots.length)rivalFleet.release(bots.pop().mesh.removeFromParent());
   }
 
   function startRace(trackIdx = 0, playerCar, format='Grand Prix', selectedRules='classic') {
@@ -559,34 +528,20 @@ export function createRacingController({
     playerCar.boosting=playerCar.braking=false;
     document.body?.classList.remove('nitro-active');
 
-    // Same GLB supercar chassis as the player (re-painted per opponent, balanced rival speed!)
-    const pSpec = getPlayerCarSpec?.() || playerCar?.spec || carFleet[0];
-    const matchIdx = Math.max(0, carFleet.findIndex(s => s.id === pSpec?.id));
+    // Runtime art is prepared before the starting grid; handling still follows the player class.
     const baseTop = ((driveSpec??playerCar.spec)?.topSpeed || 60) * (event.format==='Touge'?.91:.92);
-
-    let models=event.grid>1&&loadCarGLB&&carFleet.length?loadCarGLB(matchIdx).catch(()=>null):null;
     for (let i = 0; i < event.grid-1; i++) {
       const row = Math.floor(i / 2);
       const side = i % 2 === 0 ? -1 : 1;
       const bS = sampleBack(row * 6.5);
       const bx = bS.pos.x + bS.right.x * (side * 3.0);
       const bz = bS.pos.z + bS.right.z * (side * 3.0);
-      const mesh = makeRacerMesh(BOT_COLORS[i]);
+      const mesh = rivalFleet.make(i,BOT_COLORS[i]);
       mesh.position.set(bx, bS.pos.y + 0.08, bz);
       mesh.rotation.y = bS.yaw;
       scene.add(mesh);
 
-      if(models)models=models.then(async source=>{
-        if(!source||!active||!mesh.parent)return source;
-        await new Promise(done=>setTimeout(done,0));
-        if(!mesh.parent)return source;
-        const glb=source.clone(true);
-        tintBotCarGLB(glb,BOT_COLORS[i]);
-        releaseRacer(mesh);
-        mesh.userData.imported=true;
-        mesh.add(glb);
-        return source;
-      }).catch(()=>null);
+      rivalFleet.update(mesh,mesh.position.distanceToSquared(playerCar.pos));
 
       bots.push({
         id: i + 1,
@@ -956,6 +911,7 @@ export function createRacingController({
     for(const b of bots){
       if(!b.finished){
         advanceRival(b,course,gates,bots,event,dt,pScore,track.width);
+        rivalFleet.update(b.mesh,b.pos.distanceToSquared(playerCar.pos));
         if(b.lap>=track.laps){
           b.finished=true;b.finishOrder=++finishCount;b.mesh.visible=false;
           if(event.format==='Touge'){
@@ -976,7 +932,7 @@ export function createRacingController({
       event.cut+=22;
       const last=bots.filter(b=>!b.finished).sort((a,b)=>a.score-b.score)[0];
       if(!last||last.score>=pScore){finishRace(playerCar,true);return {locked:true};}
-      releaseRacer(last.mesh.removeFromParent());bots.splice(bots.indexOf(last),1);
+      rivalFleet.release(last.mesh.removeFromParent());bots.splice(bots.indexOf(last),1);
       showPrompt(last.name+' eliminated',1.8);
       if(!bots.length){playerPlace=1;finishRace(playerCar);return {locked:true};}
     }
@@ -1061,7 +1017,7 @@ export function createRacingController({
     startRace,
     stopRace,
     applyTrackPhysics,
-    resetToCheckpoint,
+    prepareRivals,resetToCheckpoint,
     update,
     syncUI
   };
