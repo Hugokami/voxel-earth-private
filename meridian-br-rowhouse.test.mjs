@@ -45,8 +45,8 @@ function floor(p,x,z,ref=321){
   return c?packedCarFloor(c.data,(wx&15)+16*(wz&15),ref,B):0;
 }
 
-test('Rowhouse BR pilot is disabled at release and preparation is opt-in and limited to one real chunk',()=>{
-  assert.equal(BR_MERIDIAN_ROWHOUSE_PILOT,false);
+test('enabled BR rollout still requires one local capability and is limited to one real chunk',()=>{
+  assert.equal(BR_MERIDIAN_ROWHOUSE_PILOT,true);
   assert.equal(withBrMeridianRowhouse(stock),stock);
   assert.equal(withBrMeridianRowhouse({...stock,creativeApron:{kind:'packed'}},true).creativeApron.kind,'packed');
   assert.strictEqual(applyBrMeridianRowhouse(original,stock),original);

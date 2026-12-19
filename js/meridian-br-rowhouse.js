@@ -3,7 +3,7 @@ import {B} from './world.js';
 import {QUAY_CURB} from './br-meridian-east.js';
 import {createMeridianHousePlacementAdapter,MERIDIAN_HOUSE_SURVEY_REVISION} from './meridian-house-placement.js';
 
-export const BR_MERIDIAN_ROWHOUSE_PILOT=false;
+export const BR_MERIDIAN_ROWHOUSE_PILOT=true;
 const PACK='assets/br_cheminecraft.bin.gz',SITE='br-glass-verge-rowhouse',PREFIX='meridian-kit/'+SITE+'/';
 const scope=new WeakMap();
 const box={x0:183,x1:192,z0:66,z1:79},FLOOR=20;
