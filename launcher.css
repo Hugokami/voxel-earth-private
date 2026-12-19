@@ -656,3 +656,10 @@ body.mode-car-arena #touch-actions .t-btn:not(#t-brake){display:none!important}
   #garage-modal #gar-appearance-apply{min-height:44px}
   #garage-modal #gar-custom-row .garage-appearance-chip{justify-self:start}
 }
+
+/* The locked-car Creative action is separate from Buy and from the Garage equip/launch button. */
+#gar-shop .garage-try-creative{color:#bff7eb;border-color:rgba(89,223,190,.54)}
+#gar-shop .garage-try-creative:focus-visible{outline:2px solid #6ef2d0;outline-offset:2px}
+@media (pointer:coarse),(max-width:620px){
+  #gar-shop .garage-try-creative{min-height:44px;min-width:44px}
+}

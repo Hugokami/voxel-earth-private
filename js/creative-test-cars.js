@@ -16,3 +16,13 @@ export function creativeCarSpec(offer,kit,allowSoloTune){
   if(!allowSoloTune||id==='phantom'||!ownsVehicle(kit,id))return stock;
   return soloVehicleSpec(stock,{...kit,vehicleSelected:id});
 }
+
+// The Garage can launch a fresh quick map only from the lobby. A live Creative
+// trial uses that same world; nothing is bought/equipped and no saved URL changes.
+export function garageCreativeTrialRoute(offers,id,ownership,{started=false,savedSession=false,creativeFoot=false,transitioning=false}={}){
+  if(transitioning||typeof id!=='string'||!id||ownsVehicle(ownership,id))return null;
+  const index=offers.findIndex(offer=>offer.id===id);
+  if(index<0)return null;
+  if(!started)return savedSession?null:{kind:'picker',index,offer:offers[index]};
+  return creativeFoot?{kind:'world',index,offer:offers[index]}:null;
+}

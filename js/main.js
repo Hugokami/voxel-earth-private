@@ -57,7 +57,7 @@ import { createBrFrameBudget, createBrPressBuffer } from './br-frame-pacing.js';
 import { stick } from './challenge-rules.js';
 import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
 import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
-import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
+import {creativeCarOffers,creativeCarSpec,garageCreativeTrialRoute} from './creative-test-cars.js';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
 import {creativeApronCarStepY} from './creative-apron-car-step.js';
 import {createControlTap,isControlCode} from './desktop-cursor.js';
@@ -1980,13 +1980,14 @@ async function equipCarSpec(idx, paintHex = null,allowSoloTune=true,readOnly=fal
   if(state.mode==='car')updateModeUI();
   return true;
 }
-async function equipCreativeTrial(index){
+async function equipCreativeTrial(index,{stockOnly=false}={}){
   const offer=CREATIVE_CAR_FLEET[index];
-  if(!Number.isInteger(index)||!offer||!canTestDriveCars())return false;
+  const canFit=()=>canTestDriveCars()&&(!stockOnly||state.mode==='foot');
+  if(!Number.isInteger(index)||!offer||!canFit())return false;
   const fit=++carFitSerial,generation=creativeFitGeneration,c=vehicles.car;
-  const current=()=>fit===carFitSerial&&generation===creativeFitGeneration&&!c.brVisual&&canTestDriveCars();
+  const current=()=>fit===carFitSerial&&generation===creativeFitGeneration&&!c.brVisual&&canFit();
   const ownership=savedCarOwnership();
-  const spec=creativeCarSpec(offer,ownership,sandboxSession&&!activeCustomMap);
+  const spec=creativeCarSpec(offer,ownership,!stockOnly&&sandboxSession&&!activeCustomMap);
   let model;
   try{
     model=await loadCachedGLB(spec.url,spec.targetLen||4.65,spec.yawOffset||0,current);
@@ -1997,7 +1998,7 @@ async function equipCreativeTrial(index){
   }
   if(!model||!current()||!finishCarPhase())return false;
   // A free trial gets stock looks until its exact vehicle is actually owned.
-  const appearance=equippedVehicleAppearance(ownership,offer.id);
+  const appearance=stockOnly?stockAppearance:equippedVehicleAppearance(ownership,offer.id);
   installCarModel(c,model,spec.id,offer.paint??appearancePaintHex(appearance),appearance);
   c.spec=spec;c.name=offer.name;c.nitro=spec.nitroCap;
   creativeTrialOffer=offer;
@@ -5743,11 +5744,48 @@ const CREATIVE_MAPS = [
     ]
   }
 ];
-async function launchCreativeSandbox(mapSpec) {
+let garageTrialMapPending=false,garageTrialSeatPending=false,creativeMapPickerEpoch=0;
+function getGarageCreativeTrialRoute(id,allowLanding=false){
+  const transitioning=state.loading||garageTrialMapPending||garageTrialSeatPending||crossing||brLaunchGate.pending||
+    brMatch?.active||racingCtrl?.active||raceLaunching||carArena?.active||arenaLaunching||challenges.active||driftRun.active||
+    document.getElementById('intro-overlay')?.classList.contains('is-loading');
+  const foot=state.mode==='foot'&&!state.flyMode&&!riding&&!(creativeTowerLiftTerrain&&creativeTowerLift?.riding)&&
+    canTestDriveCars()&&typeof creativeSandbox?.spawnAndEnterVehicle==='function';
+  const floor=foot&&allowLanding?getFloorUnder(state.px,state.pz,state.py):null;
+  const landing=allowLanding&&Number.isFinite(floor)&&state.py>=floor-.05&&state.py-floor<=.35&&
+    isSolid(state.px,floor-.10,state.pz)&&getBlock(state.px,floor+.1,state.pz)!==B.WATER;
+  const creativeFoot=foot&&(state.onGround||landing)&&getBlock(state.px,state.py+.12,state.pz)!==B.WATER;
+  return garageCreativeTrialRoute(CREATIVE_CAR_FLEET,id,savedCarOwnership(),
+    {started:state.started,savedSession:sandboxSession||ruralWorld,creativeFoot,transitioning});
+}
+async function seatGarageCreativeTrial(id,allowLanding=false){
+  const route=getGarageCreativeTrialRoute(id,allowLanding);
+  if(route?.kind!=='world')return false;
+  garageTrialSeatPending=true;
+  try{return (await creativeSandbox.spawnAndEnterVehicle('car',route.index,{stockOnly:true}))===true;}
+  catch{showPrompt('Could not start the Creative test drive. Try again nearby.',2);return false;}
+  finally{garageTrialSeatPending=false;}
+}
+function requestGarageCreativeTrial(id){
+  const route=getGarageCreativeTrialRoute(id);
+  if(route?.kind==='picker')return openCreativeMapSelector(id)===true;
+  if(route?.kind!=='world')return false;
+  void seatGarageCreativeTrial(id);
+  return true;
+}
+function closeCreativeMapSelector(){
+  creativeMapPickerEpoch++;
+  const modal=document.getElementById('creative-map-modal');
+  modal?.classList.remove('open');
+  if(modal)delete modal.dataset.vehicleTrial;
+}
+async function launchCreativeSandbox(mapSpec,trialId=null) {
+  if(trialId&&getGarageCreativeTrialRoute(trialId)?.kind!=='picker')return false;
   if (sandboxSession) { location.assign(location.pathname); return; }
+  if(trialId)garageTrialMapPending=true;
   const picked = mapSpec || CREATIVE_MAPS[0];
   const cfg=CREATIVE_MAPS.includes(picked)?withCreativeMeridianShop(picked):picked;
-  document.getElementById('creative-map-modal')?.classList.remove('open');
+  closeCreativeMapSelector();
   brMatch?.stopMatch();
   racingCtrl?.stopRace();
   creativeSandbox?.stop();
@@ -5760,7 +5798,7 @@ async function launchCreativeSandbox(mapSpec) {
     }}:undefined);
     if(metro)await wuwaMinimap?.bakeMetropolisCreative(
       METROPOLIS_CREATIVE_BOUNDS.halfX,cfg.pois,getMetropolisCreativeTerrain);
-  } catch (error) { return loadFailed(error); }
+  } catch (error) { if(trialId)garageTrialMapPending=false;return loadFailed(error); }
   document.body.classList.add('mode-creative');
   document.body.classList.remove('mode-br', 'mode-race');
   const sx = cfg.id === 'open_world' ? 12.5 : (cfg.id === 'mountain_offroad' ? -80 : 0);
@@ -5778,13 +5816,20 @@ async function launchCreativeSandbox(mapSpec) {
     resetCreativeRecovery({x:sx,y:sy,z:sz,yaw:state.yaw});
     updateModeUI();
     updateScopeBtnUI();
+    if(trialId){garageTrialMapPending=false;void seatGarageCreativeTrial(trialId,true);}
   });
 }
-function openCreativeMapSelector() {
+function openCreativeMapSelector(request) {
+  const trialId=typeof request==='string'?request:null,trial=trialId?getGarageCreativeTrialRoute(trialId):null;
+  if(trialId&&trial?.kind!=='picker')return false;
   if (sandboxSession) { location.assign(location.pathname); return; }
   const modal = document.getElementById('creative-map-modal');
   const list = document.getElementById('creative-map-list');
-  if (!modal || !list) return launchCreativeSandbox(CREATIVE_MAPS[0]);
+  if (!modal || !list) return trialId?false:launchCreativeSandbox(CREATIVE_MAPS[0]);
+  const epoch=++creativeMapPickerEpoch;
+  if(trial)modal.dataset.vehicleTrial=trialId;else delete modal.dataset.vehicleTrial;
+  const title=document.getElementById('creative-map-title');
+  if(title)title.textContent=trial?'Try '+trial.offer.name+' in Creative':'Choose your world';
   list.replaceChildren();
   CREATIVE_MAPS.forEach((m) => {
     const btn = document.createElement('button');
@@ -5796,10 +5841,15 @@ function openCreativeMapSelector() {
     const terrainSize=m.creativeApron?2*m.halfX+' × '+2*m.halfZ+' expanded terrain':'1,280 × 1,280 exploration area';
     sub.textContent = (mapHints[m.id] || m.subtitle)+' · '+terrainSize;
     btn.append(t, sub);
-    btn.onclick = () => launchCreativeSandbox(m);
+    btn.onclick = () => {
+      if(epoch!==creativeMapPickerEpoch||!modal.classList.contains('open'))return;
+      if(trialId&&getGarageCreativeTrialRoute(trialId)?.kind!=='picker'){closeCreativeMapSelector();return;}
+      void launchCreativeSandbox(m,trialId);
+    };
     list.append(btn);
   });
   modal.classList.add('open');
+  return true;
 }
 function loadFailed(error){
   console.warn('Could not load event',error);
@@ -6024,7 +6074,7 @@ async function launchRace(tr,idx,car,format,requestedRules='classic'){
 document.getElementById('btn-start')?.addEventListener('click', openBrMapSelector);
 document.getElementById('br-map-close')?.addEventListener('click', () => document.getElementById('br-map-modal')?.classList.remove('open'));
 document.getElementById('btn-start-creative')?.addEventListener('click', openCreativeMapSelector);
-document.getElementById('creative-map-close')?.addEventListener('click', () => document.getElementById('creative-map-modal')?.classList.remove('open'));
+document.getElementById('creative-map-close')?.addEventListener('click',closeCreativeMapSelector);
 document.getElementById('btn-start-racing')?.addEventListener('click', openRaceSelector);
 document.getElementById('race-select-close')?.addEventListener('click', () => {
   document.getElementById('race-select-modal')?.classList.remove('open');
@@ -8016,6 +8066,7 @@ const awardModesCredits=installCareer();
 garageShowroom = createGarageShowroom({
   gltfLoader, normalizeGLBModel, loadCachedGLB, carFleet: CAR_FLEET, planeFleet: PLANE_FLEET,
   vehicles, equipCarSpec, equipPlaneSpec, isMobile: IS_MOBILE, releaseControls,
+  creativeTrialRoute:getGarageCreativeTrialRoute,onTryInCreative:requestGarageCreativeTrial,
   onLaunchMode: (m) => { if (m === 'racing') openRaceSelector(); else launchBattleRoyale(); }
 });
 window.openGarage = (tab = 'car') => garageShowroom.open(tab);

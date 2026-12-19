@@ -233,9 +233,10 @@ export function createCreativeSandboxController({
     }
   }
 
-  async function spawnAndEnterVehicle(kind, idx = 0) {
+  async function spawnAndEnterVehicle(kind, idx = 0, {stockOnly=false} = {}) {
+    const canSeatCar=()=>canTestDriveCars()&&(!stockOnly||state.mode==='foot');
     if(!canSpawnVehicles()){showPrompt('Exit the train at a station first.',2);return false;}
-    if(kind==='car'&&(!Number.isInteger(idx)||!carFleet[idx]||!canTestDriveCars()))return false;
+    if(kind==='car'&&(!Number.isInteger(idx)||!carFleet[idx]||!canSeatCar()))return false;
     let sx = state.px - Math.sin(state.yaw) * 6.5;
     let sz = state.pz - Math.cos(state.yaw) * 6.5;
     let yaw=state.yaw;
@@ -247,7 +248,7 @@ export function createCreativeSandboxController({
     const gy = groundY(sx, sz);
 
     if (kind === 'car') {
-      if(await equipCarSpec(idx)!==true||!canTestDriveCars()||!canSpawnVehicles())return false;
+      if(await equipCarSpec(idx,{stockOnly})!==true||!canSeatCar()||!canSpawnVehicles())return false;
       const c = vehicles.car;
       Object.assign(c,{destroyed:false,hp:1000,maxHp:1000,speed:0,steer:0,drift:false,boosting:false});
       c.pos.set(sx, gy + 0.08, sz);

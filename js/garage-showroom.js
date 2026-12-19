@@ -63,7 +63,8 @@ export function applyVehicleAppearance(root, hex, look=stockAppearance) {
 
 export function createGarageShowroom({
   gltfLoader, normalizeGLBModel, loadCachedGLB, carFleet, planeFleet,
-  vehicles, equipCarSpec, equipPlaneSpec, isMobile, onLaunchMode, releaseControls
+  vehicles, equipCarSpec, equipPlaneSpec, isMobile, onLaunchMode, releaseControls,
+  creativeTrialRoute=()=>null,onTryInCreative=()=>false
 }) {
   let garRenderer = null, garScene = null, garCam = null, garStage = null, garTurntable = null;
   let neonRing = null, outerRing = null;
@@ -104,7 +105,7 @@ export function createGarageShowroom({
     const note=document.createElement('p');note.className='garage-credit-note';
     note.textContent=flagship?(phantomPreview==='failed'?'Model unavailable. Reopen the Garage to retry.':
       phantomPreview!=='ready'?'Loading the Phantom showroom model.':
-      owned?'Original Phantom finish. Racing keeps its stock balance.':'Flagship body and factory finish. Phantom is not available as a loaner.'):
+      owned?'Original Phantom finish. Racing keeps its stock balance.':'Flagship body and factory finish. Phantom is not available as a Racing loaner.'):
       weapon?'Creative starter kit. Battle Royale uses loot found in the match.':
       car&&!owned?'Preview this car here. Buy it with Credits to equip, race or drive it.':
       'Tuning applies in saved Creative worlds. Racing, Arena and Battle Royale keep their own balance.';
@@ -137,7 +138,30 @@ export function createGarageShowroom({
         document.getElementById('gar-order')?.focus();
       }catch{status.textContent='Could not save. Reopen the Garage to retry.';}
     };
-    row.append(btn,status);
+    row.append(btn);
+    const trial=car&&!owned?creativeTrialRoute(id):null;
+    if(trial){
+      const tryButton=document.createElement('button');tryButton.type='button';tryButton.id='gar-try-creative';
+      tryButton.className='inv-act garage-try-creative';tryButton.dataset.vehicleId=id;
+      tryButton.textContent='Try in Creative';
+      tryButton.setAttribute('aria-label','Try '+garageCars[garIdx].name+' in Creative');
+      tryButton.onclick=()=>{
+        const modal=document.getElementById('garage-modal');
+        if(tryButton.disabled||modal?.dataset.garageSurface!=='showroom'||!modal.classList.contains('open')||
+          garTab!=='car'||garageCars[garIdx]?.id!==id)return;
+        tryButton.disabled=true;
+        if(onTryInCreative(id)!==true){shop();return;}
+        modal.classList.remove('open');
+        cancelAnimationFrame(garRaf);
+        if(isMobile&&garStage)garStage.clear();
+      };
+      const caption=document.createElement('p');caption.className='garage-credit-note';caption.id='gar-try-creative-note';
+      caption.textContent=trial.kind==='picker'?'Choose a Creative map. Free test drive; nothing is purchased.':
+        'Free test drive in this Creative world. Nothing is purchased.';
+      tryButton.setAttribute('aria-describedby',caption.id);
+      row.append(tryButton,caption);
+    }
+    row.append(status);
   }
   let appearancePreview=null,appearanceReceipt='',carPreviewModel=null;
   let weaponPreviewAttachments = { scope: null, muzzle: null, mag: null, grip: null };

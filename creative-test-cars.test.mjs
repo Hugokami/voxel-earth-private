@@ -117,3 +117,20 @@ test('named Creative worlds can request the same cars without admitting Survival
   assert.match(source,/testDrivePause\.hidden=!sandboxSession\|\|ruralWorld/);
   assert.match(html,/<dialog id="creative-test-drive-dialog"/);
 });
+
+test('Garage-only stock fitting ignores existing paint, rims, stripes and tuning and cancels if no longer on foot',async()=>{
+  const {state,requests,writes,actor,bridge,run}=runtime();
+  bridge.sandboxSession=true;
+  const first=run('equipCreativeTrial(1,{stockOnly:true})');
+  requests[0].resolve();assert.equal(await first,true);
+  assert.equal(run('vehicles.car.spec===CAR_FLEET[1]'),true,'no owned tuning in a Garage trial');
+  assert.equal(actor.modelNode.paint,0xcc1818);
+  assert.deepEqual(actor.modelNode.look,stockAppearance);
+  assert.deepEqual(writes,[]);
+
+  const pending=run('equipCreativeTrial(4,{stockOnly:true})');
+  state.mode='car';requests[1].resolve();
+  assert.equal(await pending,false,'leaving the on-foot context cancels a late model fit');
+  assert.equal(actor.spec.id,'porsche911');
+  assert.equal(actor.modelNode.paint,0xcc1818);
+});
