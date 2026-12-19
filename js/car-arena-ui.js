@@ -50,6 +50,7 @@ export function createCarArenaUi({
   const resultLeader=$('result-leader'),resultLeaderPanel=$('result-leader-panel');
   const bestTitle=$('best-title'),bestEl=$('best'),resultStatus=$('result-status');
   let kit='pulse',ready=false,touchTime=-Infinity,lastResultPoints=null;
+  let allowCarIndex=()=>false;
 
   function text(el,value){const data=String(value);if(el.textContent!==data)el.textContent=data;}
   function visible(el,show){if(el.hidden!==!show)el.hidden=!show;}
@@ -117,7 +118,7 @@ export function createCarArenaUi({
     event.preventDefault();
     const choice=powers.querySelector(':checked')?.value;
     const carIndex=Number(car.value);
-    if(!picker.open||!Object.hasOwn(KITS,choice)||!car.value||!Number.isInteger(carIndex)||carIndex<0||carIndex>=car.options.length)return;
+    if(!picker.open||!Object.hasOwn(KITS,choice)||!car.value||!allowCarIndex(carIndex))return;
     kit=choice;
     lastResultPoints=null;
     phase(null);
@@ -125,16 +126,18 @@ export function createCarArenaUi({
   });
 
   return {
-    openPicker({cars,activeCar,kit:previous=kit}){
+    openPicker({cars,activeCar,kit:previous=kit,canSelect=()=>true}){
       kit=Object.hasOwn(KITS,previous)?previous:'pulse';
+      allowCarIndex=i=>Number.isInteger(i)&&Boolean(cars[i])&&canSelect(cars[i],i);
       car.replaceChildren(...cars.map((spec,index)=>{
-        const option=doc.createElement('option');
+        const available=allowCarIndex(index),option=doc.createElement('option');
         option.value=String(index);
-        option.textContent=spec.name||('Car '+(index+1));
-        return option;
+        option.textContent=(spec.name||('Car '+(index+1)))+(available?'':' · Garage unlock required');
+        option.disabled=!available;return option;
       }));
-      if(cars.length)car.value=String(Number.isInteger(activeCar)&&activeCar>=0&&activeCar<cars.length?activeCar:0);
-      $('start').disabled=!cars.length;
+      const initial=allowCarIndex(activeCar)?activeCar:cars.findIndex((_,i)=>allowCarIndex(i));
+      car.value=initial<0?'':String(initial);
+      $('start').disabled=initial<0;
       for(const input of powers.querySelectorAll('input'))input.checked=input.value===kit;
       phase('picker');
     },

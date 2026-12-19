@@ -44,12 +44,15 @@ export function createGarageShowroom({
   const saved=savedKit();
   const garageCars=carFleet.map((spec,baseIndex)=>({...spec,baseIndex}));
   const concept=garageCars.find(spec=>spec.id==='conceptx');
-  if(concept)garageCars.push({...concept,id:'eclipse',name:vehicleCatalog.eclipse.name});
+  if(concept){
+    const index=garageCars.findIndex(spec=>spec.id==='phantom');
+    garageCars.splice(index<0?garageCars.length:index,0,{...concept,id:'eclipse',name:vehicleCatalog.eclipse.name});
+  }
   const fleetTab=document.getElementById('gar-tab-car');
   if(fleetTab)fleetTab.textContent='SUPERCARS ('+garageCars.length+')';
   let activeCarIdx=Math.max(0,garageCars.findIndex(x=>x.id===saved.vehicleSelected));
   let activePlaneIdx=Math.max(0,planeFleet.findIndex(x=>x.id===saved.fleet?.plane));
-  let previewId,paidActionUnlock=0;
+  let previewId,paidActionUnlock=0,phantomPreview='loading';
   function shop(){
     const row=document.getElementById('gar-shop'),go=document.getElementById('gar-select-btn');
     row.replaceChildren();go.disabled=false;
@@ -59,21 +62,27 @@ export function createGarageShowroom({
     let data,service;
     try{service=career(localStorage);data=service.load();}catch{row.textContent='Saving unavailable';if(car)go.disabled=true;return;}
     const c=data.career,n=c.tunes[id]||0,owned=!car||ownsVehicle(c,id);
+    const flagship=car&&id==='phantom';
     if(weapon&&previewId!==id){previewId=id;weaponPreviewAttachments={...c.kits[id]};}
     const ownership=document.createElement('div');ownership.id='garage-ownership';
     ownership.dataset.creditKind=car?'fleet':weapon?'kit':'tuning';
+    if(flagship)ownership.dataset.modelReady=String(phantomPreview==='ready');
     ownership.textContent=formatCredits(data.credits)+' available'+(car?(owned?' · Owned':' · '+formatCredits(vehiclePrice(id))+' to own'):'');
     row.append(ownership);
     const note=document.createElement('p');note.className='garage-credit-note';
-    note.textContent=weapon?'Creative starter kit. Battle Royale uses loot found in the match.':
+    note.textContent=flagship?(phantomPreview==='failed'?'Model unavailable. Reopen the Garage to retry.':
+      phantomPreview!=='ready'?'Loading the Phantom showroom model.':
+      owned?'Original Phantom finish. Racing keeps its stock balance.':'Flagship body and factory finish. Phantom is not available as a loaner.'):
+      weapon?'Creative starter kit. Battle Royale uses loot found in the match.':
       car&&!owned?'Race stock cars as loaners. Buy to equip this car in your Garage and tune it for free roam.':
       'Tuning applies in saved Creative worlds. Racing, Arena and Battle Royale keep their own balance.';
     row.append(note);
     const btn=document.createElement('button');btn.type='button';btn.className='inv-act';
     const status=document.createElement('output');status.className='cr-receipt';status.setAttribute('role','status');
     const price=car&&!owned?vehiclePrice(id):weapon?(c.kits[id]?0:armoryKitPrice):car?vehicleTunePrice(id,n):planeTunePrices[n];
-    go.disabled=car&&!owned;
-    const unaffordable=price==null||price>data.credits;
+    const modelMissing=flagship&&phantomPreview!=='ready';
+    go.disabled=car&&(!owned||modelMissing);
+    const unaffordable=price==null||price>data.credits||modelMissing;
     const wait=Math.max(0,paidActionUnlock-performance.now());
     btn.disabled=unaffordable||wait>0;
     if(wait&&!unaffordable)setTimeout(()=>{if(btn.isConnected)btn.disabled=false;},Math.ceil(wait));
@@ -259,6 +268,7 @@ export function createGarageShowroom({
 
     if (garTab === 'car') {
       wrap.style.display = 'flex';
+      if(spec.id==='phantom'){wrap.style.display='none';return;}
       (spec.id==='eclipse'?[]:CAR_PAINT_SWATCHES).forEach(sw => {
         const b = document.createElement('button');
         b.className = 'gar-swatch' + (sw.hex === selectedPaintHex ? ' active' : '');
@@ -331,6 +341,7 @@ export function createGarageShowroom({
 
   async function previewCurrentItem() {
     if (!garStage) return;
+    if(garTab==='car'&&garageCars[garIdx]?.id==='phantom')phantomPreview='loading';
     shop();
     const seq = ++garLoadSeq;
     garStage.clear();
@@ -415,7 +426,7 @@ export function createGarageShowroom({
 
     const list = garTab === 'car' ? garageCars : planeFleet;
     const spec = list[garIdx] || list[0];
-    const styles=savedKit().walletStyles, style=garTab==='car'?styles?.car:spec.id==='viper'?styles?.plane:null;
+    const styles=savedKit().walletStyles, style=garTab==='car'&&spec.id!=='phantom'?styles?.car:spec.id==='viper'?styles?.plane:null;
     document.getElementById('gar-title').textContent = spec.name;
     document.getElementById('gar-sub').textContent = (style==='dockrunner'?'DOCK RUNNER · ':style==='survey'?'SURVEY WING · ':'')+'DRAG TO ORBIT 360°';
     badge.textContent = spec.rank;
@@ -446,7 +457,7 @@ export function createGarageShowroom({
     setLoaderState(true, 10, `LOADING ${spec.name}`);
 
     try {
-      const targetLen = garTab === 'car' ? (spec.targetLen ? spec.targetLen * 0.96 : 4.6) : 5.4;
+      const targetLen = garTab === 'car' ? (spec.id==='phantom'?spec.targetLen:spec.targetLen?spec.targetLen*.96:4.6) : 5.4;
       const m = await loadGLBWithProgress(spec.url, targetLen, spec.yawOffset || 0, (pct) => {
         if (seq === garLoadSeq) setLoaderState(true, pct, `LOADING ${spec.name}`);
       });
@@ -454,11 +465,18 @@ export function createGarageShowroom({
       garStage.clear();
       setLoaderState(false);
       if (garTab === 'plane') m.position.y += 0.85;
-      if (garTab === 'car') applyPaintToObject(m,vehicleCatalog[spec.id]?.paint??selectedPaintHex);
+      if(spec.id==='phantom'){
+        let renderable=false;m.traverse(node=>{if(node.isMesh&&(node.geometry?.attributes?.position?.count??0)>0)renderable=true;});
+        if(!renderable)throw Error('The Phantom showroom model is empty.');
+      }else if(garTab==='car')applyPaintToObject(m,vehicleCatalog[spec.id]?.paint??selectedPaintHex);
       garStage.add(m);
       if(garTab==='car')setVehicleStyle(garStage,'car',style);
+      if(spec.id==='phantom'){phantomPreview='ready';shop();}
     } catch (err) {
-      if (seq === garLoadSeq) setLoaderState(false);
+      if(seq===garLoadSeq){
+        setLoaderState(false);
+        if(spec.id==='phantom'){phantomPreview='failed';shop();}
+      }
       console.warn('Garage preview fallback:', err);
     }
   }
@@ -485,7 +503,7 @@ export function createGarageShowroom({
 
     items.forEach((it, idx) => {
       const card = document.createElement('div');
-      card.className = 'gar-card' + (idx === garIdx ? ' active' : '') + (it.id==='eclipse'?' garage-edition':'');
+      card.className = 'gar-card' + (idx === garIdx ? ' active' : '') + (['eclipse','phantom'].includes(it.id)?' garage-edition':'');
       if(it.id){card.dataset.vehicleId=it.id;card.dataset.owned=String(it.owned);}
       card.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;">
@@ -568,7 +586,7 @@ export function createGarageShowroom({
     if (garTab === 'car') {
       activeCarIdx = garIdx;
       const offer=garageCars[garIdx];
-      await equipCarSpec(offer.baseIndex,vehicleCatalog[offer.id]?.paint??selectedPaintHex);
+      await equipCarSpec(offer.baseIndex,offer.id==='phantom'?null:vehicleCatalog[offer.id]?.paint??selectedPaintHex);
       onLaunchMode?.('racing');
     } else if (garTab === 'plane') {
       activePlaneIdx = garIdx;

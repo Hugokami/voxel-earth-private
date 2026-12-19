@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {career} from './js/career.js';
-import {vehicleCatalog,vehiclePrice,vehicleTunePrice,ownsVehicle,soloVehicleSpec,formatCredits,matchCredits} from './js/economy-rules.js';
+import {vehicleCatalog,vehiclePrice,vehicleTunePrice,ownsVehicle,canSelectFleetVehicle,soloVehicleSpec,formatCredits,matchCredits} from './js/economy-rules.js';
 
 const key='ve_challenges_v1';
 function fixture(value={credits:0}){
@@ -86,11 +86,39 @@ test('Garage ownership, equip and per-vehicle tunes never charge twice, and rent
 });
 
 test('approved car prices format exactly and no complete tuning path costs more than the car',()=>{
-  assert.deepEqual(Object.keys(vehicleCatalog).map(vehiclePrice),[0,15000,55000,100000,180000,300000]);
+  assert.deepEqual(Object.keys(vehicleCatalog).map(vehiclePrice),[0,15000,55000,100000,180000,300000,500000]);
   for(const [id,car] of Object.entries(vehicleCatalog)){
     const costs=[0,1,2].map(i=>vehicleTunePrice(id,i));
     assert.ok(costs.every(n=>n>0&&n<(car.tuneBasis??car.price)));
     assert.ok(costs.reduce((a,b)=>a+b)<(car.tuneBasis??car.price));
   }
   assert.equal(formatCredits(300000),'300,000 CR');
+});
+
+test('Phantom requires a real 500,000 CR purchase; legacy names, preferences, tunes and participation do not grant it',()=>{
+  const {service,storage}=fixture({credits:510000,career:{migrated:true,
+    fleet:{car:'phantom'},vehicleSelected:'phantom',cars:['PHANTOM','MCLAREN P1'],tunes:{phantom:1,aventador:2}}});
+  const spec={id:'phantom'}, first=service.load();
+  assert.equal(first.credits,510000);
+  assert.ok(ownsVehicle(first.career,'mclaren')&&ownsVehicle(first.career,'aventador'));
+  assert.equal(first.career.vehicleSelected,'ferrari458');
+  assert.equal(first.career.fleet.car,'ferrari458');
+  assert.equal(first.career.tunes.phantom,undefined);
+  assert.equal(ownsVehicle(first.career,'phantom'),false);
+  assert.equal(canSelectFleetVehicle(spec,{vehiclesOwned:{phantom:true}}),false);
+  assert.equal(canSelectFleetVehicle(spec,first.career),false);
+  assert.equal(canSelectFleetVehicle({id:'conceptx'},first.career),true);
+  assert.equal(service.order('car','phantom'),false);
+  assert.equal(service.order('tune','phantom',1),false);
+  assert.equal(service.buyVehicle('phantom',499999),false);
+  assert.equal(service.buyVehicle('phantom',500000).credits,10000);
+  const reload=career(storage);
+  assert.equal(reload.buyVehicle('phantom',500000),false);
+  assert.equal(reload.order('car','phantom').career.fleet.car,'phantom');
+  assert.ok(canSelectFleetVehicle(spec,reload.load().career));
+  assert.equal(reload.load().credits,10000);
+  assert.equal(vehicleTunePrice('phantom',0),75000);
+  assert.equal(vehicleTunePrice('phantom',1),125000);
+  assert.equal(vehicleTunePrice('phantom',2),200000);
+  assert.equal(fixture({credits:499999}).service.buyVehicle('phantom',500000),false);
 });

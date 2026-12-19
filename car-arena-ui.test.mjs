@@ -272,3 +272,17 @@ test('Arena windup text is a non-interactive live status, separate from actual d
   assert.match(html,/<div id="car-arena-warning" role="status" aria-atomic="true"><\/div>/);
   assert.match(css,/#car-arena-warning:not\(:empty\)\{[^}]*pointer-events:none/);
 });
+
+test('Arena will not submit a locked Phantom and preserves the original index for owned and stock vehicles',()=>{
+  const {ui,elements:e,events}=setup();
+  const cars=[{id:'stock',name:'A'},{id:'phantom',name:'Phantom'},{id:'stock-b',name:'B'}];
+  let owned=false;const canSelect=spec=>spec.id!=='phantom'||owned;
+  ui.openPicker({cars,activeCar:1,canSelect});
+  assert.equal(e.car.value,'0');assert.equal(e.car.options[1].disabled,true);
+  assert.match(e.car.options[1].textContent,/Garage unlock required/);
+  e.car.value='1';e.setup.fire('submit');assert.equal(events.length,0);
+  e.car.value='2';e.setup.fire('submit');assert.deepEqual(events.at(-1),['start',{carIndex:2,kit:'pulse'}]);
+  owned=true;ui.openPicker({cars,activeCar:1,canSelect});
+  assert.equal(e.car.options[1].disabled,false);
+  e.setup.fire('submit');assert.deepEqual(events.at(-1),['start',{carIndex:1,kit:'pulse'}]);
+});

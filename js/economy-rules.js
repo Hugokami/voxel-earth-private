@@ -6,7 +6,8 @@ export const vehicleCatalog=Object.freeze({
   mclaren:{name:"McLaren P1",price:55000},
   aventador:{name:"Lamborghini Aventador",price:100000},
   conceptx:{name:"Hyper Concept X",price:180000},
-  eclipse:{name:"Eclipse Concept X",base:"conceptx",price:300000,paint:0xb797f2}
+  eclipse:{name:"Eclipse Concept X",base:"conceptx",price:300000,paint:0xb797f2},
+  phantom:{name:"Phantom",price:500000,legacyGrant:false,loaner:false}
 });
 const known=id=>typeof id==="string"&&Object.hasOwn(vehicleCatalog,id);
 const amount=n=>Number.isSafeInteger(n)&&n>=0?n:0;
@@ -14,7 +15,11 @@ const digits=new Intl.NumberFormat("en-US");
 export const formatCredits=n=>digits.format(amount(n))+" CR";
 export const vehiclePrice=id=>known(id)?vehicleCatalog[id].price:null;
 export const baseVehicle=id=>known(id)?vehicleCatalog[id].base??id:null;
-export const ownsVehicle=(career,id)=>known(id)&&(id===FREE_VEHICLE||career.vehiclesOwned?.includes(id)===true);
+export const ownsVehicle=(career,id)=>known(id)&&(id===FREE_VEHICLE||Array.isArray(career?.vehiclesOwned)&&career.vehiclesOwned.includes(id));
+export function canSelectFleetVehicle(spec,career){
+  if(!spec?.id)return false;
+  return !known(spec.id)||vehicleCatalog[spec.id].loaner!==false||ownsVehicle(career,spec.id);
+}
 export const tuneRates=Object.freeze([.15,.25,.4]);
 export function vehicleTunePrice(id,level){
   if(!known(id)||!Number.isInteger(level)||!tuneRates[level])return null;
@@ -28,9 +33,15 @@ export function migrateVehicleCatalog(career){
     const used=new Set([career.fleet?.car,...(career.cars??[]),...Object.keys(career.tunes??{}).filter(id=>career.tunes[id]>0)].
       filter(id=>typeof id==="string").map(id=>id.toLowerCase()));
     for(const [id,offer] of Object.entries(vehicleCatalog)){
-      if(!offer.base&&(used.has(id)||used.has(offer.name.toLowerCase())))owned.add(id);
+      if(!offer.base&&offer.legacyGrant!==false&&(used.has(id)||used.has(offer.name.toLowerCase())))owned.add(id);
     }
     career.vehicleCatalogVersion=ECONOMY_VERSION;
+  }
+  for(const [id,offer] of Object.entries(vehicleCatalog)){
+    if(offer.loaner!==false||owned.has(id))continue;
+    // A flagship added after the legacy catalog cannot already have a paid tune or a valid equipped slot.
+    if(career.fleet?.car===id)career.fleet.car=FREE_VEHICLE;
+    if(career.tunes&&Object.hasOwn(career.tunes,id))delete career.tunes[id];
   }
   career.vehiclesOwned=[...owned];
   if(!owned.has(career.vehicleSelected)||baseVehicle(career.vehicleSelected)!==career.fleet?.car){

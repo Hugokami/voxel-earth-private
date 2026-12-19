@@ -22,11 +22,17 @@ function courseOutline(points){
   svg.append(loop,start);
   return svg;
 }
-export function racePicker(tracks,cars,active,launch,previousRules='classic'){
+export function racePicker(tracks,cars,active,launch,previousRules='classic',{canSelect=()=>true}={}){
   const $=id=>document.getElementById(id);
   const modal=$('race-select-modal'),list=$('race-track-list'),mode=$('race-format'),car=$('race-car');
-  car.replaceChildren(...cars.map((spec,i)=>new Option(spec.name,String(i))));
-  car.value=String(active);
+  const allowed=i=>Number.isInteger(i)&&Boolean(cars[i])&&canSelect(cars[i],i);
+  const validSelection=()=>car.value!==''&&allowed(Number(car.value));
+  car.replaceChildren(...cars.map((spec,i)=>{
+    const available=allowed(i),option=new Option(spec.name+(available?'':' · Garage unlock required'),String(i));
+    option.disabled=!available;return option;
+  }));
+  const initial=allowed(active)?active:cars.findIndex((_,i)=>allowed(i));
+  car.value=initial<0?'':String(initial);
   if(!mode.length)for(const name of Object.keys(formats))mode.add(new Option(name,name));
   let ruleset=$('race-ruleset'),rulesLabel=ruleset?.parentElement;
   if(!ruleset){
@@ -52,7 +58,7 @@ export function racePicker(tracks,cars,active,launch,previousRules='classic'){
     tracks.forEach((track,index)=>{
       if(!raceCourseSupportsFormat(track,format)||format==='Touge'&&track.id!=='ridge'||format==='Hyperloop'&&track.id!=='aurora'||format==='Championship'&&index!==cup)return;
       const btn=document.createElement('button');
-      btn.className='race-track-btn';btn.id='track-'+track.id;
+      btn.className='race-track-btn';btn.id='track-'+track.id;btn.disabled=!validSelection();
       const title=document.createElement('strong'),sub=document.createElement('small');
       title.textContent=String(index+1).padStart(2,'0')+'  /  '+track.name;
       const specialty=sig?TRACK_SIGNATURES[track.id]:null;
@@ -69,10 +75,11 @@ export function racePicker(tracks,cars,active,launch,previousRules='classic'){
       }
       if(track.points?.length)btn.append(courseOutline(track.points));
       btn.onclick=async()=>{
-        if(busy)return;
+        if(busy||!validSelection())return;
+        const carIndex=Number(car.value);
         busy=true;
         modal.classList.remove('open');
-        try{await launch(track,index,Number(car.value),format,rules);}finally{busy=false;}
+        try{await launch(track,index,carIndex,format,rules);}finally{busy=false;}
       };
       list.append(btn);
     });

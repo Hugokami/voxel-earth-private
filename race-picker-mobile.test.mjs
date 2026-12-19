@@ -97,3 +97,20 @@ test('compact picker CSS exposes only the short nonwrapping visual perk without 
   assert.match(compact,/\.race-track-btn\[data-course-perk\]\{gap:1px;padding-block:5px!important\}/);
   assert.match(compact,/\.race-track-btn\{min-height:44px;padding:7px/);
 });
+
+test('the Race picker visibly locks Phantom and keeps original fleet indices before and after purchase',async t=>{
+  const {list,find}=fixture(t), choices=[...cars,{id:'phantom',name:'Phantom'},{id:'conceptx',name:'Concept X'}];
+  let owned=false;const launches=[],canSelect=spec=>spec.id!=='phantom'||owned;
+  const show=()=>racePicker(tracks,choices,1,(...args)=>launches.push(args),'classic',{canSelect});
+  show();
+  const select=find('race-car');
+  assert.equal(select.value,'0');assert.equal(select.children[1].disabled,true);
+  assert.match(select.children[1].textContent,/Garage unlock required/);
+  select.value='1';await list.children[0].onclick();assert.equal(launches.length,0);
+  select.value='2';await list.children[0].onclick();assert.equal(launches[0][2],2);
+  owned=true;show();
+  assert.equal(select.value,'1');assert.equal(select.children[1].disabled,false);
+  await list.children[0].onclick();assert.equal(launches[1][2],1);
+  owned=false;show();racePicker(tracks,choices,1,()=>{},'classic',{canSelect:()=>false});
+  assert.ok(list.children.every(card=>card.disabled));
+});
