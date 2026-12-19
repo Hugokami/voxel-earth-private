@@ -120,12 +120,24 @@ test('the real Racing launcher awaits compact preparation before gameplay and ne
   const main=(await readFile(new URL('./js/main.js',import.meta.url),'utf8')).replace(/\r\n/g,'\n');
   const racing=(await readFile(new URL('./js/racing-mode.js',import.meta.url),'utf8')).replace(/\r\n/g,'\n');
   const launch=main.slice(main.indexOf('async function launchRace('),main.indexOf('const neighborhoodPlayer='));
-  assert.ok(launch.indexOf('racingCtrl.prepareRivals(tr,format)')<launch.indexOf("startExp('car'"));
+  const prepare=launch.indexOf('racingCtrl.prepareRivals(tr,format)'),start=launch.indexOf("startExp('car'");
+  assert.ok(prepare>=0&&start>prepare,'rival assets are requested before starting the race');
   const factory=main.slice(main.indexOf('async function prepareRacing()'),main.indexOf('async function prepareRacing()')+800);
   assert.match(factory,/loadRivalModel:async/);
   assert.doesNotMatch(factory,/_loadBrCarGLB/);
   assert.match(racing,/setupRace\(track,format\).grid>1\?rivalFleet.prepare/);
-  assert.match(racing,/advanceRival\(b,course,gates,bots,event,dt,pScore,track.width\)/);
+  const motionAt=racing.indexOf('  function moveRaceField('),updateAt=racing.indexOf('  function update(dt, time, playerCar, throttlePressed)');
+  const hudAt=racing.indexOf('  let raceGoal=',updateAt);
+  assert.ok(motionAt>=0&&updateAt>motionAt&&hudAt>updateAt);
+  const motion=racing.slice(motionAt,updateAt),update=racing.slice(updateAt,hudAt);
+  assert.match(motion,/const provisional=sectorScore\(course,gates,playerCar,playerLap,playerCp,playerCar\._splineIdx\)/);
+  assert.match(motion,/b\.contactActive=advanceRival\(b,course,gates,bots,event,dt,provisional,width,true\)/);
+  assert.match(motion,/if\(b\.contactActive\)[\s\S]*?stageRaceBody\(body,b,b\.lastPosition\)[\s\S]*?resolveRaceContacts\(contactField,dt\)/);
+  const step=update.indexOf('const drivenTo=moveRaceField(dt,playerCar)');
+  const gate=update.indexOf('gateFraction(previous,drivenTo,gate,track.width)');
+  const score=update.indexOf('scoreRivalMotion(b,course,gates,event,track.width,b.lastPosition,contact.gatePoint)');
+  const art=update.indexOf('rivalFleet.update(b.mesh,b.pos.distanceToSquared(playerCar.pos))');
+  assert.ok(step>=0&&gate>step&&score>gate&&art>score,'resolve motion before gates, and feed art the scored pose');
   assert.doesNotMatch(racing,/models=models.then/);
 });
 
