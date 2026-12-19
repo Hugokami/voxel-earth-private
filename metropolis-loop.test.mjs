@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {metroStations} from './js/metropolis-rail.js';
 import {B,computeBlockWithInfo,getTerrainInfo,RAIL_STATIONS,NS_RAIL_STATIONS} from './js/world.js';
-import {METRO_LOOP_LENGTH,METRO_LOOP_HALF_WIDTH,LOOP_COACH_PITCH,metroLoopPose,metroLoopCurves,metroLoopArticulates,
+import {METRO_COASTAL_BED_Y,METRO_LOOP_LENGTH,METRO_LOOP_HALF_WIDTH,LOOP_COACH_PITCH,metroLoopPose,metroLoopCurves,metroLoopArticulates,
   metroLoopDistance,metroLoopDistanceForX,metroLoopStops,metroLoopState,stepMetroLoop} from './js/metropolis-loop.js';
 
 const stops=metroLoopStops(metroStations(RAIL_STATIONS,NS_RAIL_STATIONS));
@@ -29,7 +29,7 @@ test('one physical loop closes and continuously joins both existing straight rai
     const p=metroLoopPose(d);
     assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<.231,'no pose jump at a joining track');
     assert.ok(p.dx*prev.dx+p.dz*prev.dz>.9998,'no snapped reversal');
-    assert.equal(p.y,20.12);
+    assert.equal(p.y,METRO_COASTAL_BED_Y+.12);
     prev=p;
   }
   const start=metroLoopPose(0),end=metroLoopPose(METRO_LOOP_LENGTH);
@@ -37,7 +37,7 @@ test('one physical loop closes and continuously joins both existing straight rai
   assert.ok(Math.hypot(prev.x-start.x,prev.z-start.z)<.231);
 });
 
-test('all real train bodies and turnaround decks fit stock terrain and the live apron limits',()=>{
+test('stock terrain has original rail foundations and clear space above the turnaround grading',()=>{
   const curves=metroLoopCurves(.4);
   assert.equal(curves.size,2);
   for(const [terminal,strip] of curves){

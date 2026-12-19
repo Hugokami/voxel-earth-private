@@ -2,7 +2,11 @@
 // coastal balloon curves. No shared terrain or world-save changes are needed.
 const TAU=2*Math.PI;
 const eastX=425,westX=-499,nearLane=81.5,farLane=88.5;
-const railY=20.12,turnR=18,halfWidth=1.82;
+// The stock grade crossings and East campus both have full floor voxels
+// through y=20. Place the physical Coastal rail on top rather than running
+// its coaches through the paved or grassy upper part of those cells.
+export const METRO_COASTAL_BED_Y=21;
+const railY=METRO_COASTAL_BED_Y+.12,turnR=18,halfWidth=1.82;
 export const LOOP_COACH_PITCH=5.8;
 const TRACK_LIMIT=42,TURN_LIMIT=10,IMMEDIATE_HEADWAY=43;
 const wrap=(v,d)=>((v%d)+d)%d;
@@ -45,6 +49,13 @@ balloon(westX,-1,'West Coast');
 
 export const METRO_LOOP_LENGTH=length;
 export const METRO_LOOP_HALF_WIDTH=halfWidth;
+export function metroCoastalStraightTrack(x,z){
+  if(x<westX||x>=eastX)return null;
+  if(z===Math.floor(nearLane)||z===Math.floor(farLane))return 'bed';
+  if(z===Math.floor(nearLane)-1||z===Math.floor(nearLane)+1||
+    z===Math.floor(farLane)-1||z===Math.floor(farLane)+1)return 'rail';
+  return null;
+}
 export function metroLoopDistance(from,to){return wrap(to-from,length);}
 export function metroLoopDistanceForX(x,dir){
   const limit=Math.min(eastX,Math.max(westX,x));

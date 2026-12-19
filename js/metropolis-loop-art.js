@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {METRO_LOOP_HALF_WIDTH,metroLoopCurves} from './metropolis-loop.js';
+import {METRO_COASTAL_BED_Y as bedY,METRO_LOOP_HALF_WIDTH,metroLoopCurves} from './metropolis-loop.js';
 
 function ribbon(strip,offset,half,y,depth,mat,name){
   const points=[];
@@ -28,19 +28,21 @@ export function makeMetropolisLoopArt(floor){
   const unit=new THREE.BoxGeometry(1,1,1),d=new THREE.Object3D();
   for(const [terminal,strip] of metroLoopCurves()){
     const bridge=new THREE.Group();bridge.name=terminal+' turnaround';
-    bridge.add(ribbon(strip,0,METRO_LOOP_HALF_WIDTH,19.97,.56,concrete,'Continuous ballast deck'));
-    for(const gauge of [-1,1])bridge.add(ribbon(strip,gauge,.075,20.09,.1,steel,'Continuous rail'));
+    // West road and East grass tops meet the curved deck just below its
+    // visible surface; on open water the anchored piers support the deck.
+    bridge.add(ribbon(strip,0,METRO_LOOP_HALF_WIDTH,bedY+.015,.56,concrete,'Continuous ballast deck'));
+    for(const gauge of [-1,1])bridge.add(ribbon(strip,gauge,.075,bedY+.09,.1,steel,'Continuous rail'));
     const ties=new THREE.InstancedMesh(unit,sleepers,strip.length);ties.name='Turnaround sleepers';
     const pillars=new THREE.InstancedMesh(unit,pierMaterial,Math.ceil(strip.length/6));pillars.name='Grounded support piers';
     let count=0;
     strip.forEach(({mid:p},i)=>{
-      d.rotation.set(0,p.yaw,0);d.position.set(p.x,20.015,p.z);d.scale.set(.22,.09,2.68);d.updateMatrix();
+      d.rotation.set(0,p.yaw,0);d.position.set(p.x,bedY+.037,p.z);d.scale.set(.22,.09,2.68);d.updateMatrix();
       ties.setMatrixAt(i,d.matrix);
       if(i%6)return;
       const ground=floor(p.x,p.z);
-      if(!Number.isFinite(ground)||ground>=19.35)return;
-      const h=19.55-ground+.16;
-      d.position.set(p.x,19.55-h/2,p.z);d.scale.set(1.7,h,2.05);d.updateMatrix();
+      if(!Number.isFinite(ground)||ground>=bedY-.65)return;
+      const pierTop=bedY-.38,h=pierTop-ground+.16;
+      d.position.set(p.x,pierTop-h/2,p.z);d.scale.set(1.7,h,2.05);d.updateMatrix();
       pillars.setMatrixAt(count++,d.matrix);
     });
     pillars.count=count;ties.instanceMatrix.needsUpdate=true;pillars.instanceMatrix.needsUpdate=true;

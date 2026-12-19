@@ -1,6 +1,7 @@
 // Opt-in only for the Quick Creative Metropolis map. Land comes from the same
 // pure column/block functions for CPU collision and streamed chunk meshes.
 import {B,WATER_Y,getTerrainInfo,computeBlockWithInfo} from './world.js';
+import {METRO_COASTAL_BED_Y,metroCoastalStraightTrack} from './metropolis-loop.js';
 
 const COAST_JOIN=443;  // Original cardinal highways end at ±442.
 const SITE_CENTER=568;
@@ -66,6 +67,16 @@ export function getMetropolisCreativeTerrain(x,z) {
 
 export function getMetropolisCreativeBlock(x,y,z,info=getMetropolisCreativeTerrain(x,z),columnAt=getMetropolisCreativeTerrain) {
   const before=computeBlockWithInfo(x,y,z,info,columnAt);
+  if(y===METRO_COASTAL_BED_Y||y===METRO_COASTAL_BED_Y-1){
+    const track=metroCoastalStraightTrack(x,z);
+    if(track){
+      // Never fill a station or replace any stock asphalt. The road crossing
+      // and the raised track sit at the same grade, with thin passable rails.
+      if(y===METRO_COASTAL_BED_Y&&track==='rail'&&before===B.AIR)return B.BOOST_RAIL;
+      if(y===METRO_COASTAL_BED_Y-1&&
+        (before===B.AIR||before===B.RAIL||before===B.BOOST_RAIL||before===B.BRAKE_RAIL))return B.CONCRETE;
+    }
+  }
   const a=info.metropolisApron;
   // Preserve all original solid terrain and authored blocks, including the
   // sea bed beneath the bridges. Player edits are imposed above this layer.
