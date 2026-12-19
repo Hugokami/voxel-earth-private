@@ -101,13 +101,14 @@ export function createHeavyVehicleDrive(world,{onRecovered}={}){
     }
     return false;
   }
-  function drive(t,seconds,throttle,steer){
+  function drive(t,seconds,throttle,steer,stop=false){
     if(!t||t.destroyed||!finite(pose(t)))return;
     const m=ensure(t),dt=clamp(seconds,0,.05);
     if(!(dt>0))return;
     m.wait=Math.max(0,m.wait-dt);
     const p=pose(t);
-    const a=clamp(throttle||0,-1,1),turn=clamp(steer||0,-1,1);
+    const a=stop?0:clamp(throttle||0,-1,1),turn=clamp(steer||0,-1,1);
+    if(stop)t.speed=0;
     const wants=Math.abs(a)>.08,speed=t.speed||0;
     const newSpeed=wants?clamp(speed+a*(speed*a<0?17:a>0?11:13)*dt,-7.5,15.5):speed*Math.exp(-4.1*dt);
     const turnRate=Math.abs(newSpeed)<2?1.63:1.32;

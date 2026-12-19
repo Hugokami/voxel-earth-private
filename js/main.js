@@ -2917,7 +2917,7 @@ function recoverActiveTank(){
   return false;
 }
 function driveActiveTank(tank,dt,accel,steer){
-  if(tank===activeTank&&canRecoverActiveTank()&&!blocked())heavyTankDrive.drive(tank,dt,accel,steer);
+  if(tank===activeTank&&canRecoverActiveTank()&&!blocked())heavyTankDrive.drive(tank,dt,accel,steer,keys.KeyX||touchState.brake);
 }
 function currentVehicle(){
   return state.mode==='tank'?activeTank:vehicles[state.mode];

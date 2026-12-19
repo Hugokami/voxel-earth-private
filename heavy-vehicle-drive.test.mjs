@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createHeavyVehicleDrive} from './js/heavy-vehicle-drive.js';
 import {isOutsideZone} from './js/br-zone.js';
 
@@ -71,4 +72,21 @@ test('voluntary dismount only returns a nearby clear foot position on the same s
   assert.equal(allBlocked.exit(t),null);
   const storm=createHeavyVehicleDrive({...dry,zoneAllowed:(_a,b)=>Math.hypot(b.x,b.z)<2});
   assert.equal(storm.exit(t),null);
+});
+
+test('Tank Stop is wired to the established keyboard and touch brake and retains low-speed pivot',()=>{
+  const d=createHeavyVehicleDrive(dry),t=tankAt();
+  tick(d,t,45,1);
+  assert.ok(t.speed>3);
+  const moving={...t.pos};
+  for(let i=0;i<120;i++)d.drive(t,1/60,1,.25,true);
+  assert.deepEqual(t.pos,moving,'Stop wins over live throttle and does not translate');
+  assert.equal(t.speed,0);
+  assert.ok(t.yaw>.60,'Stop retains pivot steering');
+  assert.equal(d.cue(t),'','holding Stop and throttle never arms the stuck cue');
+  tick(d,t,24,1);
+  assert.ok(t.speed>1&&t.pos.z!==moving.z,'move again after release');
+  const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
+  assert.match(main,/heavyTankDrive\.drive\(tank,dt,accel,steer,keys\.KeyX\|\|touchState\.brake\)/);
+  assert.match(main,/bindHold\('t-brake', 'brake'\)/);
 });
