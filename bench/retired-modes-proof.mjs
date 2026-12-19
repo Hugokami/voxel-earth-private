@@ -31,18 +31,23 @@ const need=(ok,label,value)=>{if(!ok)throw Error(label+' '+JSON.stringify(value)
 
 export async function proveRetiredModes({call,evaluate,waitFor,press,shot,touch,base}){
   if(!base||new URL(base).hostname!=='127.0.0.1')throw Error('Exclusive verified loopback launcher required');
-  const marker='voxel_retired_modes_browser_fixture';
-  const seed=await call('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
-    if(sessionStorage.getItem(${JSON.stringify(marker)}))return;
-    sessionStorage.setItem(${JSON.stringify(marker)},'1');
-    localStorage.setItem('ve_last_mode','courier');
-    localStorage.setItem('ve_neighborhood_courier','24');
-    localStorage.setItem('ve_neighborhood_hunt','3');
-    localStorage.setItem('ve_neighborhood_courier_avenue_fragile_assisted','83');
-    localStorage.setItem('ve_challenges_v1',JSON.stringify({credits:7321,career:{migrated:true,
+  const origin=new URL(base).origin;
+  const seededValues={
+    ve_last_mode:'courier',
+    ve_neighborhood_courier:'24',
+    ve_neighborhood_hunt:'3',
+    ve_neighborhood_courier_avenue_fragile_assisted:'83',
+    ve_challenges_v1:JSON.stringify({credits:7321,career:{migrated:true,
       routeClaims:{courier:115,hunt:85},walletOwned:['meridian','prism'],
-      walletStyles:{courier:'meridian',trail:'prism'},records:{'PINE CANYON RALLY · Grand Prix':105.25}}}));
-  })()`});
+      walletStyles:{courier:'meridian',trail:'prism'},records:{'PINE CANYON RALLY · Grand Prix':105.25}}})
+  };
+  const alreadyOpen='location.origin==='+JSON.stringify(origin)+'&&typeof window.veRetiredModes==="function"';
+  await waitFor(alreadyOpen);
+  const saved=await evaluate('(()=>{if(!('+alreadyOpen+'))throw Error("Wrong fixture origin");const values='+
+    JSON.stringify(seededValues)+';for(const [key,value] of Object.entries(values))localStorage.setItem(key,value);'+
+    'return Object.fromEntries(Object.keys(values).map(key=>[key,localStorage.getItem(key)]));})()');
+  need(Object.entries(seededValues).every(([key,value])=>saved[key]===value),
+    'Loopback historical saves failed immediate write/read verification',saved);
   async function tap(selector,id){
     const n='document.querySelector('+JSON.stringify(selector)+')';
     await waitFor('!!'+n);
@@ -63,7 +68,7 @@ export async function proveRetiredModes({call,evaluate,waitFor,press,shot,touch,
     '?launch=Courier%20Van&audit=keep-courier#retained',
     '?event=landmark-haunt&world=landmark_hunt&audit=keep-hunt#retained'
   ];
-  try{
+  {
     for(const [i,query] of aliasCases.entries()){
       const url=new URL(query,base),audit=url.searchParams.get('audit');
       await call('Page.navigate',{url:url.href});
@@ -78,11 +83,13 @@ export async function proveRetiredModes({call,evaluate,waitFor,press,shot,touch,
         need(Math.abs(boot.cards[0].y-boot.cards[1].y)<1&&Math.abs(boot.cards[2].y-boot.cards[3].y)<1&&
           boot.cards[2].y>boot.cards[0].y+5,'Expected a two-row portrait launcher',boot.cards);
       }
+      need(boot.credit===7321&&boot.claims?.courier===115&&boot.claims?.hunt===85&&
+        boot.old.join()==='24,3,83','Historical save did not persist through retired alias navigation',boot);
       if(i===0)await shot?.('retired-modes-launcher');
     }
     await button('ch-workshop');await waitFor(open('career'));
     const wallet=await evaluate(snap);
-    need(wallet.credit===7321&&wallet.claims.courier===115&&wallet.claims.hunt===85&&
+    need(wallet.credit===7321&&wallet.claims?.courier===115&&wallet.claims?.hunt===85&&
       wallet.owned.join()==='meridian,prism'&&wallet.equipped.courier==='meridian'&&wallet.equipped.trail==='prism'&&
       wallet.grandPrix===105.25&&wallet.old.join()==='24,3,83'&&wallet.compassPresent&&wallet.retiredWalletNote&&
       !wallet.compassSellable&&wallet.earning.some(t=>t.startsWith('Racing:'))&&
@@ -118,7 +125,5 @@ export async function proveRetiredModes({call,evaluate,waitFor,press,shot,touch,
     return {touch,physicalPhone:false,legacyLinks:aliasCases.length,activeCards:expected.split(','),
       retainedCR:creative.credit,readOnlyOwnedCompass:true,oldRouteSaves:true,survivalPicker:true,
       creativeMetropolisAndFastTravel:true,workshopMarkup:true};
-  }finally{
-    if(seed?.identifier)await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:seed.identifier});
   }
 }
