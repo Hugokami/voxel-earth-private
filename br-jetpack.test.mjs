@@ -60,4 +60,3 @@ test('named sites fit the actual source packs with a continuous 5-cell dry appro
   assert.ok(site.y>map.waterY, map.id);
  }
 });
-
