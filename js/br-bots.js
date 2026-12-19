@@ -1,5 +1,6 @@
 import {Extrusion} from './profile-geometry.js';
 import {brMapContains,clampBrArea} from './br-meridian-east.js';
+import {appliedBrMeridianRowhouse,meridianRowhouseDetour,meridianRowhouseLanding} from './meridian-br-rowhouse.js';
 import * as THREE from 'three';
 import { BR_WEAPONS, buildDetailedWeaponMesh } from './gunplay-models.js';
 
@@ -50,7 +51,7 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
   const bots = [];
   const tracers = [], spare=[], trail=new Extrusion(.035,.035,1),delta=new THREE.Vector3();
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85 });
-  let mapHalfX = 330, mapHalfZ = 330, eastArea = null;
+  let mapHalfX = 330, mapHalfZ = 330, eastArea = null, rowhouse=false;
 
   function addTracer(start, end) {
     const dir = delta.subVectors(end, start);
@@ -76,6 +77,7 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
 
   function spawnMatchBots(count = 29, seed = 1, mapCfg = null, transport = false) {
     clear();
+    rowhouse=appliedBrMeridianRowhouse(mapCfg);
     mapHalfX = Math.max(120, (mapCfg?.halfX ?? 420) - 24);
     mapHalfZ = Math.max(120, (mapCfg?.halfZ ?? 420) - 24);
     eastArea=mapCfg?.eastDistrict?{halfX:mapHalfX,halfZ:mapHalfZ,eastDistrict:mapCfg.eastDistrict}:null;
@@ -127,6 +129,12 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
         lastDamager: null,
         rig
       });
+    }
+    if(rowhouse)for(const bot of bots){
+      const p=meridianRowhouseLanding(bot.landingX,bot.landingZ,bot.landingY,groundY);
+      if(!p)continue;
+      bot.pos.set(p.x,bot.pos.y-bot.landingY+p.y,p.z);
+      bot.landingX=bot.wanderX=p.x;bot.landingZ=bot.wanderZ=p.z;bot.landingY=p.y;
     }
   }
 
@@ -291,8 +299,11 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
       let moveX = 0, moveZ = 0, spd = 3.4;
       const runner=b.style==='runner',scout=b.style==='scout';
       const curInZone = !zone || !isZoneOutside(zone, b.pos.x, b.pos.z);
+      if(rowhouse&&curInZone)b.rowhouseTurn=null;
       if (zone && !curInZone) {
-        const dx = zone.cur.x - b.pos.x, dz = zone.cur.z - b.pos.z;
+        const turn=rowhouse?meridianRowhouseDetour(b.pos.x,b.pos.y,b.pos.z,zone.cur.x,zone.cur.z,b.rowhouseTurn):null;
+        if(rowhouse)b.rowhouseTurn=turn;
+        const dx = (turn?.x??zone.cur.x) - b.pos.x, dz = (turn?.z??zone.cur.z) - b.pos.z;
         const d = Math.hypot(dx, dz) || 1;
         moveX = dx / d; moveZ = dz / d; spd = 4.2;
       } else if (b.target) {

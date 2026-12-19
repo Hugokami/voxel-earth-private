@@ -3,6 +3,7 @@
 import {B,CHUNK,H} from './world.js';
 import {BR_MAPS} from './custom-maps.js';
 import {BR_ENTRYWAYS} from './br-entryways.js';
+import {QUAY_CURB} from './br-meridian-east.js';
 import {MERIDIAN_HOUSE_KITS,orientMeridianHouse,auditMeridianHouseLot} from './meridian-house-kit.js';
 
 const BASE=BR_MAPS.find(m=>m.id==='cheminecraft');
@@ -11,6 +12,9 @@ const PAVEMENT=new Set([B.ASPHALT,B.ROAD_YELLOW,B.ROAD_WHITE,B.CROSSWALK,B.BIKE_
 const RESERVED_FLOOR=new Set([...PAVEMENT,B.SIDEWALK,B.RAIL,B.BOOST_RAIL,B.BRAKE_RAIL]);
 const GROUND=new Set([B.GRASS,B.DIRT,B.STONE,B.COBBLE,B.SAND,B.SANDSTONE,B.LIMESTONE,B.CONCRETE,B.SNOW,...RESERVED_FLOOR]);
 const BACKING=new Set([...GROUND,B.STEEL,B.BRICK]);
+const BR_RESERVED_FLOOR=new Set([...RESERVED_FLOOR,QUAY_CURB]);
+const BR_GROUND=new Set([...GROUND,QUAY_CURB]);
+const BR_BACKING=new Set([...BACKING,QUAY_CURB]);
 const STRIDE=CHUNK*CHUNK;
 
 export const MERIDIAN_HOUSE_SURVEY_REVISION=2;
@@ -59,7 +63,8 @@ function protectedStockCell(x,z){
     (BR_ENTRYWAYS[BASE.id]??[]).some(p=>square(x,z,p.x,p.z,6));
 }
 
-function terrainReader(chunks){
+function terrainReader(chunks,br=false){
+  const groundIds=br?BR_GROUND:GROUND,backing=br?BR_BACKING:BACKING;
   const floorCache=new Map();
   function source(x,z){
     const chunk=chunks.get(chunkKey(x,z));
@@ -78,12 +83,12 @@ function terrainReader(chunks){
     let y=chunk?.height??0;
     const i=columnIndex(x,z);
     while(y>0&&chunk.data[i+(y-1)*STRIDE]===B.AIR)y--;
-    const top=y>0&&GROUND.has(chunk.data[i+(y-1)*STRIDE])?y-1:null;
+    const top=y>0&&groundIds.has(chunk.data[i+(y-1)*STRIDE])?y-1:null;
     floorCache.set(key,top);
     return top;
   }
   return {source,read,ground,
-    supported(x,z,y){return GROUND.has(read(x,y,z))&&BACKING.has(read(x,y-1,z));}};
+    supported(x,z,y){return groundIds.has(read(x,y,z))&&backing.has(read(x,y-1,z));}};
 }
 
 function freezeSurvey(rows){
@@ -132,20 +137,26 @@ function portalSafe(plan,terrain,occupied,waterY){
 
 // Survey input is trusted code data, not a save/object supplied by a player.
 // The returned operation is atomic: a stale or unknown record changes nothing.
-export function createMeridianHousePlacementAdapter(survey){
+export function createMeridianHousePlacementAdapter(survey,{battleRoyale=false}={}){
   const allowlist=freezeSurvey(survey);
   return function prepare(chunks,map,{mode,enabled=false,siteIds=[]}={}){
     const fail=(reason,site=null)=>({chunks,reason,site,placed:[],portals:[]});
-    if(enabled!==true||mode!=='creative'||map?.id!==BASE.id||map.packUrl!==BASE.packUrl||
-      map.brEntrywaysRevision!=null)return fail('disabled');
+    if(enabled!==true||mode!==(battleRoyale?'br':'creative')||map?.id!==BASE.id||map.packUrl!==BASE.packUrl||
+      (battleRoyale?map.brEntrywaysRevision==null||!map.eastDistrict||map.creativeApron||map.circuit:map.brEntrywaysRevision!=null))
+      return fail('disabled');
     if(!(chunks instanceof Map)||!Array.isArray(siteIds)||!siteIds.length||new Set(siteIds).size!==siteIds.length||
       siteIds.some(id=>!allowlist.has(id)))return fail('unknown or unsurveyed placement');
 
-    const terrain=terrainReader(chunks),waterY=Math.max(BASE.waterY,map.waterY??BASE.waterY);
+    const terrain=terrainReader(chunks,battleRoyale),waterY=Math.max(BASE.waterY,map.waterY??BASE.waterY);
     const occupied=new Set(),planned=[],locks=new Map();
+    const reserved=battleRoyale?BR_RESERVED_FLOOR:RESERVED_FLOOR;
     function stockLocked(x,z){
       const key=x+','+z;
-      if(!locks.has(key))locks.set(key,protectedStockCell(x,z));
+      if(!locks.has(key))locks.set(key,protectedStockCell(x,z)||battleRoyale&&(
+        map.lootZones?.some(([cx,cz,spread])=>square(x,z,cx,cz,spread+2))||
+        map.interiorLootSpots?.some(([cx,cz])=>square(x,z,cx,cz,3))||
+        map.carSpots?.some(([cx,cz])=>square(x,z,cx,cz,12))||
+        Object.values(map.rareSpawns??{}).some(p=>square(x,z,p.x,p.z,16))));
       return locks.get(key);
     }
     for(const id of siteIds){
@@ -157,7 +168,7 @@ export function createMeridianHousePlacementAdapter(survey){
         },
         blockAt:terrain.read,waterY,
         protectedAt:(x,y,z)=>stockLocked(x,z)||occupied.has(x+','+z)||
-          y===plan.y&&RESERVED_FLOOR.has(terrain.read(x,y,z))
+          y===plan.y&&reserved.has(terrain.read(x,y,z))
       });
       if(!audit.ok)return fail(audit.reason,id);
       for(let x=0;x<plan.kit.width;x++)for(let z=0;z<plan.kit.depth;z++){
