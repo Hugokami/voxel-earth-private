@@ -1010,6 +1010,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
 <link rel="stylesheet" href="./tactical-ui.css">
 <link rel="stylesheet" href="./br-hud-top.css">
 <link rel="stylesheet" href="./br-hud-combat-shelf.css">
+<link rel="stylesheet" href="./race-hud-dashboard.css">
 </head>
 <body class="top-collapsed">
 <div id="canvas-wrap"></div>
@@ -1097,17 +1098,25 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
     <small id="race-shift-copy">0/2 · Amber gates</small>
   </button>
   <span id="race-exit-status" class="race-sr-status" role="status" aria-atomic="true"></span>
-  <div id="race-dial" title="Hold handbrake and steer to drift; release to recover"><span id="race-drift-state" hidden>Drift</span><strong id="race-speed">0</strong><small>KM/H</small><div><i id="race-boost"></i></div><small>N₂O</small></div>
+  <div id="race-dial" role="group" aria-label="Speed and nitro">
+    <span id="race-drift-state" hidden>Drift</span>
+    <div class="race-speed-line"><strong id="race-speed">0</strong><small>km/h</small></div>
+    <div class="race-pace-track" aria-hidden="true"><i id="race-speed-fill"></i></div>
+    <div class="race-nitro-line"><b>Nitro</b><div class="race-dashboard-nitro" role="progressbar" aria-label="Nitro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="race-boost"></i></div><span id="race-boost-txt">100%</span></div>
+  </div>
   <button id="track-reset">Reset</button>
   <div id="race-countdown">3</div>
   <div id="race-wrong-way">WRONG WAY — PRESS R TO RESET</div>
   <div id="race-slipstream">SLIPSTREAM DRAFTING (+SPEED)</div>
   <div class="race-telemetry" role="group" aria-label="Race telemetry">
     <div class="race-top-right">
-      <span id="race-pos-val">8TH / 8</span>
-      <span id="race-lap-val">LAP 1/3</span>
-      <span id="race-time-val">0.0S</span>
-      <span id="race-goal"></span><div class="race-nitro-wrap">N2O<div class="race-nitro-track"><div id="race-nitro-fill"></div></div></div>
+      <div class="race-track-identity"><strong id="race-dash-course">Course</strong><span id="race-dash-format">Race</span><span id="race-dash-rules">Classic</span></div>
+      <div class="race-dash-metrics">
+        <div class="race-dash-rank"><small>Place</small><span id="race-pos-val">8TH / 8</span></div>
+        <div><small>Progress</small><span id="race-lap-val">LAP 1/3</span></div>
+        <div><small>Time</small><span id="race-time-val">0.0S</span></div>
+      </div>
+      <span id="race-goal"></span><div class="race-nitro-wrap" aria-hidden="true">Nitro<div class="race-nitro-track"><div id="race-nitro-fill"></div></div></div>
     </div>
     <span id="race-split"></span>
   </div>

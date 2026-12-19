@@ -12,6 +12,7 @@ import {VOLCANIC_TRACK,volcanicTunnelAt} from './volcanic-racing-world.js';
 import {isCinderTrack,raceCourseSupportsFormat,raceRecordCourse,cinderShiftLane,createCinderTraction,tickCinderTraction,cinderTireExposure} from './cinder-racing.js';
 import {addCinderRouteArt} from './cinder-race-art.js';
 import {paceKey,finishSplits,validSplits,biggestSectorLoss,ghostRecordKey,supportsSignatureRacing,careerRaceDiscipline} from './race-pace.js';
+import {syncRaceDashboardContext,syncRaceDashboardInstruments} from './race-hud-dashboard.js';
 import {createSignatureState,signatureDriveSpec,earnSignature,signatureAvailable,fireSignature,tickSignature,beginSignatureLap,resetSignature} from './race-signatures.js';
 import {extraTracks,setupRace,cupResult,ghostFrame} from './race-events.js';
 import { MOUNTAIN_TRACKS } from './custom-maps.js';
@@ -561,6 +562,7 @@ export function createRacingController({
     document.getElementById('race-speed').textContent='0';
     document.getElementById('race-dial').style.setProperty('--arc','0deg');
     document.getElementById('race-boost').style.width='100%';
+    syncRaceDashboardInstruments(document,{pace:0,nitro:100});
     playerCar.boosting=playerCar.braking=false;
     document.body?.classList.remove('nitro-active');
 
@@ -1089,6 +1091,7 @@ export function createRacingController({
   function syncUI(playerCar) {
     if (!active) return;
     shiftHUD(playerCar);
+    syncRaceDashboardContext(document,{course:track.name,format:event.format,signature:Boolean(signature),solo:event.solo});
     const cdEl = document.getElementById('race-countdown');
     if(touch.matches)document.getElementById('race-wrong-way').textContent='Wrong way · Tap Reset';
     if (cdEl) {

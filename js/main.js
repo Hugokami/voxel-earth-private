@@ -24,6 +24,7 @@ import {createWuWaMinimap} from './minimap-wuwa.js';
 import { BR_MAPS, RACING_WORLD } from './custom-maps.js';
 import {racePicker} from './race-picker.js';
 import {supportsSignatureRacing} from './race-pace.js';
+import {syncRaceDashboardInstruments} from './race-hud-dashboard.js';
 import {TRACK_SIGNATURES} from './race-signatures.js';
 import {createGarageShowroom,getSavedPaintHex,applyVehicleAppearance} from './garage-showroom.js';
 import {appearancePaintHex,equippedVehicleAppearance,stockAppearance} from './vehicle-appearance.js';
@@ -4471,6 +4472,7 @@ function updateCar(dt) {
     const speedEl=document.getElementById('race-speed'),reading=String(Math.round(Math.abs(c.speed)*3.6));
     if(speedEl.textContent!==reading)speedEl.textContent=reading;
     document.getElementById('race-boost').style.width=nPct+'%';
+    syncRaceDashboardInstruments(document,{pace:Math.abs(c.speed)/cs.topSpeed*100,nitro:nPct});
     c.body.rotation.x+=(c.roadPitch||0)+Math.max(-.16,Math.min(.16,(c.airVy||0)*.009));
     for(const w of c.wheels)if(w.name.includes('wheel_f'))w.rotation.y=c.steer;
     return Math.abs(c.speed);
