@@ -459,7 +459,7 @@ export function createCreativeSandboxController({
         train.dataset.vehicleId='metropolis-train';
         train.setAttribute('aria-describedby','metro-tools-note');
         const note=document.createElement('p');
-        note.id='metro-tools-note';note.textContent='Go to the nearest platform. Board once the train stops.';
+        note.id='metro-tools-note';note.textContent='Coastal Loop: five districts. Go to the nearest platform and board when the train stops.';
         rail.append(train);body.append(rail,note);
       }
       body.append(makeCarTrialGrid(),hdrA,gridA);

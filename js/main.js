@@ -28,6 +28,8 @@ import {BR_WEAPONS} from './gunplay-models.js';
 import {buildArchitecturalPbrAtlas} from './pbr-atlas.js';
 import {createCreativeSandboxController} from './creative-sandbox.js';
 import {metroStations,safeMetroPlatform,atMetroPlatform,nearestMetroStation,stoppedMetroTrain,nextMetroStation} from './metropolis-rail.js';
+import {LOOP_COACH_PITCH,metroLoopDistance,metroLoopPose,metroLoopState,metroLoopStops,metroLoopArticulates,stepMetroLoop} from './metropolis-loop.js';
+import {makeMetropolisLoopArt} from './metropolis-loop-art.js';
 import {createEnvFx,advanceEnvFx} from './env-fx.js';
 import {bakeOutdoorReflections,OUTDOOR_COLOR_OUTPUT} from './outdoor-visuals.js';
 import {slotKey,installLibrary,readBackup,exportWorld} from './world-library.js';
@@ -6205,6 +6207,9 @@ const metroStatusEl=document.getElementById('metro-train-status');
 const metroActionButton=document.getElementById('metro-train-action');
 const metroStatusText=document.getElementById('metro-train-label');
 let metroPrepared=false,lastMetroLabel='',metroSurfaceCheck=null;
+const metroLineStops=metroLoopStops(metroStopList);
+let buildMetroCoachArt=null,metroLoopArt=null;
+const metroCoastalFleet=[];
 
 function metroRailEnabled(){
   return standardEarth&&!activeCustomMap&&creativeSandbox?.active&&state.gameMode==='creative'&&
@@ -6231,15 +6236,74 @@ function stoppedMetroService(station){
 function readyMetroRail(){
   if(metroPrepared)return;
   metroPrepared=true;
-  // Seed both central services at their real platforms, so a new sandbox
-  // player can discover the route without first waiting through a full line.
-  for(const [axis,along] of [['x',34],['z',0]]){
-    const t=rollingStock.find(r=>r.train&&r.axis===axis&&r.dir===1);
-    if(!t)continue;
-    t.group.position[axis]=along;
-    t.nextSt=getNextExpressStation(axis,along,1);t.wait=12;t.speed=0;
+  const articulated=buildMetroCoachArt();
+  for(const [i,train] of rollingStock.filter(r=>r.train&&r.axis==='x').entries()){
+    train.loop=metroLoopState(train.metroHome.x,train.metroHome.dir,metroLineStops,
+      i===0?{dwell:12}:{speed:14});
+    metroCoastalFleet.push(train.loop);
+    train.loopVisual=i===0?articulated:articulated.clone();
+    train.loopVisual.visible=false;
+    train.group.add(train.loopVisual);
+    setMetroLoopStockActive(train,true);
+  }
+  // Keep the useful north/south service, including its raised stations.
+  const elevated=rollingStock.find(r=>r.train&&r.axis==='z'&&r.dir===1);
+  if(elevated){
+    elevated.group.position.z=0;elevated.nextSt=getNextExpressStation('z',0,1);
+    elevated.wait=12;elevated.speed=0;
+  }
+  metroLoopArt=makeMetropolisLoopArt((x,z)=>getFloorUnder(x,z,18));scene.add(metroLoopArt);
+}
+function placeMetroLoopStock(stock) {
+  const p=metroLoopPose(stock.loop.distance);
+  const before=stock.group.rotation.y;
+  stock.group.position.set(p.x,p.y,p.z);stock.group.rotation.y=p.yaw;
+  if(riding===stock){
+    const change=p.yaw-before;
+    state.yaw+=Math.atan2(Math.sin(change),Math.cos(change));
+  }
+  // Keep the cars, bogies, seats and gangways together per coach, not per
+  // train. Every pivot is sampled by physical distance on the same rail.
+  const articulated=metroLoopArticulates(stock.loop.distance);
+  showMetroArticulation(stock,articulated);
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+  if(articulated)stock.loopVisual.children.forEach((coach,i)=>{
+    const q=metroLoopPose(stock.loop.distance-i*LOOP_COACH_PITCH);
+    const dx=q.x-p.x,dz=q.z-p.z;
+    coach.position.set(c*dx-s*dz,q.y-p.y,s*dx+c*dz);
+    coach.rotation.y=q.yaw-p.yaw;
+  });
+  const next=metroLineStops[stock.loop.next];
+  stock.wait=stock.loop.wait;stock.speed=stock.loop.speed;
+  stock.dir=Math.abs(p.dx)>.25?Math.sign(p.dx):stock.dir;
+  stock.nextSt={name:next.name,pos:next.along};
+}
+function showMetroArticulation(stock,on){
+  if(stock.loopVisual.visible===on)return;
+  stock.loopVisual.visible=on;
+  for(const child of stock.group.children)if(child!==stock.loopVisual)child.visible=!on;
+}
+function setMetroLoopStockActive(stock,active){
+  if(Boolean(stock.loopActive)===active)return;
+  stock.loopActive=active;
+  if(active){
+    stock.legacyRail={position:stock.group.position.clone(),yaw:stock.group.rotation.y,
+      dir:stock.dir,wait:stock.wait,speed:stock.speed,nextSt:stock.nextSt};
+    placeMetroLoopStock(stock);
+  }else{
+    const restore=stock.legacyRail;
+    showMetroArticulation(stock,false);
+    stock.group.position.copy(restore.position);stock.group.rotation.y=restore.yaw;
+    stock.dir=restore.dir;stock.wait=restore.wait;stock.speed=restore.speed;stock.nextSt=restore.nextSt;
+    stock.legacyRail=null;
   }
 }
+function railDistanceToNext(stock){
+  return stock.loopActive?
+    metroLoopDistance(stock.loop.distance,metroLineStops[stock.loop.next].distance):
+    Math.abs(stock.nextSt.pos-stock.group.position[stock.axis]);
+}
+
 function placeMetroPassenger(pose){
   releaseControls();
   state.flyMode=false;state.camFirstPerson=true;
@@ -6247,10 +6311,10 @@ function placeMetroPassenger(pose){
   stairOffset=0;state.onGround=true;
   updateModeUI();updateScopeBtnUI();
 }
-function warpToMetroStation(){
+function warpToMetroStation(axis='x'){
   if(!metroRailEnabled()||!state.started||state.loading||blocked())return false;
   if(riding?.train){showPrompt('Stay aboard until the next station.',2);return false;}
-  const station=nearestMetroStation(metroStopList,metroPlayerPose());
+  const station=nearestMetroStation(metroStopList.filter(s=>s.axis===axis),metroPlayerPose());
   // Do not kick the player out of their vehicle if the platform is obstructed.
   const pose=station&&metroPlatform(station);
   if(!pose){showPrompt('This platform is obstructed.',2);return false;}
@@ -6339,7 +6403,17 @@ for(const train of standardEarth?[false,true]:[]){
     }
     if(loco){group.add(box(1.05,.9,1,mat,offset-.62,1,0),box(1.3,.15,1.2,dark,offset-.62,1.54,0),box(.32,.65,.32,dark,offset+.78,1,0));}
   }
-  if(train){
+  function buildExpressArtwork(root,articulated=false){
+    const coachParts=[];
+    function coachSpace(i){
+      if(!articulated)return root;
+      if(coachParts[i])return coachParts[i];
+      const pivot=new THREE.Group(), fittings=new THREE.Group();
+      pivot.name='Metro coach '+(i+1);
+      fittings.position.x=i*LOOP_COACH_PITCH;
+      root.add(pivot);pivot.add(fittings);coachParts[i]=fittings;
+      return fittings;
+    }
     const pearl = new THREE.MeshPhysicalMaterial({ color: 0xf4f6f9, metalness: 0.25, roughness: 0.16, clearcoat: 0.85, clearcoatRoughness: 0.1 });
     const teal = new THREE.MeshPhysicalMaterial({ color: 0x0d7a6f, metalness: 0.35, roughness: 0.2, clearcoat: 0.7 });
     const crimson = new THREE.MeshBasicMaterial({ color: 0xe11d48 });
@@ -6351,9 +6425,9 @@ for(const train of standardEarth?[false,true]:[]){
     const trainGlass = new THREE.MeshPhysicalMaterial({ color: 0x0f2738, metalness: 0.2, roughness: 0.06, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
     const cockpitGlass = new THREE.MeshPhysicalMaterial({ color: 0x08131d, metalness: 0.45, roughness: 0.05, transparent: true, opacity: 0.84 });
 
-    const carLen = 5.4, pitch = 5.8, hw = 1.12;
+    const carLen = 5.4, pitch = LOOP_COACH_PITCH, hw = 1.12;
     for (let j = 0; j < 4; j++) {
-      const cx = -j * pitch;
+      const group=coachSpace(j),cx=-j*pitch;
       // Underbody chassis, side skirts & twin bogies with steel wheels
       group.add(box(carLen, 0.24, hw * 1.92, dark, cx, 0.24, 0));
       for (const sz of [-hw, hw]) group.add(box(carLen, 0.22, 0.06, dark, cx, 0.34, sz * 0.96));
@@ -6417,6 +6491,7 @@ for(const train of standardEarth?[false,true]:[]){
 
     // Sculpted Shinkansen duckbill nose cones at both ends (+X front & -X tail)
     for (const [baseX, dir] of [[carLen / 2, 1], [-3 * pitch - carLen / 2, -1]]) {
+      const group=coachSpace(dir>0?0:3);
       const stations = [
         [0.0, 1.12, 2.08, 0.20],
         [0.9, 1.06, 1.88, 0.22],
@@ -6447,10 +6522,15 @@ for(const train of standardEarth?[false,true]:[]){
         group.add(box(0.28, 0.12, 0.22, ltMat, baseX + dir * 3.15, 0.86, lz));
       }
     }
-  }else car(0,false);
+    // Legacy service stays batched as a single consist; only the Metropolis
+    // loop needs independent batches per coach to align with the hand-laid rails.
+    if(articulated)coachParts.forEach(part=>batchFittings(part));else batchFittings(root);
+    return root;
+  }
+  if(!train)car(0,false);
   if (train) {
-    // Merge the fixed train fittings once before cloning the eight consists.
-    batchFittings(group);
+    buildExpressArtwork(group);
+    buildMetroCoachArt=()=>buildExpressArtwork(new THREE.Group(),true);
     const fleet = [
       { axis: 'x', dir: 1, coord: 34, lane: 81.5, y: 20.12 },
       { axis: 'x', dir: 1, coord: -260, lane: 81.5, y: 20.12 },
@@ -6467,8 +6547,8 @@ for(const train of standardEarth?[false,true]:[]){
       g.rotation.y = cfg.axis === 'x' ? (cfg.dir > 0 ? 0 : Math.PI) : (cfg.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
       scene.add(g);
       rollingStock.push({
-        group: g, train: true, axis: cfg.axis, dir: cfg.dir,
-        speed: 14, wait: 0,
+        group:g,train:true,axis:cfg.axis,dir:cfg.dir,metroHome:{x:cfg.coord,dir:cfg.dir},
+        speed:14,wait:0,
         nextSt: getNextExpressStation(cfg.axis, cfg.coord, cfg.dir)
       });
     });
@@ -6510,7 +6590,7 @@ for(const train of standardEarth?[false,true]:[]){
         const axis = tr.axis || 'x';
         const dirName = axis === 'x' ? (tr.dir > 0 ? 'EASTBOUND →' : 'WESTBOUND ←') : (tr.dir > 0 ? 'SOUTHBOUND ↓' : 'NORTHBOUND ↑');
         const nextSt = tr.nextSt || getNextExpressStation(axis, p[axis], tr.dir);
-        const distM = Math.max(0, Math.round(Math.abs(nextSt.pos - p[axis])));
+        const distM=Math.max(0,Math.round(railDistanceToNext(tr)));
         const spdKmh = Math.round(Math.abs(tr.speed) * 3.6);
         const isRiding = riding === tr;
         const row = document.createElement('div');
@@ -6524,7 +6604,7 @@ for(const train of standardEarth?[false,true]:[]){
         `;
         row.onclick = () => {
           document.getElementById('train-list-modal').classList.remove('open');
-          if(metroRailEnabled())warpToMetroStation();
+          if(metroRailEnabled())warpToMetroStation(tr.axis);
           else boardTrainObj(tr);
         };
         grid.appendChild(row);
@@ -6575,10 +6655,16 @@ function leaveRail(){
   state.pz=riding.group.position.z+1.8;state.vy=0;riding=null;updateModeUI();return true;
 }
 function tickRail(dt){
+  const metro=metroRailEnabled();
+  if(metroLoopArt)metroLoopArt.visible=metro;
   for(const r of rollingStock){
     const p=r.group.position;
     if(!r.train && riding!==r && Math.abs(camera.position.x-p.x)+Math.abs(camera.position.z-p.z)>125)continue;
     if(r.train){
+      if(r.loop){
+        setMetroLoopStockActive(r,metro);
+        if(metro){stepMetroLoop(r.loop,metroLineStops,dt,metroCoastalFleet);placeMetroLoopStock(r);continue;}
+      }
       if(r.wait>0){r.wait-=dt;continue;}
       const axis = r.axis || 'x';
       const curPos = p[axis];
@@ -6619,12 +6705,12 @@ function tickRail(dt){
       const spdKmh = Math.round(Math.abs(riding.speed) * 3.6);
       const axis = riding.axis || 'x';
       const targetSt = riding.nextSt || getNextExpressStation(axis, p[axis], riding.dir);
-      const distM = Math.max(0, Math.round(Math.abs(targetSt.pos - p[axis])));
+      const distM=Math.max(0,Math.round(railDistanceToNext(riding)));
       const arrow = axis === 'x' ? (riding.dir > 0 ? '→' : '←') : (riding.dir > 0 ? '↓' : '↑');
       const nextSt = riding.wait > 0
         ? `BOARDING · DEPARTING IN ${Math.ceil(riding.wait)}S`
         : `${targetSt.name} (${distM}M) ${arrow}`;
-      updateGauge(`SHINKANSEN ${axis === 'x' ? 'E-W' : 'N-S'}`, Math.min(1, Math.abs(riding.speed) / 56), `${spdKmh} KM/H`, `NEXT: ${nextSt} · V=CAM · E=EXIT`);
+      updateGauge(riding.loopActive?'COASTAL LOOP':`SHINKANSEN ${axis === 'x' ? 'E-W' : 'N-S'}`, Math.min(1, Math.abs(riding.speed) / 56), `${spdKmh} KM/H`, `NEXT: ${nextSt} · V=CAM · E=EXIT`);
     }else{
       state.px=p.x; state.py=p.y+.6; state.pz=p.z; state.vy=0;
     }
@@ -7005,7 +7091,7 @@ function animate() {
     state.yaw=state.mode==='tank'?state.orbitYaw:curVeh.yaw;
   }
   const chunkHeading = riding && riding.train
-    ? (riding.axis === 'z' ? (riding.dir > 0 ? Math.PI : 0) : (riding.dir > 0 ? -Math.PI / 2 : Math.PI / 2))
+    ? riding.group.rotation.y-Math.PI/2
     : brMatch?.phase==='plane'?brMatch.dropHeading
     : state.mode==='foot'&&(brMatch?.phase==='skydive'||state.flyMode)&&curSpeed>4?state.yaw
     : (state.mode !== 'foot' && curSpeed > 4 ? (state.mode === 'car'

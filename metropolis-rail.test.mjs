@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
 import * as metro from './js/metropolis-rail.js';
+import * as loop from './js/metropolis-loop.js';
 import {B,computeBlockWithInfo,getTerrainInfo,getNextExpressStation,RAIL_STATIONS,NS_RAIL_STATIONS} from './js/world.js';
 
 const stops=metro.metroStations(RAIL_STATIONS,NS_RAIL_STATIONS);
@@ -45,7 +46,7 @@ function bridge(){
   const stop=stops.find(s=>s.id==='downtown-central');
   const p=metro.metroPlatformPose(stop);
   const state={started:true,loading:false,invOpen:false,gameMode:'creative',mode:'foot',px:p.x,py:p.y,pz:p.z,flyMode:false};
-  const ctx=createContext({ ...metro, RAIL_STATIONS,NS_RAIL_STATIONS,B,state,rollingStock:[stock],riding:null,
+  const ctx=createContext({ ...metro,...loop,RAIL_STATIONS,NS_RAIL_STATIONS,B,state,rollingStock:[stock],riding:null,
     standardEarth:true,activeCustomMap:null,creativeSandbox:{active:true},brMatch:null,racingCtrl:null,carArena:null,
     performance:{now:()=>0},blocked:()=>false,getNextExpressStation,isSolid:solid,getBlock:block,
     document:{getElementById:node,querySelector:()=>null,body:{classList:{contains:()=>false}}},
