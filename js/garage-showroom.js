@@ -5,7 +5,6 @@ import {appearanceOptions,appearanceOption,appearancePaintHex,equippedVehicleApp
 import {garageAppearanceModel,renderGarageAppearance} from './garage-appearance-controls.js';
 import {setVehicleStyle} from './wallet-models.js';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BR_WEAPONS, RARITIES, buildHeavyTankMesh } from './gunplay-models.js';
 import {buildLicensedDisplayWeapon} from './licensed-weapon-art.js';
 
@@ -15,6 +14,85 @@ export const getSavedPaintHex=()=>appearancePaintHex(equippedVehicleAppearance(s
 export function armoryOrbitDistance(radius, fov, aspect) {
   const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * Math.min(aspect, 1));
   return Math.max(3.6, radius * 1.16 / Math.sin(halfAngle));
+}
+
+// Frame a real showroom subject once, with safe room for its entire orbit.
+export function garageVehicleFrame(bounds, kind) {
+  const center=bounds.getCenter(new THREE.Vector3());
+  const ext=bounds.getSize(new THREE.Vector3()).multiplyScalar(.5);
+  const radius=Math.max(.35,Math.hypot(ext.x,ext.z)*(kind==='tank'?1.16:1.035));
+  const lift=ext.y*.12;center.y-=lift;
+  return {center,ext,radius,lo:-ext.y+lift,hi:ext.y+lift};
+}
+export function garageVehicleOrbitDistance(frame,fov,aspect,pitch) {
+  const ty=Math.tan(THREE.MathUtils.degToRad(fov)*.5)*.83,tx=ty*Math.max(.075,aspect);
+  const cp=Math.cos(pitch),sp=Math.sin(pitch);
+  // Support function of a cylinder; no bounds scan per frame or zoom pumping on yaw.
+  const horizontal=frame.radius*Math.hypot(cp,1/tx);
+  const vertical=sign=>frame.radius*Math.abs(cp-sign*sp/ty);
+  let distance=4.75;
+  for(const y of [frame.lo,frame.hi])
+    distance=Math.max(distance,horizontal+y*sp,vertical(1)+y*(sp+cp/ty),vertical(-1)+y*(sp-cp/ty));
+  return distance+.17;
+}
+
+function reflectionCardTexture(){
+  const w=128,h=64,pixels=new Uint8Array(w*h*4);
+  const cards=[
+    // Neutral key, thin rear strip and low fill for dark and polished finishes.
+    [-.71,.66,.26,.25,.81,[1,.95,.87]],[2.28,.43,.13,.18,.54,[.90,.95,1]],
+    [.73,.09,.27,.14,.34,[.95,.97,1]],[-2.37,.13,.21,.12,.22,[1,.96,.92]]
+  ];
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const az=(i+.5)/w*Math.PI*2-Math.PI,elev=(j+.5)/h*Math.PI-Math.PI*.5,at=(i+j*w)*4;
+    let r=.035+Math.max(0,elev)*.037,g=r,b=r;
+    for(const [a,e,aw,ew,intensity,tone] of cards){
+      const da=Math.atan2(Math.sin(az-a),Math.cos(az-a)),de=elev-e;
+      const v=Math.exp(-((da/aw)**4+(de/ew)**4))*intensity;
+      r+=v*tone[0];g+=v*tone[1];b+=v*tone[2];
+    }
+    pixels[at]=255*Math.min(1,r);pixels[at+1]=255*Math.min(1,g);pixels[at+2]=255*Math.min(1,b);pixels[at+3]=255;
+  }
+  const texture=new THREE.DataTexture(pixels,w,h);
+  texture.mapping=THREE.EquirectangularReflectionMapping;
+  texture.colorSpace=THREE.LinearSRGBColorSpace;
+  texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
+  return texture;
+}
+
+function buildStudioFloor() {
+  const material=new THREE.ShaderMaterial({
+    uniforms:{
+      subject:{value:new THREE.Vector2()},footprint:{value:new THREE.Vector2(.95,2.2)},grounding:{value:0},
+      stone:{value:new THREE.Color(0x55544e)},shade:{value:new THREE.Color(0x292c2d)}
+    },
+    vertexShader:`
+      varying vec2 sweep;
+      void main(){
+        sweep=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`
+      varying vec2 sweep;
+      uniform vec2 subject,footprint;
+      uniform float grounding;
+      uniform vec3 stone,shade;
+      void main(){
+        vec2 f=vec2(sweep.x,-sweep.y);
+        float pool=1.0-smoothstep(.04,1.0,length((f-vec2(-.7,.6))/vec2(10.8,8.6)));
+        vec2 under=(f-subject)/footprint;
+        float pad=1.0-smoothstep(.39,1.42,length(under));
+        float contact=1.0-smoothstep(.16,.93,length(under*vec2(1.14,.94)));
+        vec3 rgb=mix(shade,stone,pool)*(1.0-grounding*(.28*pad+.49*contact));
+        gl_FragColor=vec4(rgb,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(140,140),material);
+  floor.name='Seamless studio sweep and contact light';
+  floor.rotation.x=-Math.PI*.5;floor.position.y=-.022;
+  return floor;
 }
 
 export function applyVehicleAppearance(root, hex, look=stockAppearance) {
@@ -67,9 +145,11 @@ export function createGarageShowroom({
   vehicles, equipCarSpec, equipPlaneSpec, isMobile, onLaunchMode, releaseControls,
   creativeTrialRoute=()=>null,onTryInCreative=()=>false
 }) {
-  let garRenderer = null, garScene = null, garCam = null, garStage = null, garTurntable = null;
-  let neonRing = null, outerRing = null;
-  let garTab = 'car', garIdx = 0, garYaw = 0.55, garPitch = 0.24;
+  let garRenderer = null, garScene = null, garCam = null, garStage = null, studioFloor = null;
+  let viewW=0,viewH=0,lastDraw=0,frameModel,frameTab,vehicleFrame;
+  const studioBounds=new THREE.Box3(),studioMeshBounds=new THREE.Box3();
+  const reducedMotion=matchMedia('(prefers-reduced-motion:reduce)');
+  let garTab = 'car', garIdx = 0, garYaw = 2.40, garPitch = 0.20;
   let garDrag = false, garLastX = 0, garLastY = 0, garRaf = 0, garLoadSeq = 0;
   const saved=savedKit();
   const garageCars=carFleet.flatMap((spec,baseIndex)=>[
@@ -197,8 +277,7 @@ export function createGarageShowroom({
 
   function makeHoloPlaceholder(kind) {
     const g = new THREE.Group();
-    const wireMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.52 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.14 });
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0xd5d2ca, wireframe: true, transparent: true, opacity: 0.42 });
     if (kind === 'plane') {
       const m1 = new THREE.Mesh(new ProfileGeometry(1.4, 0.7, 5.2), wireMat);
       const m2 = new THREE.Mesh(new ProfileGeometry(5.6, 0.16, 1.8), wireMat);
@@ -220,52 +299,26 @@ export function createGarageShowroom({
     garRenderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: !isMobile, alpha: true, powerPreference: 'low-power' });
     garRenderer.setPixelRatio(isMobile ? 0.95 : 1.5);
     garRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    garRenderer.toneMappingExposure = 1.24;
-
+    garRenderer.toneMappingExposure = 1.12;
     garScene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(garRenderer);
-    garScene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    garScene.environmentIntensity = 0.95;
-    garCam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 100);
+    garScene.background = new THREE.Color(0x292c2d);
+    const env=reflectionCardTexture(),pmrem=new THREE.PMREMGenerator(garRenderer);
+    try{garScene.environment=pmrem.fromEquirectangular(env).texture;}
+    catch{garScene.environment=null;} // Keep the lit studio available if offline reflection baking is unsupported.
+    finally{env.dispose();pmrem.dispose();}
+    garScene.environmentIntensity=1.05;
+    garCam = new THREE.PerspectiveCamera(42, 16 / 9, .08, 240);
 
-    garScene.add(new THREE.AmbientLight(0x94a3b8, 0.65));
-    const keySpot = new THREE.SpotLight(0xfff1d6, 56, 30, Math.PI * 0.36, 0.42, 1.1);
-    keySpot.position.set(5, 8.5, 6);
-    garScene.add(keySpot);
-    const rimCyan = new THREE.PointLight(0x22d3ee, 32, 22);
-    rimCyan.position.set(-5.5, 3.2, -5.0);
-    garScene.add(rimCyan);
-    const rimWarm = new THREE.PointLight(0xf97316, 22, 20);
-    rimWarm.position.set(5.5, 2.5, -4.5);
-    garScene.add(rimWarm);
+    garScene.add(new THREE.HemisphereLight(0xf6f5f3,0x7c7670,1.36));
+    const key=new THREE.DirectionalLight(0xfff5e6,2.20);
+    key.position.set(3.2,6.6,-4.2);
+    const rim=new THREE.DirectionalLight(0xe8eef2,1.18);
+    rim.position.set(-4.4,3.0,3.8);
+    garScene.add(key,rim);
 
-    garTurntable = new THREE.Group();
-    const baseDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.0, 4.35, 0.24, 48),
-      new THREE.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.85, roughness: 0.16 })
-    );
-    baseDisc.position.y = -0.12;
-    garTurntable.add(baseDisc);
-
-    neonRing = new THREE.Mesh(
-      new THREE.TorusGeometry(4.02, 0.048, 12, 64),
-      new THREE.MeshBasicMaterial({ color: 0x22d3ee })
-    );
-    neonRing.rotation.x = Math.PI / 2;
-    neonRing.position.y = 0.02;
-    garTurntable.add(neonRing);
-
-    outerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(4.32, 0.024, 8, 64),
-      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.65 })
-    );
-    outerRing.rotation.x = Math.PI / 2;
-    outerRing.position.y = 0.0;
-    garTurntable.add(outerRing);
-
-    garStage = new THREE.Group();
-    garTurntable.add(garStage);
-    garScene.add(garTurntable);
+    studioFloor=buildStudioFloor();
+    garStage=new THREE.Group();
+    garScene.add(studioFloor,garStage);
 
     cvs.addEventListener('pointerdown', (e) => { garDrag = true; garLastX = e.clientX; garLastY = e.clientY; });
     window.addEventListener('pointermove', (e) => {
@@ -565,32 +618,53 @@ export function createGarageShowroom({
     });
   }
 
-  function loop() {
+  function frameVehicle() {
+    const model=garStage.children[0];
+    if(model===frameModel&&garTab===frameTab&&vehicleFrame)return vehicleFrame;
+    frameModel=model;frameTab=garTab;
+    studioBounds.makeEmpty();garStage.updateWorldMatrix(true,true);
+    garStage.traverseVisible(actor=>{
+      const geometry=actor.geometry;if(!actor.isMesh||!geometry)return;
+      if(!geometry.boundingBox)geometry.computeBoundingBox();
+      if(geometry.boundingBox&&!geometry.boundingBox.isEmpty())
+        studioBounds.union(studioMeshBounds.copy(geometry.boundingBox).applyMatrix4(actor.matrixWorld));
+    });
+    if(studioBounds.isEmpty())studioBounds.set(new THREE.Vector3(-.95,0,-2.2),new THREE.Vector3(.95,1.2,2.2));
+    vehicleFrame=garageVehicleFrame(studioBounds,garTab);
+    const {subject,footprint,grounding}=studioFloor.material.uniforms;
+    subject.value.set(vehicleFrame.center.x,vehicleFrame.center.z);
+    footprint.value.set(Math.max(.65,vehicleFrame.ext.x)*1.07,Math.max(1.1,vehicleFrame.ext.z)*1.015);
+    grounding.value=model?(garTab==='plane'?.45:.85):0;
+    return vehicleFrame;
+  }
+
+  function loop(time) {
     const modal = document.getElementById('garage-modal');
     if (!modal.classList.contains('open')) return;
     const cvs = document.getElementById('garage-canvas');
-    const w = cvs.clientWidth || 640, h = cvs.clientHeight || 400;
-    if (cvs.width !== w || cvs.height !== h) {
-      garRenderer.setSize(w, h, false);
-      garCam.aspect = w / h; garCam.updateProjectionMatrix();
+    const w=cvs.clientWidth,h=cvs.clientHeight;
+    if(!w||!h){garRaf=requestAnimationFrame(loop);return;}
+    if(w!==viewW||h!==viewH){
+      viewW=w;viewH=h;
+      garRenderer.setSize(w,h,false);
+      garCam.aspect=w/h;garCam.updateProjectionMatrix();
     }
-    if (!garDrag) garYaw += 0.008;
-    if (neonRing) neonRing.rotation.z += 0.015;
-    if (outerRing) outerRing.rotation.z -= 0.01;
-    if (showroomTank?.turret) showroomTank.turret.rotation.y = Math.sin(performance.now() * 0.0009) * 0.65;
-    const frame = garTab === 'weapon' ? armoryFrame : null;
-    const dist = frame ? armoryOrbitDistance(frame.radius, garCam.fov, garCam.aspect)
-      : garTab === 'plane' ? 9.6 : garTab === 'tank' ? 8.8 : 7.8;
-    const c = frame?.center;
+    const dt=lastDraw?Math.min(.050,(time-lastDraw)*.001):0;lastDraw=time;
+    if(!garDrag&&!reducedMotion.matches)garYaw+=.36*dt;
+    if(showroomTank?.turret)showroomTank.turret.rotation.y=Math.sin(performance.now()*.0009)*.65;
+    const weapon=garTab==='weapon',frame=weapon?armoryFrame:frameVehicle();
+    if(weapon)studioFloor.material.uniforms.grounding.value=0;
+    const dist=weapon?armoryOrbitDistance(frame.radius,garCam.fov,garCam.aspect)
+      :garageVehicleOrbitDistance(frame,garCam.fov,garCam.aspect,garPitch);
+    const c=frame.center;
     garCam.position.set(
-      (c?.x ?? 0) + Math.sin(garYaw) * Math.cos(garPitch) * dist,
-      (c?.y ?? 0.9) + Math.sin(garPitch) * dist,
-      (c?.z ?? 0) + Math.cos(garYaw) * Math.cos(garPitch) * dist
+      c.x+Math.sin(garYaw)*Math.cos(garPitch)*dist,
+      c.y+Math.sin(garPitch)*dist,
+      c.z+Math.cos(garYaw)*Math.cos(garPitch)*dist
     );
-    if (c) garCam.lookAt(c);
-    else garCam.lookAt(0, 0.75, 0);
-    garRenderer.render(garScene, garCam);
-    garRaf = requestAnimationFrame(loop);
+    garCam.lookAt(c);
+    garRenderer.render(garScene,garCam);
+    garRaf=requestAnimationFrame(loop);
   }
 
   function open(tab = 'car') {
@@ -608,7 +682,7 @@ export function createGarageShowroom({
     renderList();
     previewCurrentItem();
     cancelAnimationFrame(garRaf);
-    garRaf = requestAnimationFrame(loop);
+    lastDraw=0;garRaf = requestAnimationFrame(loop);
   }
 
   for (const t of ['car', 'plane', 'tank', 'weapon']) {
