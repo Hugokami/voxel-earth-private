@@ -337,6 +337,9 @@ export function createBattleRoyaleController({
 
   const rocketGeo = new ProfileGeometry(0.20, 0.20, 0.62);
   const smokeGeo = new THREE.SphereGeometry(1, 10, 8);
+  const vehMgr = createBRVehicleManager({ scene, carFleet, groundY, loadCarGLB, loadTankGLB });
+  const driverLights=createBrDriverLights(scene,vehicles.car);
+
   let _hmTimer = 0, _kbTimer = 0;
   function triggerHitmarker(isHead = false, isVeh = false) {
     const hm = document.getElementById('br-hitmarker');
