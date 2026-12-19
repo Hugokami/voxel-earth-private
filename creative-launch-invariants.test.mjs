@@ -6,8 +6,9 @@ import {B,CHUNK,PISTON_DIRS} from './js/world.js';
 import {BR_MAPS,RACING_WORLD} from './js/custom-maps.js';
 import {creativeExpandedConfig} from './js/creative-expanded-terrain.js';
 import {creativePlayBounds,LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS} from './js/creative-expanded-bounds.js';
-import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './js/metropolis-creative-apron.js';
 import {withCreativeMeridianShop,sameCreativeMeridianShop} from './js/meridian-shop-world.js';
+import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain} from './js/metropolis-creative-apron.js';
+import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './js/metropolis-building-interiors.js';
 import {terrainFor} from './js/world-presets.js';
 import {validateWorld} from './js/world-store.js';
 import {slotKey} from './js/world-library.js';
@@ -43,7 +44,7 @@ function harness(saved=null){
   const slot=slotKey('creative','b'.repeat(32));
   const context={
     BR_MAPS,RACING_WORLD,creativeExpandedConfig,creativePlayBounds,LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,
-    METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisCreativeBlock,withCreativeMeridianShop,
+    METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisInteriorTerrain,getMetropolisInteriorBlock,withCreativeMeridianShop,
     sandboxSession:!!saved,ruralWorld:false,activeCustomMap:null,creativeOpenTerrain:false,carArena:{active:false},
     state:pawn,document:{body:node(),getElementById:element,createElement:node,querySelector:()=>null},
     location:{pathname:'/play',assign:target=>calls.redirects.push(target)},
@@ -101,8 +102,8 @@ test('the real Quick Creative chooser starts three packed aprons and the Metropo
       assert.notEqual(f.api.bounds(),LEGACY_PLAY_BOUNDS);
     }else{
       assert.equal(cfg,null);
-      assert.equal(options.creativeMetropolis.terrain,getMetropolisCreativeTerrain);
-      assert.equal(options.creativeMetropolis.block,getMetropolisCreativeBlock);
+      assert.equal(options.creativeMetropolis.terrain,getMetropolisInteriorTerrain);
+      assert.equal(options.creativeMetropolis.block,getMetropolisInteriorBlock);
       const [half,pois,terrain]=f.calls.metro[0];
       assert.equal(half,METROPOLIS_CREATIVE_BOUNDS.halfX);
       assert.equal(terrain,getMetropolisCreativeTerrain);

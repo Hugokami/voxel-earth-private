@@ -58,7 +58,8 @@ import {creativeApronCarStepY} from './creative-apron-car-step.js';
 import {createControlTap,isControlCode} from './desktop-cursor.js';
 import {LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,creativePlayBounds,clampPlayAxis,insidePlayBounds,allowPlayChunk} from './creative-expanded-bounds.js';
 import {creativeExpandedConfig} from './creative-expanded-terrain.js';
-import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
+import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain} from './metropolis-creative-apron.js';
+import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './metropolis-building-interiors.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -245,7 +246,8 @@ async function loadImportedPack(url) {
 }
 async function activateCustomWorldPack(mapCfg,{creativeMetropolis=null}={}) {
   roomDetails.reset();
-  const openTerrain=(!mapCfg&&!sandboxSession&&typeof creativeMetropolis?.terrain==='function'&&typeof creativeMetropolis?.block==='function');
+  const openTerrain=(!mapCfg&&!sandboxSession&&!ruralWorld&&!landscape&&
+    typeof creativeMetropolis?.terrain==='function'&&typeof creativeMetropolis?.block==='function');
   if(openTerrain){getTerrainInfo=creativeMetropolis.terrain;computeBlockWithInfo=creativeMetropolis.block;}
   else if(creativeOpenTerrain){getTerrainInfo=creativeTerrain;computeBlockWithInfo=creativeBlock;}
   creativeOpenTerrain=openTerrain;
@@ -5670,7 +5672,7 @@ async function launchCreativeSandbox(mapSpec) {
     await restorePersonalCarAfterTrial();
     const metro=cfg.id==='open_world';
     await activateCustomWorldPack(metro?null:cfg,metro?{creativeMetropolis:{
-      terrain:getMetropolisCreativeTerrain,block:getMetropolisCreativeBlock
+      terrain:getMetropolisInteriorTerrain,block:getMetropolisInteriorBlock
     }}:undefined);
     if(metro)await wuwaMinimap?.bakeMetropolisCreative(
       METROPOLIS_CREATIVE_BOUNDS.halfX,cfg.pois,getMetropolisCreativeTerrain);

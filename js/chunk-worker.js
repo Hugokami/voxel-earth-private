@@ -6,7 +6,8 @@ import { buildChunkGeometry } from './mesher.js';
 import {ruralTerrain,ruralBlock,configureRural,selectRealm} from './rural-world.js';
 import {terrainFor} from './world-presets.js';
 import {creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './creative-expanded-terrain.js';
-import {getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
+import {getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
+import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './metropolis-building-interiors.js';
 
 
 const facings = new Map();
@@ -54,8 +55,10 @@ self.onmessage = (e) => {
     if(rural){configureRural(msg.seed??null,msg.villageGeneration);selectRealm(msg.realm);}
     const landscape=msg.template?terrainFor(msg.template,msg.seed,msg.options):null;
     const metros=msg.creativeOpen===true&&!rural&&!landscape&&!customMapBorder&&!msg.imported;
-    const terrain=rural?ruralTerrain:landscape?.terrain??(metros?getMetropolisCreativeTerrain:getTerrainInfo);
-    const block=rural?ruralBlock:landscape?.block??(metros?getMetropolisCreativeBlock:computeBlockWithInfo);
+    const terrain=rural?ruralTerrain:landscape?.terrain??(metros?getMetropolisInteriorTerrain:getTerrainInfo);
+    const block=rural?ruralBlock:landscape?.block??(metros?getMetropolisInteriorBlock:computeBlockWithInfo);
+    // Select once per column: the great majority of Metro voxels never call
+    // the pilot's room builder, including coastline and all distant chunks.
     const key = `${cx},${cz}`;
     const x0 = cx * CHUNK, z0 = cz * CHUNK;
     const columns = new Map();
@@ -132,10 +135,11 @@ self.onmessage = (e) => {
         for (let lx = 0; lx < CHUNK; lx++) {
           const wx = x0 + lx, wz = z0 + lz;
           const colInfo = columnAt(wx, wz);
+          const columnBlock=metros&&!colInfo.metropolisInterior?getMetropolisCreativeBlock:block;
           const colMaxY = colInfo.inCity ? CITY_HEIGHT : GENERATED_HEIGHT;
           const baseOff = lx + lz * CHUNK;
           for (let y = 0; y < colMaxY; y++) {
-            local[baseOff + y * 256] = block(wx, y, wz, colInfo, columnAt);
+            local[baseOff + y * 256] = columnBlock(wx, y, wz, colInfo, columnAt);
           }
         }
       }
@@ -155,8 +159,8 @@ self.onmessage = (e) => {
       }
       if(customMapBorder||imp)return B.AIR;
       const info=columnAt(x,z),height=info.inCity?CITY_HEIGHT:GENERATED_HEIGHT;
-      const col=new Uint8Array(height);
-      for(let k=0;k<height;k++)col[k]=block(x,k,z,info,columnAt);
+      const col=new Uint8Array(height),columnBlock=metros&&!info.metropolisInterior?getMetropolisCreativeBlock:block;
+      for(let k=0;k<height;k++)col[k]=columnBlock(x,k,z,info,columnAt);
       edges[index]=col;
       return col[y]??B.AIR;
     }
