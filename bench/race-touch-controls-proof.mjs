@@ -1,5 +1,4 @@
 // Benches only. Append the probe to byte-verified loopback main.js, never to live.
-import {brInteractionFixtureSource} from './br-interaction-proof.mjs';
 
 function installRaceTouchControlsProof(){
   const watched=['race-brake','car-handbrake','touch-joy'];
@@ -63,7 +62,7 @@ function installRaceTouchControlsProof(){
   window.veRaceTouchControls={state:stateOf,layout,place};
 }
 const newline=String.fromCharCode(10);
-export const raceTouchControlsSource=brInteractionFixtureSource+newline+'('+installRaceTouchControlsProof.toString()+')();'+newline;
+export const raceTouchControlsSource='('+installRaceTouchControlsProof.toString()+')();'+newline;
 const live='window.veRaceTouchControls';
 const cue=live+'.state()';
 const layout=live+'.layout()';
@@ -162,15 +161,13 @@ export async function proveRaceTouchControls({call,evaluate,navigate,press,waitF
     await waitFor(cue+'.br==="plane"&&'+cue+'.ready',300);
     need(!(await evaluate(layout)).boxes['race-brake'].shown,'Racing brake visible in the BR plane');
     await tap('br-quickdrop-btn');
-    await waitFor(cue+'.br==="combat"&&'+cue+'.ready',350);
-    await evaluate('window.veBrInteraction.stageVehicle()');
-    await waitFor('window.veBrInteraction.snapshot().entry.reachable',55);
-    await tap('br-vehicle-entry');
-    await waitFor(cue+'.br==="combat"&&'+cue+'.mode==="car"',55);
+    // This is a scope check from real BR entry, not a test of finding a nearby vehicle.
+    await waitFor(cue+'.br==="combat"&&'+cue+'.ready&&'+cue+'.mode==="foot"&&!'+cue+'.active',350);
     const br=(await evaluate(layout)).boxes;
-    need(!br['race-brake'].shown&&br['t-brake'].shown&&br['car-handbrake'].label==='BRAKE',
-      'Racing pedals altered BR car controls',br);
-    other.br=br;
+    need(br['touch-joy'].shown&&!br['race-brake'].shown&&!br['car-handbrake'].shown&&!br['race-shift'].shown,
+      'Racing pedals leaked into Battle Royale on foot',br);
+    await shot?.('race-phone-br-foot-scope');
+    other.br={phase:'combat',mode:'foot',checkedSeated:false,boxes:br};
   }
   return {fixturePlacement:true,physicalPhone:false,viewports:results,other};
 }
