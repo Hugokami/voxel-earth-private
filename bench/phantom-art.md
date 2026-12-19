@@ -1,30 +1,26 @@
-# Phantom car art
+# Phantom, smooth Tevy revision
 
-The game-ready model is assets/models/car_phantom.glb. The body, canopy,
-split rear fins, violet strips and all materials were authored for Voxel
-Earth. The four curved smoke-glass panes use standard glTF alpha blending
-with independent sort centers and no transmission pass. The dash and bucket
-seats are real meshes. There are no external textures or required glTF
-extensions. Nose −Z,
-up +Y, wheel spin axis X. Use model length 4.9 and yaw offset 0. The four
-independent pivots are WheelFrontL, WheelFrontR, WheelRearL and WheelRearR.
+The shipped asset is assets/models/car_phantom.glb. It adapts the
+[author-published Tevy Mid-Engine Supercar](https://tevy.dev/models/supercar),
+[pinned v2 LOD1 GLB](https://tevy.dev/models/supercar/v2/lod1.glb), explicitly
+dedicated under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The original SHA-256 is
+7c43eb11cbd921c9c23b6767c0b0d94f7084dff76680479bec94c7cb0bde5dd9.
 
-## Wheel source
+Tevy's unbranded body, cockpit, glazing, exhausts, lamps and wheel geometry are
+preserved. This adaptation changes the finish to ghost-blue satin with subdued
+violet details, retints the cockpit, replaces transmission with standard alpha
+blend, and uses texture-free materials rather than Tevy's KTX2 maps. It retains
+the original 44,632 triangles and authored panel normals (quantized for disk
+size), batches 101 source primitives down to 29 draws, and grounds the four
+independent wheel pivots. The nose faces -Z, up is +Y, wheel spin is X. Use 4.9
+m and yaw offset 0 with the normal Garage/road model loader.
 
-The tire/rim geometry is by **Quaternius**, from OBJ/SportsCar2.obj (object
-SportsCar2_FrontLeftWheel_Cylinder.017) in the
-[official Cars Pack](https://quaternius.com/packs/cars.html). The official
-[download folder](https://drive.google.com/drive/folders/1fKlbDry77iY8KlEoxzUxIAZQL_XhzWlA)
-includes a License.txt identifying the pack as
-[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
-The original OBJ SHA-256 is
-57dcbb4807ae0bb673b0cb122022b1f2818d0351a7b420365a969d0f0cd28b96.
-The [Poly Pizza bundle listing](https://poly.pizza/bundle/Cars-Bundle-FE5IWe6OMk)
-also identifies Quaternius and CC0. This build uses the official OBJ, not
-the Poly Pizza conversions.
+Rebuild with **node bench/build-phantom-tevy.mjs path/to/tevy-lod1.glb**.
+No package download or Blender is needed: it uses the game's bundled glTF
+and Meshopt decoders to read the pinned Tevy file. The exported asset needs
+neither Meshopt nor KTX2, only the loader's standard mesh quantization support.
 
-The extracted CC0 wheel subset is in bench/phantom-wheel-cc0.json.
-To rebuild offline, run: **node bench/build-phantom.mjs**. To regenerate
-the donor subset from the original pack, run:
-**node bench/extract-phantom-wheel.mjs path/to/SportsCar2.obj** first.
-Neither command needs Blender or network access.
+The earlier hand-shaped Quaternius-wheel version remains on the prior
+Phantom art branch. The older bench/build-phantom.mjs and wheel source are
+for that archived version only, not this replacement.
