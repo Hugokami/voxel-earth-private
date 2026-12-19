@@ -1,3 +1,4 @@
+import {createCreativeBlastFx} from './creative-blast-fx.js';
 import {furnish} from './room-details.js';
 import {ProfileGeometry,Extrusion} from './profile-geometry.js';
 import {destination,unlocked} from './realms.js';
@@ -428,6 +429,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 wrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+const creativeBlastFx=createCreativeBlastFx(scene);
 const roomDetails=furnish(scene,(x,y,z)=>{
   // Never let the procedural dresser fit a second swinging gate in this shaft.
   if(towerDoorRange(x,z)&&creativeTowerLift?.isDoorwayVoxel(x,y,z))return B.STEEL;
@@ -2162,11 +2164,18 @@ function tickFuses(dt) {
   }
   if (targets.length) blastTNT(targets);
 }
+function showCreativeBlast(x,y,z,radius){
+  if(state.gameMode==='creative'&&!ruralWorld&&(creativeSandbox?.active||savedWorldPlaying())&&
+    !brMatch?.active&&!racingCtrl?.active&&!carArena?.active){
+    creativeBlastFx.show(x,y,z,radius,{reduced:preferences.reduced,low:qualityLevel===0});
+  }
+}
 function blastTNT(targets) {
   if (placedTNTs.size === 0) return;
   const changes = new Map(); audio.playExplosion();
   for (const k of targets) {
     const [tx, ty, tz] = k.split(',').map(Number);
+    showCreativeBlast(tx+.5,ty+.5,tz+.5,3.2);
     for (let dy = -3; dy <= 3; dy++)
       for (let dz = -3; dz <= 3; dz++)
         for (let dx = -3; dx <= 3; dx++)
@@ -3208,6 +3217,7 @@ function triggerPlayerHit(kx, kz, label, explicitDamage) {
 
 function explodeAt(cx, cy, cz, radius = 3.4, mobDmg = 90) {
   audio.playExplosion();
+  showCreativeBlast(cx+.5,cy+.5,cz+.5,radius);
   const edits = [];
   const rCeil = Math.ceil(radius), rSq = radius * radius;
   for (let dy = -rCeil; dy <= rCeil; dy++) {
@@ -7108,6 +7118,7 @@ function animate() {
   else for(const m of plazaMobs)m.visible=false;
   if(activeCustomMap){bayLife.visible=false;buoy.visible=false;}
   tickFuses(dt);
+  if(state.gameMode==='creative')creativeBlastFx.tick(dt);else creativeBlastFx.reset();
   if(standardEarth&&!brMatch?.active&&!racingCtrl?.active)updateBayLife(t);
   waterUniforms.uTime.value = t;
   if (state.bumpCd > 0) state.bumpCd -= dt;
