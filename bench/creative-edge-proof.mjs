@@ -12,10 +12,11 @@ function installCreativeEdges(){
     cedar:{axis:'x',sign:-1,start:438.5,cross:9.5,yaw:Math.PI/2,plot:[-570.5,-19.5,25],route:[-570.5,.5,25],out:[-635.5,.5]}
   };
   const road=[B.ASPHALT,B.ROAD_YELLOW,B.ROAD_WHITE,B.BIKE_LANE];
-  const current=()=>state.gameMode==='creative'&&state.started&&!state.loading&&creativeSandbox?.active&&
-    !activeCustomMap&&!brMatch?.active&&!racingCtrl?.active&&!carArena?.active;
+  const creative=()=>state.gameMode==='creative'&&state.started&&!state.loading&&creativeSandbox?.active&&
+    !brMatch?.active&&!racingCtrl?.active&&!carArena?.active;
+  const current=()=>creative()&&!activeCustomMap;
   function sample(x,z,ref=25){
-    const floor=getFloorUnder(x,z,ref),under=getBlock(x,floor-1,z),edge=WATER_Y;
+    const floor=getFloorUnder(x,z,ref),under=getBlock(x,floor-1,z),edge=activeCustomMap?.waterY??WATER_Y;
     const chunks=loadedChunks.get(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK));
     const solidBelow=(a,b)=>{
       const f=getFloorUnder(x+a,z+b,floor);
@@ -29,7 +30,7 @@ function installCreativeEdges(){
   }
   function stateOf(){
     const c=vehicles.car;
-    return {metro:!!current(),started:state.started&&!state.loading,mode:state.mode,id:c.spec.id,
+    return {metro:!!current(),creative:!!creative(),map:activeCustomMap?.id??null,apron:!!activeCreativeApron,started:state.started&&!state.loading,mode:state.mode,id:c.spec.id,
       visible:c.mesh.visible,alive:!c.destroyed,x:c.pos.x,y:c.pos.y,z:c.pos.z,speed:c.speed,hp:c.hp,
       trial:typeof liveCreativeTrial==='function'&&!!liveCreativeTrial()};
   }
@@ -49,10 +50,31 @@ function installCreativeEdges(){
     const {plot,route,out}=paths[id];
     return {plot:sample(...plot),route:sample(...route),outside:sample(...out),expectedPlotY:plot[2],expectedRoadY:route[2]};
   }
-  window.veCreativeEdgeProof={state:stateOf,place,detail,sample};
+  function packedPorts(){
+    if(!creative()||!activeCustomMap||!activeCreativeApron)return [];
+    const a=activeCreativeApron;
+    return a.edges.flatMap((edge,i)=>{
+      if(edge.port<0)return [];
+      const axis=i<2?'x':'z',sign=i%2===0?-1:1,half=i<2?a.baseHalfX:a.baseHalfZ,cross=edge.port-(i<2?a.baseHalfZ:a.baseHalfX)+.5;
+      return [{side:i,axis,sign,half,cross,y:edge.top[edge.port],id:a.id}];
+    });
+  }
+  function placePacked(side){
+    const path=packedPorts().find(p=>p.side===side);
+    if(!path||state.mode!=='car')throw Error('Expected active packed Creative on a real road gateway');
+    const {axis,sign,half,cross,y}=path;
+    const along=sign*(half-2.15),x=axis==='x'?along:cross,z=axis==='z'?along:cross;
+    const support=sample(x,z,y);
+    if(!support.supported)throw Error('Authored packed gateway lacks a floor '+JSON.stringify({path,support}));
+    releaseControls();const c=vehicles.car;
+    c.pos.set(x,support.floor+.025,z);c.speed=c.steer=c.airVy=0;
+    c.yaw=c.travelYaw=axis==='x'?-sign*Math.PI/2:sign>0?Math.PI:0;
+    state.orbitYaw=c.yaw;state.camFirstPerson=false;return path;
+  }
+  window.veCreativeEdgeProof={state:stateOf,place,detail,sample,packedPorts,placePacked};
 }
 export const creativeEdgeProofSource='\n('+installCreativeEdges.toString()+')();\n';
-export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified}){
+export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified,navigate,packed=false}){
   check(verified===true&&/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base??''),'Only exact disposable loopback is supported',base);
   const point=sel=>'(()=>{const n='+q(sel)+';if(!n)return null;const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;'+
     'return n.contains(document.elementFromPoint(x,y))&&!n.disabled?{x,y,h:r.height}:null;})()';
@@ -67,11 +89,52 @@ export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,
     else for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
   }
   await waitFor('typeof '+probe+'?.state==="function"');
+  if(packed)return provePacked();
   await tap('#btn-start-creative');await tap('#creative-map-open_world');
   await waitFor(s+'.metro&&'+s+'.started&&'+s+'.mode==="foot"',350);
   await tap('#sandbox-toggle-btn');await tap('[data-sbtab="vehicles"]');
   await tap('#sandbox-dock-body [data-vehicle-id="porsche911"]');
   await waitFor(s+'.metro&&'+s+'.mode==="car"&&'+s+'.trial',180);
+  async function hold(){
+    if(touch){
+      const joy=await evaluate(point('#touch-joy'));
+      check(joy,'Creative steering not hit-testable');
+      const p={id:1,x:joy.x,y:joy.y};
+      await te('touchStart',[p]);await te('touchMove',[{...p,y:p.y-joy.h*.27}]);
+    }else await key('rawKeyDown');
+  }
+  async function release(){
+    if(touch)await te('touchEnd',[]);
+    else await key('keyUp');
+  }
+  async function provePacked(){
+    const tested=[];
+    for(const [map,count] of [['oldvale',3],['cheminecraft',4],['mountain_offroad',4]]){
+      await tap('#btn-start-creative');await tap('#creative-map-'+map);
+      await waitFor(s+'.creative&&'+s+'.apron&&'+s+'.map==='+JSON.stringify(map)+'&&'+s+'.mode==="foot"',350);
+      const paths=await evaluate(probe+'.packedPorts()');
+      check(paths.length===count,'Unexpected count of valid packed gateways',{map,paths});
+      await tap('#sandbox-toggle-btn');await tap('[data-sbtab="vehicles"]');
+      await tap('#sandbox-dock-body [data-vehicle-id="porsche911"]');
+      await waitFor(s+'.mode==="car"&&'+s+'.trial',180);
+      for(const gate of paths){
+        const start=await evaluate(probe+'.placePacked('+gate.side+')'),before=await evaluate(s);
+        const edge='+('+start.sign+')*'+s+'.'+start.axis;
+        await hold();
+        try{await waitFor(edge+'>='+String(start.half+4),70);}
+        finally{await release();}
+        const landed=await evaluate(s),sample=probe+'.sample('+landed.x+','+landed.z+','+landed.y+')';
+        await waitFor(sample+'.chunk&&'+sample+'.mesh',120);
+        const t=await evaluate(sample);
+        check(t.supported&&Math.abs(landed.y-t.floor)<.8&&landed.alive&&landed.hp===before.hp&&landed.map===map,
+          'Creative car failed a packed gateway crossing',{gate,before,landed,t});
+        tested.push({map,side:gate.side,distance:gate.sign*(landed[gate.axis]-before[gate.axis]),terrain:t});
+        await shot?.('creative-packed-'+map+'-'+gate.side);
+      }
+      await navigate();
+    }
+    return {touch:!!touch,tested,fixture:'Only initial car placement near actual gateway; trusted movement crosses the real packed seam.'};
+  }
   const records=[];
   for(const id of ['windward','sunbreak','glasswater','cedar']){
     const before=await evaluate(probe+'.place('+JSON.stringify(id)+',"join")'),old=await evaluate(s);

@@ -437,7 +437,7 @@ try{
     }else if(metropolisRailProof){
       result={folder,...await proveMetropolisRail({call,evaluate,waitFor,wait,shot,touch,base,verified:true})};
     }else if(creativeEdgeProof){
-      result={folder,...await proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified:true})};
+      result={folder,...await proveCreativeEdges({call,evaluate,waitFor,wait,navigate,shot,touch,base,verified:true,packed:process.env.VOXEL_CREATIVE_EDGE_PACKED==='1'})};
     }else if(creativeWaterProof){
       result={folder,...await proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true,phantomLayout:process.env.VOXEL_CREATIVE_WATER_PHANTOM==='1'})};
     }else if(creativeTestDriveProof){
