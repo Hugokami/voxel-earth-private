@@ -377,7 +377,7 @@ body.mode-race #race-countdown{font:italic 800 clamp(48px,12vh,104px) BarlowRace
 :is(#career,#garage-modal) [data-credit-kind="cosmetics"]{--credit-glyph:url(assets/icons/wallet-cosmetics.svg)}
 :is(#career,#garage-modal) [data-credit-kind="kit"]{--credit-glyph:url(assets/icons/wallet-kit.svg)}
 #garage-modal #gar-order[data-credit-kind="kit"]{--credit-glyph:url(assets/icons/wallet-kit.svg)}
-:is(#career,#garage-modal) [data-credit-kind]::before,#garage-modal :is(#gar-buy,#gar-order)::before{content:"";display:inline-block;width:1.13em;height:1.13em;margin-inline-end:.38em;vertical-align:-.16em;background:currentColor;-webkit-mask:var(--credit-glyph,linear-gradient(transparent,transparent)) center/contain no-repeat;mask:var(--credit-glyph,linear-gradient(transparent,transparent)) center/contain no-repeat}
+:is(#career,#garage-modal) [data-credit-kind]::before,#garage-modal :is(#gar-buy,#gar-order)::before{content:"";display:inline-block;width:1.13em;height:1.13em;margin-inline-end:.38em;vertical-align:-.16em;background:#ffd792;-webkit-mask:var(--credit-glyph,linear-gradient(transparent,transparent)) center/contain no-repeat;mask:var(--credit-glyph,linear-gradient(transparent,transparent)) center/contain no-repeat}
 #garage-modal .gar-hud{overflow-y:auto;min-height:0}
 #garage-modal #gar-shop:not(:empty){display:grid;gap:6px;min-width:0;border:1px solid #645238;border-radius:9px;padding:8px;background:linear-gradient(120deg,#27251afa 8%,#192533ed 51%,#162434a8),var(--wallet-banner,none) right 66%/cover no-repeat,#192333;color:#dbe6f2;font:600 12px/1.4 var(--hud-face);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #garage-modal #gar-shop :is(.wallet-amount,.garage-edition){font-variant-numeric:tabular-nums;color:#ffdb91}

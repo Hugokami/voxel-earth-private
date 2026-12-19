@@ -252,6 +252,7 @@ export function installCareer(){
       const card=document.createElement('div'), name=document.createElement('strong'), detail=document.createElement('span');
       const b=document.createElement('button');b.type='button';b.dataset.walletItem=id;b.id='wallet-item-'+id;
       name.textContent=item.name;detail.textContent=item.detail;
+      name.dataset.creditKind=item.slot==='courier'?'kit':item.slot==='trail'?'cosmetics':'fleet';
       b.textContent=equipped?'Remove':owned?'Equip':formatCredits(price);
       b.setAttribute('aria-label',item.name+': '+(equipped?'Remove':owned?'Equip':'Unlock for '+formatCredits(price)));
       lockButton(b,price>data.credits);

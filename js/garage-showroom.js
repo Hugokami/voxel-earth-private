@@ -45,6 +45,8 @@ export function createGarageShowroom({
   const garageCars=carFleet.map((spec,baseIndex)=>({...spec,baseIndex}));
   const concept=garageCars.find(spec=>spec.id==='conceptx');
   if(concept)garageCars.push({...concept,id:'eclipse',name:vehicleCatalog.eclipse.name});
+  const fleetTab=document.getElementById('gar-tab-car');
+  if(fleetTab)fleetTab.textContent='SUPERCARS ('+garageCars.length+')';
   let activeCarIdx=Math.max(0,garageCars.findIndex(x=>x.id===saved.vehicleSelected));
   let activePlaneIdx=Math.max(0,planeFleet.findIndex(x=>x.id===saved.fleet?.plane));
   let previewId,paidActionUnlock=0;

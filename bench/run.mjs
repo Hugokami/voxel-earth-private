@@ -82,7 +82,7 @@ const server=createServer((req,res)=>{
   let path=req.url.split('?')[0];
   if(path==='/')path='/index.html';
   if(!files.has(path)){res.writeHead(404);res.end();return;}
-  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.woff2':'font/woff2','.png':'image/png','.wasm':'application/wasm'};
+  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.wasm':'application/wasm'};
   res.setHeader('Content-Type',mime[extname(path)]||'application/octet-stream');
   if(route==='clean'||route==='neighborhood'){
     const bytes=read(path);
