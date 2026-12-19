@@ -1,3 +1,4 @@
+import {newEconomyReceipt,matchCredits,formatCredits} from './economy-rules.js';
 import {ProfileGeometry,Extrusion} from './profile-geometry.js';
 import {projectedSample,shiftLane,earnShift,fireShift,shiftAvailable,SHIFT_MAX,SHIFT_SECONDS,SHIFT_TOP_SPEED} from './track-rewards.js';
 import {circuitPoints} from './circuit-bed.js';
@@ -93,6 +94,7 @@ export function createRacingController({
   const prepareRivals=(track,format)=>setupRace(track,format).grid>1?rivalFleet.prepare():Promise.resolve();
   let active = false;
   let rules='classic',signature=null,driveSpec=null,chassis=null;
+  let raceReceipt=null;
   let track = RACE_TRACKS[0];
   let statePhase = 'idle'; // 'countdown' | 'racing' | 'finished'
   let countdown = 3.5;
@@ -437,6 +439,7 @@ export function createRacingController({
     chassis=isCinderTrack(track)?createCinderChassis():null;
     trackIndex=trackIdx;
     event=setupRace(track,format);
+    raceReceipt=newEconomyReceipt();
     signature=selectedRules==='signature'&&supportsSignatureRacing(format)?createSignatureState(track.id,playerCar.spec.id):null;
     rules=signature?'signature':'classic';
     driveSpec=signature?signatureDriveSpec(playerCar.spec):null;
@@ -694,11 +697,11 @@ export function createRacingController({
     courseFx?.update({readabilityZone:true});
     releaseControls?.();
     if (document.pointerLockElement) document.exitPointerLock();
-    const rewardTable = [250, 150, 100, 75, 60, 50, 40, 30];
+
     const format=event.format;
     if(format==='Drift King'&&event.drift<900)failed=true;
     if(event.solo)playerPlace=failed?0:1;
-    const prize=failed?0:event.solo?100:rewardTable[playerPlace-1];
+
     let info=track.name;
     if(chassis?.recovered)info+=' · '+chassis.recovered+(chassis.recovered===1?' recovery':' recoveries');
     if(signature?.uses)info+=' · '+signature.uses+(signature.uses===1?' ability':' abilities');
@@ -723,8 +726,11 @@ export function createRacingController({
       if(!write('ve_cup',result))info+=' · Save unavailable';
     }
     audio.playNoteBlock?.(failed?2:19);
-    const reward=failed?'+0 CR':awardCredits?.(prize,{mode:'race',car:playerCar.name,rank:playerPlace,track:track.name,discipline:careerRaceDiscipline(format,comparisonRules()),time:elapsed,
-      complete:chassis?.clean!==false,recordRevision:chassis?track.mechanicsRevision:null,cup});
+    const settlement={mode:'race',receipt:raceReceipt,finished:!failed,solo:event.solo,car:playerCar.name,rank:playerPlace,
+      track:track.name,discipline:careerRaceDiscipline(format,comparisonRules()),time:elapsed,
+      complete:chassis?.clean!==false,recordRevision:chassis?track.mechanicsRevision:null,cup};
+    const prize=matchCredits(settlement);
+    const reward=prize?awardCredits?.(prize,settlement):'+0 CR';
     const modal = document.getElementById('race-result-modal');
     if (modal) {
       document.getElementById('race-res-title').textContent=(signature?'Signature ':'')+format+(failed?' · Unfinished':cup?' · Champion':' · Finish');
@@ -732,7 +738,7 @@ export function createRacingController({
       document.getElementById('race-res-track').textContent = info;
       document.getElementById('race-res-time').textContent = `${elapsed.toFixed(2)}s`;
       document.getElementById('race-res-best').textContent = Number.isFinite(bestLap) ? `${bestLap.toFixed(2)}s` : '—';
-      document.getElementById('race-res-credits').textContent = reward??`+${prize} CR`;
+      document.getElementById('race-res-credits').textContent = reward??('+'+formatCredits(prize));
       const coach=document.getElementById('race-sector-coach');
       if(coach){
         coach.hidden=failed||!lapKey;
