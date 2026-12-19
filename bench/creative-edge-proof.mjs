@@ -74,7 +74,7 @@ function installCreativeEdges(){
   window.veCreativeEdgeProof={state:stateOf,place,detail,sample,packedPorts,placePacked};
 }
 export const creativeEdgeProofSource='\n('+installCreativeEdges.toString()+')();\n';
-export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified,navigate,packed=false}){
+export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,base,verified,navigate,packed=false,packedFocus=null}){
   check(verified===true&&/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base??''),'Only exact disposable loopback is supported',base);
   const point=sel=>'(()=>{const n='+q(sel)+';if(!n)return null;const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;'+
     'return n.contains(document.elementFromPoint(x,y))&&!n.disabled?{x,y,h:r.height}:null;})()';
@@ -109,7 +109,11 @@ export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,
   }
   async function provePacked(){
     const tested=[];
-    for(const [map,count] of [['oldvale',3],['cheminecraft',4],['mountain_offroad',4]]){
+    const maps=[['oldvale',3],['cheminecraft',4],['mountain_offroad',4]];
+    const focus=packedFocus?.match(/^(oldvale|cheminecraft|mountain_offroad):([0-3](?:,[0-3])*)$/);
+    check(!packedFocus||focus,'Invalid packed focus (expected map:0,1)',packedFocus);
+    for(const [map,count] of maps){
+      if(focus&&map!==focus[1])continue;
       await tap('#btn-start-creative');await tap('#creative-map-'+map);
       await waitFor(s+'.creative&&'+s+'.apron&&'+s+'.map==='+JSON.stringify(map)+'&&'+s+'.mode==="foot"',350);
       const paths=await evaluate(probe+'.packedPorts()');
@@ -117,11 +121,14 @@ export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,
       await tap('#sandbox-toggle-btn');await tap('[data-sbtab="vehicles"]');
       await tap('#sandbox-dock-body [data-vehicle-id="porsche911"]');
       await waitFor(s+'.mode==="car"&&'+s+'.trial',180);
-      for(const gate of paths){
+      const selected=focus?paths.filter(g=>focus[2].split(',').includes(String(g.side))):paths;
+      check(!focus||selected.length===new Set(focus[2].split(',')).size,'Requested packed side is not a real car gateway',{map,paths,focus});
+      for(const gate of selected){
         const start=await evaluate(probe+'.placePacked('+gate.side+')'),before=await evaluate(s);
         const edge='+('+start.sign+')*'+s+'.'+start.axis;
         await hold();
         try{await waitFor(edge+'>='+String(start.half+4),70);}
+        catch(e){throw Error(e.message+'; '+JSON.stringify({gate,before,last:await evaluate(s)}));}
         finally{await release();}
         const landed=await evaluate(s),sample=probe+'.sample('+landed.x+','+landed.z+','+landed.y+')';
         await waitFor(sample+'.chunk&&'+sample+'.mesh',120);
@@ -138,7 +145,7 @@ export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,
   const records=[];
   for(const id of ['windward','sunbreak','glasswater','cedar']){
     const before=await evaluate(probe+'.place('+JSON.stringify(id)+',"join")'),old=await evaluate(s);
-    const target=id==='cedar'?449:450;
+    const target=id==='sunbreak'?450:id==='cedar'?470:482;
     try{
       if(touch){
         const joy=await evaluate(point('#touch-joy'));
@@ -146,13 +153,14 @@ export async function proveCreativeEdges({call,evaluate,waitFor,wait,shot,touch,
         const p={id:1,x:joy.x,y:joy.y};
         await te('touchStart',[p]);await te('touchMove',[{...p,y:p.y-joy.h*.27}]);
       }else await key('rawKeyDown');
-      await waitFor(before.sign+'*'+s+'.'+before.axis+'>='+target,70);
-    }finally{
+      await waitFor(before.sign+'*'+s+'.'+before.axis+'>='+target,85);
+    }catch(e){throw Error(e.message+'; '+JSON.stringify({id,before,last:await evaluate(s)}));}
+    finally{
       if(touch)await te('touchEnd',[]);
       else await key('keyUp');
     }
     const after=await evaluate(s),terrain=await evaluate(probe+'.sample('+after.x+','+after.z+','+after.y+')');
-    check(terrain.road&&terrain.supported&&Math.abs(terrain.floor-after.y)<.85&&after.alive&&after.hp===old.hp&&after.id===old.id,
+    check(terrain.road&&terrain.supported&&(id==='sunbreak'||terrain.floor>before.floor)&&Math.abs(terrain.floor-after.y)<.85&&after.alive&&after.hp===old.hp&&after.id===old.id,
       'Actual traversal hit a gap, collision issue, or changed the Creative car',{before,after,terrain});
     await evaluate(probe+'.place('+JSON.stringify(id)+',"district")');
     const detail=probe+'.detail('+JSON.stringify(id)+')';
