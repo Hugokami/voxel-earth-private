@@ -171,7 +171,7 @@ self.onmessage = (e) => {
       return col[y]??B.AIR;
     }
     const metroFaces=metros?metroInteriorFaceStyle(cx,cz):null;
-    const geo = buildChunkGeometry(cx, cz, local, chunkHeight, edge, lodFar, Boolean(lodCoarse), facings,msg.region,msg.border,msg.brFacade,metroFaces);
+    const geo = buildChunkGeometry(cx, cz, local, chunkHeight, edge, lodFar, Boolean(lodCoarse), facings,msg.region,msg.border,msg.brFacade,metroFaces,Boolean(msg.brFacade));
     if(metroFaces&&msg.compactMetroSurface===true)compactMetroSurface(geo);
     const transfers = [
       local.buffer, geo.pos.buffer, geo.norm.buffer, geo.uv.buffer, geo.surface.buffer, geo.ind.buffer,

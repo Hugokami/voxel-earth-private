@@ -827,6 +827,9 @@ totalEmissiveRadiance += diffuseColor.rgb * (vNightWin * uNightGlow * 1.15);`
 const voxelMat = new THREE.MeshStandardMaterial({ map: atlasMap, roughness: 0.88, metalness: 0.04, vertexColors: true });
 applyGreedyAtlasShader(voxelMat, true);
 const paneMat=new THREE.MeshStandardMaterial({color:0x73b0d1,transparent:true,opacity:.54,metalness:.55,roughness:.14,side:THREE.DoubleSide,depthWrite:false});
+// A neutral lightly tinted sheet leaves the actual room lit and visible.
+// It is one draw per pane chunk, not a second glass or transmission pass.
+const brPaneMat=new THREE.MeshBasicMaterial({color:0x94aeb0,transparent:true,opacity:.27,side:THREE.DoubleSide,depthWrite:false,forceSinglePass:true});
 const lampMat = new THREE.MeshStandardMaterial({ map: atlasMap, emissive: new THREE.Color(0xffffff), emissiveMap: atlasMap, emissiveIntensity: 1.35, roughness: 0.35 });
 applyGreedyAtlasShader(lampMat, false);
 
@@ -1001,7 +1004,8 @@ function applyBuiltChunk(cx, cz, local, g, lodFar = false, lodCoarse = false) {
     const geo = chunkGeometry(g.paneBounds);
     geo.setAttribute('position', new THREE.BufferAttribute(g.panes, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(g.paneNormals, 3));
-    paneMesh = new THREE.Mesh(geo, paneMat);
+    paneMesh = new THREE.Mesh(geo, activeCustomMap?.brFacade?brPaneMat:paneMat);
+    if(activeCustomMap?.brFacade)paneMesh.name='Battle Royale window glass';
     paneMesh.matrixAutoUpdate = false; paneMesh.updateMatrix();
     scene.add(paneMesh);
   }
@@ -1094,7 +1098,7 @@ function buildChunkNow(cx, cz, lodFar = false, lodCoarse = false) {
     return apron?creativeApronVoxel(apron,y):B.AIR;
   }
   const g = buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar, lodCoarse, pistonFacings,activeCustomMap?.id,contourBorder(cx,cz,readContour),brFacadeDetail(),
-    creativeOpenTerrain?metroInteriorFaceStyle(cx,cz):null);
+    creativeOpenTerrain?metroInteriorFaceStyle(cx,cz):null,Boolean(activeCustomMap?.brFacade));
   applyBuiltChunk(cx, cz, local, g, lodFar, lodCoarse);
 }
 

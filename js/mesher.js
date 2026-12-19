@@ -2,6 +2,7 @@ import { PISTON_DIRS, CHUNK, H, B, TILE, PAD, CELL, ATLAS_COLS, ATLAS_ROWS, getB
 
 import {architecture,buildingMaterial} from './architecture.js';
 import {HOUSE_FROST_KIND} from './meridian-house-finish.js';
+import {brClearGlazing} from './br-clear-glass.js';
 import {landscape,colours,landTag} from './landscape-mesh.js';
 const SHADES = [1.00, 0.58, 0.84, 0.76, 0.88, 0.72];
 const DIRS = [
@@ -33,7 +34,7 @@ const glowing = Uint8Array.from({length:256}, (_,id) =>
   id === B.REDSTONE_DUST_ON || id === B.REDSTONE_TORCH || id === B.REDSTONE_BLOCK ||
   id === B.REDSTONE_LAMP_ON || id === B.REPEATER_ON || id === B.OBSERVER_ON);
 
-export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar = false, lodCoarse = false, facings = new Map(), region='', border=null, brFacade=false, flatInteriorFace=null) {
+export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar = false, lodCoarse = false, facings = new Map(), region='', border=null, brFacade=false, flatInteriorFace=null, brClearPanes=false) {
   const x0 = cx * CHUNK, z0 = cz * CHUNK;
   const atlasW = CELL * ATLAS_COLS, atlasH = CELL * ATLAS_ROWS;
 
@@ -99,6 +100,14 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
   while (last >= 0 && local[last] === B.AIR) last--;
   chunkHeight = Math.ceil((last + 1) / 256);
 
+  // Only audited BR apertures change render classification. A disposable
+  // meshing view keeps the worker/resident collision bytes exactly intact.
+  const clearGlazing=brClearPanes&&!lodFar&&!lodCoarse?brClearGlazing(cx,cz,region,getLoc):null;
+  if(clearGlazing){
+    local=new Uint8Array(local);
+    for(const index of clearGlazing.keys())local[index]=B.GLASS;
+  }
+
   // Glass panes pass (non-greedy thin panes, skipped on coarse horizon LOD)
   if (!lodCoarse) {
     for (let y = 0; y < chunkHeight; y++) {
@@ -108,8 +117,9 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
         for (let lx = 0; lx < CHUNK; lx++) {
           if (local[rowOff + lx] !== B.GLASS) continue;
           const wx = x0 + lx, wz = z0 + lz;
-          const alongX = (lx > 0 ? local[rowOff + lx - 1] : getLoc(lx - 1, y, lz)) !== B.AIR ||
-                         (lx < 15 ? local[rowOff + lx + 1] : getLoc(lx + 1, y, lz)) !== B.AIR;
+          const alongX = clearGlazing?.get(rowOff+lx) ??
+            ((lx > 0 ? local[rowOff + lx - 1] : getLoc(lx - 1, y, lz)) !== B.AIR ||
+             (lx < 15 ? local[rowOff + lx + 1] : getLoc(lx + 1, y, lz)) !== B.AIR);
           for (let vertex=0; vertex<6; vertex++) paneNormals.push(alongX ? 0 : -1, 0, alongX ? 1 : 0);
           if (alongX) {
             panes.push(wx, y, wz + 0.5, wx + 1, y, wz + 0.5, wx + 1, y + 1, wz + 0.5, wx, y, wz + 0.5, wx + 1, y + 1, wz + 0.5, wx, y + 1, wz + 0.5);
@@ -195,7 +205,7 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
         for (let lx = 0; lx < CHUNK; lx++) {
           const id = local[rowOff + lx];
           // Draw window reveals and trim as part of the chunk, never separate scene nodes.
-          if(!lodFar && id===B.GLASS){
+          if(!lodFar && id===B.GLASS&&!clearGlazing?.has(rowOff+lx)){
             const x=x0+lx,z=z0+lz,old=region==='oldvale';
             const ex=getLoc(lx+1,y,lz),west=getLoc(lx-1,y,lz);
             const along=ex!==B.AIR||west!==B.AIR;
