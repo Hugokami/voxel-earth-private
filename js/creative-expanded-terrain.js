@@ -94,6 +94,18 @@ export function creativeApronContains(apron,x,z){
     (x< -apron.baseHalfX||x>=apron.baseHalfX||z< -apron.baseHalfZ||z>=apron.baseHalfZ);
 }
 
+// The leading axle can touch a one-block rise before the car's centre reaches
+// the seam. Allow a small packed-side approach only at surveyed road ports.
+export function creativeApronCarStepArea(apron,x,z){
+  if(!apron?.edges||!Number.isFinite(x)||!Number.isFinite(z))return false;
+  if(creativeApronContains(apron,x,z))return true;
+  const {baseHalfX:hx,baseHalfZ:hz,edges}=apron;
+  const lane=(edge,distance,cross)=>edge.port>=0&&distance>=0&&distance<=5&&
+    Math.abs(cross-edge.port-.5)<=5;
+  return lane(edges[0],x+hx,z+hz)||lane(edges[1],hx-x,z+hz)||
+    lane(edges[2],z+hz,x+hx)||lane(edges[3],hz-z,x+hx);
+}
+
 export function creativeApronColumn(a,x,z){
   x=Math.floor(x);z=Math.floor(z);
   if(!creativeApronContains(a,x,z))return null;

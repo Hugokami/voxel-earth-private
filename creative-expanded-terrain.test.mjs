@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {BR_MAPS,RACING_WORLD} from './js/custom-maps.js';
 import {B} from './js/world.js';
-import {CREATIVE_APRON_WIDTH,creativeExpandedConfig,createCreativeApron,creativeApronContains,
+import {CREATIVE_APRON_WIDTH,creativeExpandedConfig,createCreativeApron,creativeApronContains,creativeApronCarStepArea,
   creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './js/creative-expanded-terrain.js';
 
 const read=path=>readFileSync(new URL(path,import.meta.url));
@@ -48,13 +48,18 @@ for(const map of [...BR_MAPS,RACING_WORLD])test(map.id+' dimension, dry connecti
       const [x,z]=outside(a,side,0,d);assert.ok(creativeApronContains(a,x,z));
     }
     const [x,z]=outside(a,side,0,65);assert.equal(creativeApronColumn(a,x,z),null);
+    assert.equal(creativeApronCarStepArea(a,x,z),false);
     const edge=a.edges[side];
     if(map.id==='oldvale'&&side===3){
       assert.equal(edge.port,-1,'do not paint a road into Oldvale’s uncut coastal cliffs');
+      assert.equal(creativeApronCarStepArea(a,265,a.baseHalfZ-2),false);
       continue;
     }
     assert.ok(edge.port>=0);
     const t=edge.port-(side<2?a.baseHalfZ:a.baseHalfX),height=edge.top[edge.port];
+    const near=outside(a,side,t+.5,-2),deep=outside(a,side,t+.5,-8);
+    assert.ok(creativeApronCarStepArea(a,...near),'short packed approach before crossing');
+    assert.equal(creativeApronCarStepArea(a,...deep),false,'legacy interior stays outside the step gate');
     for(let d=1;d<=CREATIVE_APRON_WIDTH;d++){
       const [x,z]=outside(a,side,t,d),column=creativeApronColumn(a,x,z);
       assert.equal(column.height,height,'center line continues at the real packed seam grade');
@@ -73,6 +78,39 @@ for(const map of [...BR_MAPS,RACING_WORLD])test(map.id+' dimension, dry connecti
   assert.equal(generateCreativeApronChunk(a,0,0),null);
   assert.equal(generateCreativeApronChunk(a,-a.halfX/16-1,0),null);
   assert.deepEqual([...source.entries()].map(([key,i])=>[key,i.height,i.data[0],i.data.at(-1)]),memo);
+});
+
+test('Mountain north packed approach needs one approved car rise before reaching the apron',()=>{
+  const source=pack(RACING_WORLD),a=createCreativeApron(creativeExpandedConfig(RACING_WORLD),source);
+  const x=-146.5,z=-429.98,oldY=37.025;
+  assert.equal(creativeApronContains(a,x,z),false,'the obstruction is in untouched stock cells');
+  assert.equal(creativeApronCarStepArea(a,x,z),true,'the footprint can already reach the front riser');
+  assert.equal(creativeApronCarStepArea(a,x+16,z),false,'leave adjacent packed trails alone');
+  function cell(x,y,z){
+    x=Math.floor(x);y=Math.floor(y);z=Math.floor(z);
+    const chunk=source.get((x>>4)+','+(z>>4));
+    return chunk?.data[(x&15)+(z&15)*16+y*256]??B.AIR;
+  }
+  const solid=(x,y,z)=>![B.AIR,B.WATER,B.OAK_LEAVES,B.SPRUCE_LEAVES].includes(cell(x,y,z));
+  const floor=(x,z)=>{
+    for(let y=Math.floor(oldY)+2;y>=0;y--)if(solid(x,y,z))return y+1;
+    return RACING_WORLD.waterY;
+  };
+  function occupied(bottom){
+    for(let y=Math.floor(bottom);y<=Math.floor(bottom+1.35);y++)
+      for(let i=Math.floor(x-1.05);i<=Math.floor(x+1.05);i++)
+        for(let j=Math.floor(z-1.05);j<=Math.floor(z+1.05);j++)if(solid(i,y,j))return true;
+    return false;
+  }
+  let step=0;
+  for(const ox of [-1.05,0,1.05])for(const oz of [-1.05,0,1.05]){
+    const y=floor(x+ox,z+oz);
+    if(y<=oldY+1.45)step=Math.max(step,y);
+  }
+  assert.equal(floor(x,z),37,'centre settling cannot climb yet');
+  assert.equal(step,38,'complete 2.1m car footprint can make this one-block rise');
+  assert.equal(occupied(oldY+.35),true,'stale Y creates an overlap and backward correction');
+  assert.equal(occupied(step+.35),false,'the already validated lift is clear');
 });
 
 test('the actual worker builds the exact on-demand apron and drops it when a stock pack re-enters',async()=>{
