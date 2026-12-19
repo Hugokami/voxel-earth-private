@@ -1,0 +1,183 @@
+import {ARENA_PICKUP_KINDS} from './car-arena-pickups.js';
+const KITS=Object.freeze({pulse:'Pulse',foam:'Foam'});
+const HIT_DIRECTIONS=Object.freeze({left:'left',right:'right',front:'ahead',rear:'behind'});
+// The earlier Power-only mode used ve_car_arena_v1 and incomparable scores.
+export const CAR_ARENA_RECORD_KEY='ve_car_arena_arcade_v1';
+
+function validPoints(value){return Number.isSafeInteger(value)&&value>=0;}
+function readRecords(storage){
+  try{
+    const raw=storage?.getItem(CAR_ARENA_RECORD_KEY);
+    if(raw==null)return {version:1,bests:{}};
+    const result=JSON.parse(raw);
+    return result?.version===1&&result.bests&&typeof result.bests==='object'&&!Array.isArray(result.bests)?result:null;
+  }catch{return null;}
+}
+
+export function carArenaBest(storage,kit){
+  if(!Object.hasOwn(KITS,kit))return null;
+  const best=readRecords(storage)?.bests[kit];
+  return validPoints(best)?best:null;
+}
+
+export function recordCarArenaBest(storage,kit,points){
+  if(!Object.hasOwn(KITS,kit))return {best:null,newBest:false};
+  const record=readRecords(storage);
+  const previous=record?.bests[kit];
+  const best=validPoints(previous)?previous:null;
+  if(!record||!storage||!validPoints(points)||(best!==null&&points<=best))return {best,newBest:false};
+  try{
+    storage.setItem(CAR_ARENA_RECORD_KEY,JSON.stringify({...record,bests:{...record.bests,[kit]:points}}));
+    return {best:points,newBest:true};
+  }catch{return {best,newBest:false};}
+}
+
+function browserStorage(){try{return globalThis.localStorage;}catch{return null;}}
+function nonnegative(value,fallback=0){return Number.isFinite(value)?Math.max(0,Math.ceil(value)):fallback;}
+function clockText(seconds){return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
+
+export function createCarArenaUi({
+  onOpen,onStart,onPower,onPause,onResume,onRetry,onMenu,
+  doc=globalThis.document,storage=browserStorage()
+}){
+  const $=id=>doc.getElementById('car-arena-'+id);
+  const picker=$('picker'),pause=$('pause'),results=$('results'),hud=$('hud'),launcher=$('launch');
+  const car=$('car'),form=$('setup'),powers=$('power');
+  const action=$('action'),hpEl=$('hp'),meter=$('meter'),score=$('points'),timer=$('time'),guard=$('guard');
+  const leader=$('leader'),leaderPanel=$('leader-panel'),status=$('status'),feedbackEl=$('feedback');
+  const actionName=$('action-name'),actionState=$('action-state');
+  const resultTitle=$('result-title'),resultPoints=$('result-points');
+  const resultLeader=$('result-leader'),resultLeaderPanel=$('result-leader-panel');
+  const bestTitle=$('best-title'),bestEl=$('best'),resultStatus=$('result-status');
+  let kit='pulse',ready=false,touchTime=-Infinity,lastResultPoints=null;
+
+  function text(el,value){const data=String(value);if(el.textContent!==data)el.textContent=data;}
+  function visible(el,show){if(el.hidden!==!show)el.hidden=!show;}
+  function attr(el,name,value){const data=String(value);if(el.getAttribute(name)!==data)el.setAttribute(name,data);}
+  function dialogs(active){
+    for(const dlg of [picker,pause,results])if(dlg!==active&&dlg.open)dlg.close();
+    if(active&&!active.open)active.showModal();
+  }
+  function phase(name){
+    visible(hud,name==='hud');
+    doc.body.classList.toggle('mode-car-arena',name==='hud'||name==='pause'||name==='results');
+    dialogs(name==='picker'?picker:name==='pause'?pause:name==='results'?results:null);
+    if(name!=='hud'){
+      ready=false;
+      attr(action,'aria-disabled',true);
+      showFeedback(null);
+      showGuard(0);
+    }
+  }
+  function showGuard(seconds){
+    const left=nonnegative(seconds);
+    visible(guard,left>0);
+    text(guard,left?'Guard '+left+'s':'');
+  }
+  function showFeedback(event){
+    const kind=event?.kind;
+    const incoming=kind==='incoming',confirmed=kind==='confirmed';
+    const direction=incoming&&Object.hasOwn(HIT_DIRECTIONS,event.direction)?HIT_DIRECTIONS[event.direction]:null;
+    const pickup=kind==='pickup'&&Object.hasOwn(ARENA_PICKUP_KINDS,event.pickup)?ARENA_PICKUP_KINDS[event.pickup]:null;
+    const amount=nonnegative(event?.amount);
+    const damage=amount?' · −'+amount+' integrity':'';
+    text(feedbackEl,incoming?('Hit'+(direction?' from '+direction:'')+damage):
+      confirmed?(event.disabled?'Rival disabled':'Hit confirmed'):pickup?pickup.label+' collected':'');
+    attr(feedbackEl,'data-kind',incoming?'incoming':confirmed?'confirmed':pickup?'pickup':'');
+    attr(hpEl,'data-hit',incoming);
+  }
+  function activate(){if(!hud.hidden&&ready)onPower();}
+  action.addEventListener('pointerdown',event=>{
+    event.stopPropagation();
+    if(event.pointerType!=='touch')return;
+    event.preventDefault();
+    touchTime=event.timeStamp;
+    activate();
+  });
+  action.addEventListener('click',event=>{
+    event.stopPropagation();
+    if(event.detail!==0&&(event.pointerType==='touch'||(!event.pointerType&&
+      (event.sourceCapabilities?.firesTouchEvents??(event.timeStamp-touchTime<700)))))return;
+    activate();
+  });
+  launcher.addEventListener('click',()=>onOpen());
+  $('pause-btn').addEventListener('click',event=>{event.stopPropagation();onPause();});
+  function leave(){phase(null);onMenu();}
+  function resume(){onResume();}
+  function retry(){phase(null);onRetry();}
+  for(const id of ['back','pause-menu','menu'])$(id).addEventListener('click',leave);
+  $('resume').addEventListener('click',resume);
+  $('retry').addEventListener('click',retry);
+  for(const [dlg,handle] of [[picker,leave],[pause,resume],[results,null]]){
+    dlg.addEventListener('keydown',event=>event.stopPropagation());
+    dlg.addEventListener('cancel',event=>{event.preventDefault();event.stopPropagation();handle?.();});
+  }
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const choice=powers.querySelector(':checked')?.value;
+    const carIndex=Number(car.value);
+    if(!picker.open||!Object.hasOwn(KITS,choice)||!car.value||!Number.isInteger(carIndex)||carIndex<0||carIndex>=car.options.length)return;
+    kit=choice;
+    lastResultPoints=null;
+    phase(null);
+    onStart({carIndex,kit});
+  });
+
+  return {
+    openPicker({cars,activeCar,kit:previous=kit}){
+      kit=Object.hasOwn(KITS,previous)?previous:'pulse';
+      car.replaceChildren(...cars.map((spec,index)=>{
+        const option=doc.createElement('option');
+        option.value=String(index);
+        option.textContent=spec.name||('Car '+(index+1));
+        return option;
+      }));
+      if(cars.length)car.value=String(Number.isInteger(activeCar)&&activeCar>=0&&activeCar<cars.length?activeCar:0);
+      $('start').disabled=!cars.length;
+      for(const input of powers.querySelectorAll('input'))input.checked=input.value===kit;
+      phase('picker');
+    },
+    showHud(){
+      lastResultPoints=null;
+      phase('hud');
+      text(actionName,KITS[kit]);
+    },
+    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,cooldownSeconds,guardSeconds,feedback}){
+      const max=Math.max(1,nonnegative(maxHp,100));
+      const health=Math.min(max,nonnegative(hp));
+      const time=nonnegative(secondsLeft);
+      const respawning=Number.isFinite(respawnSeconds)&&respawnSeconds>0;
+      const lead=validPoints(leaderPoints);
+      const healthText=health+' / '+max;
+      text(hpEl,healthText);attr(hpEl,'data-low',health/max<=.25);
+      if(meter.max!==max)meter.max=max;
+      if(meter.value!==health)meter.value=health;
+      text(score,nonnegative(points));text(timer,clockText(time));attr(timer,'data-low',time<=10);
+      visible(leaderPanel,lead);if(lead)text(leader,leaderPoints);
+      text(status,respawning?'Respawning':shielded?'Spawn shield':'');
+      ready=Boolean(actionReady)&&!respawning&&!shielded;
+      attr(action,'aria-disabled',!ready);
+      const cooldown=Number.isFinite(cooldownSeconds)&&cooldownSeconds>0?Math.ceil(cooldownSeconds*10)/10:0;
+      text(actionState,respawning?'Respawning':shielded?'Shielded':ready?'Ready':cooldown?'Reload '+cooldown.toFixed(1)+' s':'Waiting');
+      showGuard(hud.hidden||respawning?0:guardSeconds);
+      showFeedback(hud.hidden?null:feedback);
+    },
+    showPause(){phase('pause');},
+    showResults({points,leaderPoints,completed=true,won,tie,reason}){
+      const lead=validPoints(leaderPoints);
+      const outcome=!completed?'Match incomplete':tie===true?'Draw':won===true?'Win':won===false?'Loss':'Match complete';
+      text(resultTitle,outcome+(completed&&reason==='time'?' (time expired)':''));
+      text(resultPoints,nonnegative(points));
+      visible(resultLeaderPanel,lead);if(lead)text(resultLeader,leaderPoints);
+      // Results may be shown again when focus returns. Keep the same badge without rewriting.
+      if(!lastResultPoints||lastResultPoints.points!==points||lastResultPoints.completed!==completed){
+        const result=completed?recordCarArenaBest(storage,kit,points):{best:carArenaBest(storage,kit),newBest:false};
+        lastResultPoints={points,completed,...result};
+      }
+      text(bestTitle,KITS[kit]+' arcade best');text(bestEl,lastResultPoints.best??'—');
+      text(resultStatus,lastResultPoints.newBest?'New personal best':'');
+      phase('results');
+    },
+    hide(){phase(null);}
+  };
+}

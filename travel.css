@@ -1,0 +1,47 @@
+#travel-map {box-sizing:border-box;width:min(92vw,720px);max-height:94dvh;overflow:auto;color:#e4f4ff;background:#102133;border:1px solid #49768b;border-radius:16px;padding:16px;box-shadow:0 18px 80px #0009;font:14px system-ui}
+#travel-map::backdrop {background:#030d19bd}
+#travel-map header,.map-actions {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#travel-map header {justify-content:space-between;margin-bottom:10px}
+#map-title {margin:0;font-size:22px}
+#travel-map button:not(.map-marker),#map-dest,#open-map {background:#203b50;color:#ecf9ff;border:1px solid #507287;border-radius:7px;padding:7px 10px;cursor:pointer}
+#open-map {padding:4px 7px}
+#map-dest {max-width:48vw}
+#map-plot {height:clamp(120px,42dvh,360px);position:relative;overflow:hidden;border-radius:9px;cursor:crosshair;background-color:#102f3a;background-image:linear-gradient(#87cbcf18 1px,transparent 1px),linear-gradient(90deg,#87cbcf18 1px,transparent 1px);background-size:24px 24px}
+#map-plot b {position:absolute;right:10px;top:8px;color:#b2d0d8}
+.map-marker {position:absolute;transform:translate(-50%,-50%);width:10px;height:10px;padding:0;border:1px solid #fff8;background:#67dbb7;border-radius:50%;cursor:pointer}
+.map-marker.station {background:#65b7ff;border-radius:2px}.map-marker.job {background:#ff9659}.map-marker.pin {background:transparent;border:2px solid #ffce70;width:17px;height:17px;pointer-events:none}.map-marker.player {background:white;width:6px;height:6px;pointer-events:none}
+#map-status,#nav-cue {color:#ffda88}#nav-cue {white-space:nowrap}
+#car-nitro svg {width:32px;height:32px;filter:drop-shadow(0 2px 2px #001829)}
+#nitro-btn-fill {background:linear-gradient(0deg,#086a8d80,#62d5e738);border-top:1px solid #77edff}
+.v-ctrl {border-radius:14px;background:linear-gradient(155deg,#294253,#101d2a 75%);box-shadow:inset 0 1px #ffffff26,0 3px 9px #0005}
+@media(prefers-reduced-motion:no-preference){#travel-map[open]{animation:map-enter .16s ease-out}#car-nitro.active svg{animation:bottle-pressure .28s ease-in-out infinite alternate}}
+@keyframes map-enter{from{opacity:0;transform:translateY(7px)}}@keyframes bottle-pressure{to{transform:translateY(-1px) rotate(-4deg);filter:drop-shadow(0 0 4px cyan)}}
+.map-key {display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin-top:8px}.map-key span:nth-child(1){color:#67dbb7}.map-key span:nth-child(2){color:#65b7ff}.map-key span:nth-child(3){color:#ff9659}.map-marker.job{border-radius:0;transform:translate(-50%,-50%) rotate(45deg)}
+#map-plot::before,#map-plot::after{content:"";position:absolute;pointer-events:none;opacity:.5}#map-plot::before{top:var(--rail-z);left:0;right:0;border-top:2px dashed #67b7e2}#map-plot::after{left:var(--rail-x);top:0;bottom:0;border-left:2px dashed #67b7e2}.map-marker{z-index:1}.map-marker:focus-visible,#travel-map button:focus-visible,#open-map:focus-visible{outline:2px solid #ffe6a0;outline-offset:2px}
+#map-plot:not(.with-rail)::before,#map-plot:not(.with-rail)::after{display:none}
+#map-plot canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:.82;pointer-events:none}
+#map-plot b{z-index:2;pointer-events:none}
+#travel-map .map-tools{margin:8px 0}
+#travel-map .map-actions button,#pin-name,#map-dest{min-height:44px}
+#pin-name{background:#091b29;color:white;border:1px solid #508595;border-radius:6px;padding:6px;width:145px}
+#map-plot .map-marker.saved{width:13px;height:13px;background:#ffd56d;clip-path:polygon(50% 0,100% 35%,76% 100%,24% 100%,0 35%)}
+#map-plot .map-marker.vehicle{background:#b49aff;border-radius:3px;width:12px;height:8px}
+#travel-map button:disabled{opacity:.45}
+#travel-map{touch-action:pan-y}
+@media(max-height:480px) and (orientation:landscape){
+  #travel-map[open]{display:grid;grid-template-columns:minmax(0,1fr) 252px;grid-template-rows:auto auto auto auto auto;gap:5px;padding:9px}
+  #travel-map header{grid-column:1/3;margin:0}
+  #map-plot{grid-column:1;grid-row:3/5;height:100%;min-height:140px}
+  #travel-map .map-key{grid-column:1;grid-row:5;margin:0}
+  #map-status{grid-column:2;grid-row:2;margin:0;align-self:center}
+  #travel-map .map-actions{gap:4px;margin:0}
+  #travel-map .map-actions:not(.map-tools){grid-area:3/2;align-content:start}
+  #travel-map .map-tools:last-child{grid-area:4/2/5/3;align-self:start}
+  #map-dest{max-width:100%;width:244px;display:block}
+  #travel-map .map-actions:not(.map-tools) label{font-size:0}
+  #travel-map #map-dest{font-size:13px}
+  #travel-map button:not(.map-marker){padding:4px 6px}
+}
+
+#travel-map{margin:auto}
+#map-in,#map-out{min-width:44px}

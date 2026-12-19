@@ -1,0 +1,8 @@
+.playwright-mcp/
+.DS_Store
+Thumbs.db
+node_modules/
+.vercel/
+
+.vercel
+.env*.local

@@ -1,0 +1,128 @@
+#survival-field{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:23;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;width:max-content;max-width:54vw}
+#survival-field[hidden],#survival-interact[hidden]{display:none}
+#survival-field button,#survival-interact,#survival-journal button{border:1px solid #8ee0c56b;background:#102b2de8;color:#e7fff5;border-radius:6px;padding:8px 11px;font:700 12px Arial,sans-serif;cursor:pointer;touch-action:manipulation}
+#survival-field button:disabled{opacity:.48;cursor:default}
+#survival-signal{flex-basis:100%;text-align:center;padding:5px 9px;background:#071822df;border:1px solid #f7c47755;color:#ffdda2;border-radius:6px;font:700 11px Arial,sans-serif}
+#survival-signal:empty{display:none}
+#survival-interact{position:fixed;z-index:39;left:50%;top:62%;transform:translateX(-50%);box-shadow:0 3px 14px #0007}
+#survival-journal{box-sizing:border-box;margin:auto;width:min(690px,92vw);max-height:88dvh;padding:18px;border:1px solid #6da598b0;border-radius:12px;background:#111e27;color:#e7fff7;font:14px/1.35 Arial,sans-serif}
+#survival-journal::backdrop{background:#071018cc}
+#survival-journal header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#survival-journal .journal-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#journal-heading{margin:0;font-size:23px}
+#journal-progress{color:#a9c8c7;margin:8px 0 13px}
+#survival-sites{display:grid;gap:8px}
+#survival-sites article{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px;border:1px solid #395458;border-radius:8px;background:#192c34}
+#survival-sites article p{margin:4px 0 0;color:#bed0d7;font-size:13px}
+#survival-sites article:has(button:focus-visible){outline:2px solid #7ce2be}
+#craft-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(95px,.6fr);gap:8px;margin-bottom:8px}
+#craft-filters label{display:grid;gap:4px;color:#a6b9c8;font-size:10px}
+#craft-filters :is(input,select){font:12px var(--font-mono);border:1px solid #394e53;border-radius:5px;background:#101c24;color:#edf8fa;padding:7px;min-width:0}
+#craft-recipes .craft-rec{color:#e7fff3;width:100%;text-align:left;gap:7px;min-height:34px}
+#craft-recipes .craft-rec span:last-child{color:#a6c7c7;font-size:10px}
+#craft-description{font-size:11px;line-height:1.4;text-align:center;color:#bcd0d5;margin:7px 0}
+#craft-ingredients{display:grid;width:100%;gap:4px;margin:5px 0 8px}
+#craft-ingredients span{display:flex;justify-content:space-between;border-bottom:1px solid #33454b;font-size:10px;padding:4px;gap:12px}
+#craft-ingredients .missing{color:#ffb58a}
+#craft-do-btn:disabled{opacity:.45;cursor:default}
+.rural-world :is(#btn-choose-car,#btn-choose-plane,#btn-veh-train,#btn-train-list,#btn-garage,#btn-fly,#btn-undo,#ride-train,#ride-cart,#bottom-bar [data-veh]:not([data-veh="foot"]),#btn-teleport){display:none}
+.rural-world :is([data-mpane="warps"],[data-mpane="mobs"],#btn-summon,#edit-mode,.drift-options,.map-key span:nth-child(2)){display:none}
+.slot-count{position:absolute;right:4px;bottom:2px;font:bold 11px var(--font-mono);color:#fff;text-shadow:0 1px 2px #000}
+.craft-grid-head,.craft-grid-flow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.craft-grid-head{color:#d6ede0;font-size:12px;margin:9px 0}
+.craft-grid-head button,.craft-cell,.craft-grid-flow #craft-preview{border:1px solid #536155;border-radius:5px;background:#243229;color:#edf8ed}
+.craft-grid-head button{padding:4px 8px}
+.craft-grid-flow{justify-content:center;color:#a5b8a5;font-size:20px}
+#craft-slots{display:grid;grid-template-columns:repeat(var(--grid-size),minmax(36px,44px));gap:4px}
+.craft-cell,#craft-preview{width:100%;aspect-ratio:1;display:grid;place-items:center;min-width:0;padding:2px}
+.craft-grid-flow #craft-preview{width:54px;flex:0 0 54px;background:#31473a}
+.craft-icon{display:inline-grid;position:relative;place-items:center;width:30px;height:30px;flex:0 0 30px}
+.craft-icon canvas{width:100%;height:100%;image-rendering:pixelated}
+.craft-icon small{position:absolute;bottom:-1px;right:-1px;font:bold 11px var(--font-mono);color:#fff;text-shadow:0 1px 2px #000}
+#craft-grid-ui .ghost .craft-icon{opacity:.42}
+#craft-grid-hint{font-size:11px;line-height:1.45;color:#b4c6bd;margin:8px 0}
+#craft-bag button,#craft-items button{display:inline-flex;align-items:center;gap:6px;color:inherit}
+#craft-bag button[aria-pressed=true]{outline:2px solid #a8e4a1;outline-offset:-1px}
+#craft-items:not(:empty){padding-top:8px;border-top:1px solid #394d43;margin-top:8px}
+#craft-items[hidden],#craft-grid-ui[hidden]{display:none}
+.rural-world #craft-recipes{max-height:36dvh}
+@media (max-width:720px){.rural-world #craft-recipes{max-height:22dvh}}
+@media(max-height:480px) and (orientation:landscape){
+  #survival-journal{padding:10px;max-height:90dvh}
+  #survival-sites article{padding:7px}
+  #survival-field button,#survival-interact{font-size:11px;padding:7px 9px}
+  #craft-recipes{max-height:48dvh}
+}
+#spectator{position:fixed;inset:0;box-sizing:border-box;margin:0;padding:15px;width:100vw;height:100dvh;max-width:none;max-height:none;touch-action:none;color:white;background:linear-gradient(#03131dce,transparent 120px);border:0;text-align:center;font:14px system-ui}
+#spectator::backdrop{background:transparent}
+body:has(#spectator[open])>:not(#spectator,#canvas-wrap,#save-status){visibility:hidden!important}
+#custom-rules[hidden],#confirm-hardcore[hidden],#grave-action[hidden]{display:none!important}
+
+:is(#station-panel,#village-panel) .btn {
+  min-height:44px;padding:9px 12px;white-space:normal;line-height:1.4;height:auto
+}
+:is(#station-panel,#village-panel) section {display:grid;gap:7px;clear:both}
+:is(#station-panel,#village-panel) section p {margin:3px 0;color:#c4d4e6}
+#station-panel h3 {margin:7px 0 0;padding-top:9px;border-top:1px solid #35485d;color:#8df5ce}
+#station-panel progress {width:100%;accent-color:#69dfbe}
+:is(#station-panel,#village-panel) output:not(:empty) {
+  display:block;position:sticky;bottom:0;background:#172d42;color:#9af1cd;padding:9px;border-radius:6px
+}
+
+#field-pack {width:min(540px,96vw);padding:14px}
+#field-pack section {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+#field-pack section button {
+  position:relative;display:grid;place-items:center;padding:0;aspect-ratio:1;cursor:pointer;
+  color:white;background:#1f3246;border:1px solid #40576c;border-radius:6px
+}
+#field-pack .btn {min-height:42px;padding:7px 10px}
+#field-pack [aria-pressed=true] {outline:2px solid #7aebbc;outline-offset:-2px}
+#field-pack .favorite::before {content:'★';position:absolute;left:1px;top:0;color:#ffd664;font-size:13px;z-index:2}
+#field-pack .dim {opacity:.32}
+#field-pack .pack-tools {display:flex;gap:5px;flex-wrap:wrap}
+#field-pack input {flex:1;min-width:104px}
+#field-pack p {margin:9px 0;font-size:14px}
+#field-pack details {margin-top:10px}
+#craft-all[hidden],#open-pack[hidden] {display:none}
+@media(max-width:450px){#field-pack section{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-height:420px){#field-pack h2{margin:0 0 8px}#field-pack section button{aspect-ratio:auto;min-height:44px}}
+#craft-ingredients small {display:block;font:12px/1.4 system-ui;color:#cdd8d1;margin-top:3px}
+#skill-tree summary {cursor:pointer;color:#87efc4;padding:10px 0}
+#skill-tree>div {display:grid;grid-template-columns:1fr 44px 38px 44px;gap:5px;align-items:center;padding:8px 0;border-top:1px solid #32465b;font-size:13px}
+#skill-tree b {text-transform:capitalize;color:#9ce6dd}
+#skill-tree button {min-height:44px;font-size:20px}
+#skill-tree output {text-align:center}
+#equipment {width:min(680px,96vw);padding:14px}
+#equipment .kit-view {display:grid;grid-template-columns:clamp(84px,23%,146px) 1fr;gap:12px;clear:both}
+#equipment aside {position:sticky;top:0;align-self:start;text-align:center;color:#90e4c9}
+#equipment canvas {width:100%;image-rendering:pixelated;background:linear-gradient(#263d52,#14293b);border-radius:9px}
+#equipment nav {display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
+#equipment .btn {padding:7px;min-height:44px;font-size:13px;height:auto;line-height:1.25;white-space:normal;margin:2px}
+#equipment [aria-pressed=true]{background:#88e6cb;color:#09202a}
+#equipment select {display:block;max-width:100%;width:100%;margin-top:9px;min-height:44px}
+#equipment section {min-width:0}
+#equipment p {font-size:13px;margin:8px 0}
+#equipment footer {margin-top:12px;border-top:1px solid #364b62;color:#b9c8d5}
+#garden-panel section {display:grid;gap:6px;clear:both}
+#garden-panel p {margin:4px 0}
+#garden-panel .btn,#open-garden,#open-equipment {min-height:44px;padding:8px 10px;white-space:normal;line-height:1.3;height:auto}
+#open-garden[hidden],#open-equipment[hidden]{display:none}
+.rural-world #craft-modal .inv-hdr {flex-wrap:wrap;gap:6px}
+.rural-world #craft-modal :is(.inv-act,.craft-rec,#craft-clear,#craft-search,#craft-filter) {min-height:44px;font-size:12px}
+.rural-world #craft-modal .inv-act {padding:8px 12px}
+.rural-world #craft-modal #open-equipment,.rural-world #craft-modal #open-garden {margin-bottom:8px}
+:is(#garden-panel,#station-panel,#equipment,#field-pack,#village-panel) button.btn {
+  background:#213649;border:1px solid #43586e;border-radius:6px;color:#eef7ff;
+  text-transform:none;letter-spacing:normal;font:600 13px/1.35 system-ui;justify-content:center
+}
+:is(#garden-panel,#station-panel,#equipment,#field-pack,#village-panel) button.btn:disabled {
+  opacity:1;color:#a7b6c5;background:#18293b;border-color:#293e53
+}
+:is(#equipment,#field-pack) button.btn[aria-pressed=true] {background:#88e6cb;color:#09202a}
+:is(#garden-panel,#station-panel,#equipment,#field-pack,#village-panel) button.btn:is(:focus-visible,:hover):enabled {border-color:#88e6cb}
+#journal-log {margin-bottom:14px}
+#journal-log details {padding:0 8px;border-top:1px solid #304953}
+#journal-log summary {padding:13px 0;cursor:pointer;color:#9de2ca;font-weight:bold}
+#journal-log textarea {width:100%;padding:10px;background:#091721;color:#fff;border:1px solid #527883;font:16px/1.4 system-ui;user-select:text}
+#journal-log p {margin:4px 0 11px;line-height:1.5}
+#journal-log button {min-height:44px;margin:0 4px 8px 0}

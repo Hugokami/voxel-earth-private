@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>VOXEL EARTH // Tactical Battleground, Circuit Racing &amp; Sandbox</title>
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Voxel Earth">
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./assets/icons/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="VOXEL EARTH // Battle Royale, Circuit Racing &amp; Sandbox">
+<meta property="og:description" content="Tactical Battle Royale, 9-format Circuit Racing, and Open-World Sandbox in your browser.">
+<meta property="og:image" content="https://voxel-earth.vercel.app/assets/icons/og-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://voxel-earth.vercel.app/assets/icons/og-card.png">
+<style>
+  :root {
+    --void: #07080A;
+    --panel: rgba(13, 15, 19, 0.90);
+    --border: #252A34;
+    --ink: #F1F3F5;
+    --muted: #8A93A2;
+    --accent: #FF4D1C;
+    --green: #4ADE80;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--void); color: var(--ink);
+    font-family: var(--font-sans); touch-action: none;
+  }
+  #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .hud-bar {
+    position: fixed; left: 0; right: 0; z-index: 20;
+    display: flex; align-items: stretch; justify-content: space-between;
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-color: var(--border); border-style: solid;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em;
+    text-transform: uppercase; transition: opacity 0.2s ease;
+  }
+  #top-bar { top: 0; border-width: 0 0 1px 0; height: 36px; }
+  #bottom-bar { bottom: 0; border-width: 1px 0 0 0; height: 40px; }
+
+  .hud-group { display: flex; align-items: stretch; }
+  .hud-cell {
+    display: flex; align-items: center; gap: 7px; padding: 0 10px;
+    border-right: 1px solid var(--border); white-space: nowrap;
+  }
+  .hud-group.right .hud-cell { border-right: 0; border-left: 1px solid var(--border); }
+  .brand { font-weight: 700; color: var(--ink); letter-spacing: 0.12em; }
+  .brand span { color: var(--accent); }
+  .lbl { color: var(--muted); font-size: 10px; }
+  .val { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .val.accent { color: var(--accent); }
+
+  .btn {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em;
+    text-transform: uppercase; padding: 0 10px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    border-right: 1px solid var(--border); transition: background 0.12s, color 0.12s;
+  }
+  .hud-group.right .btn { border-right: 0; border-left: 1px solid var(--border); }
+  .btn:hover { background: #161A22; color: var(--ink); }
+  .btn.active { background: var(--accent); color: #07080A; font-weight: 700; }
+  .btn .key { font-size: 9px; padding: 1px 4px; border: 1px solid currentColor; opacity: 0.78; }
+  #top-restore {
+    position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); z-index: 32;
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 8px; color: var(--ink);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+    padding: 6px 10px; cursor: pointer; display: none; align-items: center; gap: 6px; text-transform: uppercase;
+  }
+  #top-restore:hover { border-color: var(--accent); color: var(--accent); }
+  body.top-collapsed #top-bar { display: none !important; }
+  body.top-collapsed #top-restore { display: inline-flex; }
+  body.top-collapsed #coords-box, body.top-collapsed #controls-hint { top: 42px; }
+  body.top-collapsed #bottom-bar { top: 42px; }
+
+  #mc-hud {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 18;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+  }
+  #mc-vitals {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-mono); font-size: 10px; padding: 0 2px; text-shadow: 0 1px 2px #000;
+  }
+  .hearts { color: #ff3b30; letter-spacing: 1px; font-size: 11px; }
+  #block-label {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em;
+    color: var(--ink); background: rgba(7,8,10,0.78); padding: 2px 8px; border: 1px solid var(--border);
+  }
+  #hotbar { display: flex; background: rgba(13, 15, 19, 0.92); border: 2px solid #3A4150; }
+  .slot {
+    width: 44px; height: 44px; border-right: 1px solid #2A303C;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative;
+  }
+  .slot:last-child { border-right: 0; }
+  .slot.active { background: #232936; outline: 2px solid #FFFFFF; outline-offset: -2px; z-index: 2; }
+  .slot canvas { width: 26px; height: 26px; image-rendering: pixelated; border: 1px solid rgba(0,0,0,0.5); }
+  .slot-num { position: absolute; top: 2px; left: 3px; font-family: var(--font-mono); font-size: 9px; color: #C5CCD8; text-shadow: 0 1px 1px #000; }
+  .slot-more {
+    width: 38px; height: 44px; background: #1A202B; border: 0; color: #E2E8F0;
+    font-family: var(--font-mono); font-size: 16px; font-weight: 800; letter-spacing: 1px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .slot-more:hover { background: #2B3445; color: #FFFFFF; }
+  #inv-search {
+    width: 100%; background: #141923; border: 1px solid var(--border); color: var(--ink);
+    font-family: var(--font-mono); font-size: 11px; padding: 7px 10px; margin-bottom: 10px; outline: none;
+  }
+  #inv-search:focus { border-color: #4ADE80; }
+  #cmd-bar {
+    position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); z-index: 42;
+    width: min(520px, 92vw); display: none; background: rgba(7, 8, 10, 0.92);
+    border: 1px solid #4ADE80; padding: 6px 10px; font-family: var(--font-mono);
+  }
+  #cmd-bar.open { display: flex; align-items: center; gap: 8px; }
+  #cmd-input {
+    flex: 1; background: transparent; border: 0; outline: none; color: #fff;
+    font-family: var(--font-mono); font-size: 12px;
+  }
+
+  #crosshair.hit {
+    transform: translate(-50%, -50%) scale(1.45) rotate(45deg);
+    filter: drop-shadow(0 0 6px #ef4444);
+  }
+  #crosshair.hit::before, #crosshair.hit::after { background: #ef4444; }
+  #nitro-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 14; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 52%, rgba(34, 211, 238, 0.16) 84%, rgba(255, 77, 28, 0.24) 100%);
+    transition: opacity 0.22s ease;
+  }
+  body.nitro-active #nitro-vignette { opacity: 1; }
+
+  #veh-gauge {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 22;
+    background: rgba(11, 14, 20, 0.86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    padding: 9px 14px; display: none; align-items: center; gap: 14px;
+    font-family: var(--font-mono); font-size: 11px;
+  }
+  .gauge-head { display: flex; flex-direction: column; min-width: 72px; gap: 2px; }
+  #gauge-lbl {
+    font-size: 9px; letter-spacing: 0.12em; color: var(--accent); font-weight: 700;
+  }
+  #gauge-val { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+  .gauge-bars { display: flex; flex-direction: column; gap: 4px; min-width: 165px; }
+  .bar-track {
+    width: 100%; height: 7px; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ff7a18 0%, #ff4d1c 60%, #fbbf24 100%);
+    transition: width 0.05s linear;
+  }
+  #nitro-meter { display: none; align-items: center; gap: 6px; font-size: 9px; color: #38bdf8; }
+  body.in-car #nitro-meter { display: flex; }
+  .nitro-track {
+    flex: 1; height: 5px; background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 3px; overflow: hidden;
+  }
+  #nitro-bar-fill {
+    height: 100%; width: 100%;
+    background: linear-gradient(90deg, #06b6d4 0%, #38bdf8 55%, #f97316 100%);
+    transition: width 0.06s linear;
+  }
+  #gauge-hint { font-size: 9px; color: var(--muted); white-space: nowrap; }
+
+  #veh-controls {
+    position: fixed; bottom: 18px; right: 18px; z-index: 26;
+    display: none; align-items: flex-end; gap: 10px; pointer-events: auto;
+  }
+  body.in-vehicle #veh-controls { display: flex; }
+  .v-ctrl {
+    position: relative; overflow: hidden; cursor: pointer; touch-action: none; user-select: none;
+    width: 68px; height: 68px; border-radius: 14px;
+    background: rgba(13, 16, 22, 0.86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-family: var(--font-mono); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+    transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  .v-ctrl:hover { border-color: rgba(255, 255, 255, 0.34); transform: translateY(-1px); }
+  .v-ctrl:active { transform: scale(0.95); }
+  .v-ctrl svg { width: 24px; height: 24px; position: relative; z-index: 2; }
+  .v-ctrl-lbl { font-size: 8px; font-weight: 700; letter-spacing: 0.08em; position: relative; z-index: 2; opacity: 0.9; }
+  .v-ctrl .v-key {
+    position: absolute; top: 4px; right: 5px; z-index: 2;
+    font-size: 8px; padding: 0 4px; border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 3px; color: var(--muted); background: rgba(0,0,0,0.35);
+  }
+  #car-nitro, #car-handbrake { display: none; }
+  body.in-car #car-nitro, body.in-car #car-handbrake { display: flex; }
+  #nitro-btn-fill {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 100%; z-index: 1;
+    background: linear-gradient(180deg, rgba(34, 211, 238, 0.18) 0%, rgba(255, 77, 28, 0.28) 100%);
+    transition: height 0.08s linear; pointer-events: none;
+  }
+  #car-nitro { border-color: rgba(56, 189, 248, 0.42); color: #bae6fd; }
+  #car-nitro.active, #car-nitro.down {
+    border-color: #22d3ee; color: #ffffff;
+    box-shadow: 0 0 22px rgba(34, 211, 238, 0.55), 0 0 8px rgba(255, 77, 28, 0.45);
+    background: rgba(8, 47, 73, 0.9);
+  }
+  #car-handbrake { border-color: rgba(245, 158, 11, 0.42); color: #fde68a; }
+  #car-handbrake.active, #car-handbrake.down {
+    border-color: #ef4444; color: #ffffff;
+    box-shadow: 0 0 22px rgba(239, 68, 68, 0.55);
+    background: rgba(127, 29, 29, 0.9);
+  }
+  #veh-exit {
+    width: 58px; height: 58px; border-radius: 14px;
+    border-color: rgba(248, 113, 113, 0.35); color: #fecaca;
+  }
+  #veh-exit:hover { border-color: #f87171; background: rgba(127, 29, 29, 0.55); color: #fff; }
+
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 18px; height: 18px; pointer-events: none; z-index: 15; display: none;
+  }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: #FFFFFF; mix-blend-mode: difference; }
+  #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+  #crosshair::after { left: 8px; top: 0; width: 2px; height: 18px; }
+
+  #prompt-banner {
+    position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%); z-index: 19;
+    background: var(--panel); border: 1px solid var(--accent); padding: 6px 14px;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em;
+    color: var(--ink); text-transform: uppercase; pointer-events: none;
+    opacity: 0; transition: opacity 0.16s ease;
+  }
+  #prompt-banner.show { opacity: 1; }
+
+  #controls-hint {
+    position: fixed; top: 44px; right: 10px; z-index: 18;
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 11px; font-family: var(--font-mono); font-size: 10px;
+    line-height: 1.6; color: var(--muted); width: 254px;
+  }
+  #controls-hint h4 {
+    color: var(--ink); font-size: 10px; letter-spacing: 0.1em;
+    border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-bottom: 5px;
+    display: flex; justify-content: space-between;
+  }
+  #controls-hint b { color: var(--ink); font-weight: 600; }
+
+  #coords-box {
+    position: fixed; top: 44px; left: 10px; z-index: 18;
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 10px; font-family: var(--font-mono); font-size: 10px;
+    line-height: 1.55; color: var(--muted);
+  }
+  #coords-box b { color: var(--ink); }
+
+  #intro-overlay {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(16, 26, 40, 0.35) 0%, rgba(5, 7, 10, 0.82) 100%);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    transition: opacity 0.35s ease;
+  }
+  #intro-overlay.hidden { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .35s ease, visibility 0s .35s; }
+  .mc-title-wrap {
+    width: min(440px, 92vw); display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 20px 16px;
+  }
+  .mc-logo {
+    position: relative; font-family: var(--font-mono); font-size: clamp(32px, 6vw, 48px);
+    font-weight: 900; letter-spacing: 0.06em; color: #F1F5F9;
+    text-shadow: 0 4px 0 #334155, 0 7px 0 #0F172A, 0 12px 24px rgba(0,0,0,0.75);
+    margin-bottom: 6px;
+  }
+  .mc-logo span { color: #4ADE80; text-shadow: 0 4px 0 #166534, 0 7px 0 #052E16; }
+  .mc-splash {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: #FDE047;
+    text-shadow: 1px 1px 0 #422006; margin-bottom: 18px;
+    transform: rotate(-3deg); animation: mcPulse 1.4s ease-in-out infinite;
+  }
+  @keyframes mcPulse { 0%, 100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(-3deg) scale(1.06); } }
+  .mc-menu { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .mc-btn {
+    width: 100%; appearance: none; cursor: pointer;
+    font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #FFFFFF; text-shadow: 1px 2px 0 rgba(0,0,0,0.65);
+    padding: 12px 16px;
+    background: linear-gradient(180deg, #6B7280 0%, #4B5563 100%);
+    border: 2px solid #111827;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.28), inset 0 -3px 0 rgba(0,0,0,0.38);
+  }
+  .mc-btn:hover { background: linear-gradient(180deg, #7B8494 0%, #586374 100%); border-color: #E2E8F0; }
+  .mc-btn:active { transform: translateY(1px); }
+  .mc-btn.play {
+    background: linear-gradient(180deg, #3C8D40 0%, #2B6B2E 100%);
+    border-color: #0F2911; font-size: 14px; padding: 14px 16px;
+  }
+  .mc-btn.play:hover { background: linear-gradient(180deg, #47A44B 0%, #337D37 100%); border-color: #BBF7D0; }
+  .mc-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mc-footer {
+    margin-top: 14px; font-family: var(--font-mono); font-size: 10px; color: #CBD5E1;
+    text-shadow: 0 1px 2px #000; opacity: 0.85;
+  }
+
+#touch-joy {
+    position: fixed; bottom: 62px; left: 14px; z-index: 25;
+    width: 112px; height: 112px; border: 1px solid var(--border);
+    background: rgba(13, 15, 19, 0.55); display: none; touch-action: none;
+  }
+  #touch-knob {
+    position: absolute; top: 50%; left: 50%; width: 38px; height: 38px;
+    margin: -19px 0 0 -19px; background: var(--accent); border: 1px solid #fff; pointer-events: none;
+  }
+  #touch-actions { position: fixed; bottom: 62px; right: 14px; z-index: 25; display: none; flex-direction: column; gap: 6px; }
+  .touch-row { display: flex; gap: 6px; justify-content: flex-end; align-items: flex-end; }
+  .t-btn {
+    min-width: 50px; height: 40px; padding: 0 9px; background: var(--panel);
+    border: 1px solid var(--border); color: var(--ink); font-family: var(--font-mono);
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .t-btn:active, .t-btn.down { background: var(--accent); color: #07080A; }
+
+  /* Unified Command Menu & Vehicle Touch Controls */
+  .collapsible-hdr { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .is-collapsed .collapsible-body { display: none !important; }
+  #coords-box.is-collapsed { padding: 5px 9px; }
+  #controls-hint.is-collapsed { width: auto; padding: 6px 10px; }
+  #controls-hint.is-collapsed h4 { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+  #minimap-box {
+    position: fixed; bottom: 16px; left: 14px; z-index: 18;
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px;
+    font-family: var(--font-mono); font-size: 9px; color: var(--muted);
+  }
+  #minimap-box.is-collapsed { padding: 5px 9px; }
+  #minimap-cvs { display: block; margin-top: 5px; border-radius: 50%; border: 1px solid rgba(56,189,248,0.28); background: radial-gradient(circle at center, #0e1624 0%, #070b12 85%); }
+  .radar-ctrls { display: flex; align-items: center; gap: 4px; margin-left: auto; margin-right: 4px; }
+  .radar-mini-btn {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    color: #cbd5e1; border-radius: 4px; padding: 1px 5px; font-family: var(--font-mono);
+    font-size: 8px; font-weight: 700; cursor: pointer;
+  }
+  .radar-mini-btn:hover { border-color: #38bdf8; color: #fff; }
+  #radar-info {
+    margin-top: 4px; display: flex; justify-content: space-between; font-size: 8px; color: #94a3b8;
+  }
+  #mc-xp-wrap {
+    width: 100%; display: flex; align-items: center; gap: 6px; padding: 0 2px;
+  }
+  .mc-xp-track {
+    flex: 1; height: 5px; background: rgba(15,23,42,0.88); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 3px; overflow: hidden;
+  }
+  #mc-xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #84cc16); transition: width 0.2s ease; }
+  #mc-xp-lvl { font-family: var(--font-mono); font-size: 10px; font-weight: 900; color: #84cc16; text-shadow: 0 1px 2px #000; min-width: 34px; text-align: right; }
+  @media (max-width: 860px), (pointer: coarse) {
+    #minimap-box { bottom: auto; top: 96px; left: 10px; }
+  }
+
+  .intro-box { max-height: 92dvh; overflow-y: auto; }
+  #top-bar { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  #bottom-bar { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); }
+
+  @media (max-width: 860px), (pointer: coarse) {
+    #top-bar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    #top-bar::-webkit-scrollbar { display: none; }
+    #mc-hud { bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%) scale(0.74); transform-origin: bottom center; }
+    #veh-gauge { bottom: calc(14px + env(safe-area-inset-bottom)); padding: 6px 10px; gap: 8px; font-size: 10px; }
+    #veh-controls { bottom: calc(14px + env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); gap: 7px; }
+    .v-ctrl { width: 56px; height: 56px; border-radius: 12px; }
+    #veh-exit { width: 48px; height: 48px; }
+    #touch-joy { display: block; left: max(12px, env(safe-area-inset-left)); bottom: calc(52px + env(safe-area-inset-bottom)); width: 108px; height: 108px; }
+    #touch-actions { display: flex; right: max(12px, env(safe-area-inset-right)); bottom: calc(52px + env(safe-area-inset-bottom)); gap: 6px; }
+    .t-btn {
+      min-width: 56px; height: 48px; padding: 4px 8px; border-radius: 12px;
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-size: 9px; font-weight: 800; line-height: 1;
+    }
+    .t-btn svg { width: 18px; height: 18px; display: block; flex-shrink: 0; }
+    .t-btn.atk-huge { width: 100px; height: 100px; min-width: 100px; border-radius: 50%; border: 2.5px solid #fb923c; background: radial-gradient(circle at 35% 28%, rgba(249,115,22,0.95), rgba(185,28,28,0.92)); color: #fff; font-size: 13px; font-weight: 900; letter-spacing: 0.08em; box-shadow: 0 8px 24px rgba(239,68,68,0.45); touch-action: none; }
+    .t-btn.atk-huge svg { width: 28px; height: 28px; }
+    .t-btn.atk-huge.held, .t-btn.atk-huge:active { transform: scale(0.92); filter: brightness(1.18); box-shadow: 0 0 28px rgba(251,146,60,0.8); }
+    body.in-vehicle #touch-actions { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  }
+  /* Mobile Landscape Compact Layout */
+  @media (max-height: 520px) and (pointer: coarse), (max-height: 460px) {
+    #top-bar { height: 30px; font-size: 10px; }
+    #coords-box { top: 34px; font-size: 9px; padding: 4px 7px; }
+    #controls-hint { top: 34px; font-size: 9px; width: 210px; }
+    #mc-hud { bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%) scale(0.68); }
+    #veh-gauge { bottom: calc(10px + env(safe-area-inset-bottom)); }
+    #touch-joy { width: 94px; height: 94px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+    #touch-knob { width: 32px; height: 32px; margin: -16px 0 0 -16px; }
+    #touch-actions { bottom: calc(14px + env(safe-area-inset-bottom)); gap: 5px; }
+    body.in-vehicle #touch-actions { bottom: calc(74px + env(safe-area-inset-bottom)); }
+    .t-btn { min-width: 50px; height: 42px; font-size: 8px; padding: 3px 6px; border-radius: 10px; }
+    .t-btn svg { width: 16px; height: 16px; }
+    .t-btn.atk-huge { width: 88px; height: 88px; min-width: 88px; font-size: 11px; }
+    .t-btn.atk-huge svg { width: 24px; height: 24px; }
+    .intro-box { padding: 14px 18px; }
+    .intro-title { font-size: 20px; margin-bottom: 4px; }
+    .intro-sub { font-size: 11px; margin-bottom: 10px; }
+    .intro-grid { margin-bottom: 10px; }
+  }
+  /* Minecraft Creative Inventory & World Menu Modal */
+  #inv-modal {
+    position: fixed; inset: 0; z-index: 45; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(7, 8, 10, 0.72);
+  }
+  #inv-modal.open { display: flex; }
+  .inv-box {
+    width: min(560px, 94vw); max-height: 86dvh; overflow-y: auto;
+    background: #0D0F13; border: 1px solid var(--border); padding: 16px 18px;
+    font-family: var(--font-mono);
+  }
+  .inv-hdr {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 12px;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.1em;
+  }
+  .inv-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+    gap: 6px; margin-bottom: 14px;
+  }
+  .inv-item {
+    background: #131720; border: 1px solid var(--border); padding: 7px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    cursor: pointer; font-size: 8px; color: var(--muted); text-align: center;
+  }
+  .inv-item:hover { border-color: var(--accent); color: var(--ink); background: #1A202D; }
+  .inv-item canvas { width: 30px; height: 30px; image-rendering: pixelated; border: 1px solid rgba(0,0,0,0.5); }
+  .slot canvas.gear-art, .inv-item canvas.gear-art {
+    image-rendering: auto; border: none; width: 82%; height: auto; max-height: 100%;
+    filter: drop-shadow(0 2px 2px #040811a6);
+  }
+  .inv-item canvas.gear-art { width: min(54px, 100%); transition: transform .18s ease; }
+  .slot-num { z-index: 1; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .inv-item:hover canvas.gear-art { transform: translateY(-2px) rotate(-5deg) scale(1.08); }
+  }
+  .inv-sec {
+    font-size: 10px; color: var(--muted); letter-spacing: 0.1em;
+    margin: 10px 0 6px; border-top: 1px solid var(--border); padding-top: 8px;
+  }
+  .inv-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .inv-act {
+    background: #131720; border: 1px solid var(--border); color: var(--ink);
+    font-family: var(--font-mono); font-size: 10px; padding: 6px 10px; cursor: pointer;
+    text-transform: uppercase;
+  }
+  .inv-act:hover { border-color: var(--accent); color: var(--accent); }
+  #job-hint:not(:empty) {max-width:260px;margin-top:5px;border-top:1px solid var(--border);padding-top:5px;color:#ffd099;white-space:normal;line-height:1.45}
+  #save-status:not(:empty) {position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:150;background:#482612;color:white;padding:8px 14px;font:12px var(--font-sans)}
+  .settings-sheet {margin:auto;width:min(440px,92vw);max-height:90dvh;overflow:auto;padding:20px;background:#101d2e;color:#ecf4ff;border:1px solid #40536a;border-radius:14px;font:15px/1.5 system-ui;touch-action:pan-y;color-scheme:dark}
+  .settings-sheet::backdrop {background:#030812ba}
+  .settings-sheet form {float:right}
+  .settings-sheet h2 {margin:0 0 16px}
+  .settings-sheet label {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+  .settings-sheet select,.settings-sheet input {max-width:65%;padding:8px;border-radius:6px;background:#243650;color:inherit;border:1px solid #46617c}
+  .settings-sheet button:disabled {opacity:.45}
+  #build-panel {margin:auto 12px auto auto;width:min(345px,92vw);font-size:14px}
+  #build-panel::backdrop {background:#03081230}
+  #build-panel input:not([type=checkbox]) {width:48%}
+  #build-panel .btn,.settings-sheet>.btn {min-height:40px;padding:8px 11px;margin:2px}
+  #world-sync {font-size:12px;color:#adcfca}
+  #perf-readout {font-size:9px;color:var(--muted);margin-top:3px}
+
+#bottom-bar {
+  display: none; position: fixed; top: 44px; bottom: auto; left: 8px; right: auto;
+  width: min(440px, 94vw); height: auto; max-height: 78dvh; overflow-y: auto;
+  z-index: 80; padding: 14px; box-sizing: border-box;
+  background: #0d1016;
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  flex-direction: column; align-items: stretch; gap: 8px;
+}
+body.menu-open #bottom-bar { display: flex; }
+.menu-sec {
+  font-size: 9px; color: var(--muted); letter-spacing: 0.12em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 3px; margin-top: 4px;
+}
+.menu-sec:first-child { margin-top: 0; }
+#bottom-bar .hud-group { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+#bottom-bar .btn {
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px;
+  background: rgba(22, 26, 36, 0.72);
+}
+#bottom-bar .btn.active { border-color: var(--accent); background: var(--accent); color: #07080A; }
+#btn-hud-toggle { position: sticky; left: 0; z-index: 3; flex-shrink: 0; touch-action: manipulation; }
+.menu-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; }
+.menu-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+.menu-tab {
+  background: #141923; border: 1px solid var(--border); color: var(--muted);
+  border-radius: 6px; padding: 5px 9px; font-family: var(--font-mono); font-size: 9px; font-weight: 800; cursor: pointer;
+}
+.menu-tab.active { background: #38bdf8; border-color: #38bdf8; color: #07080a; }
+.menu-pane { display: none; flex-direction: column; gap: 8px; }
+.menu-pane.active { display: flex; }
+body.in-vehicle #t-act, body.in-vehicle #t-mine, body.in-vehicle #t-build, body.in-vehicle #t-scope, body.in-vehicle #t-atk { display: none !important; }
+body.in-car #t-up, body.in-car #t-down, body.in-boat #t-up, body.in-boat #t-down { display: none !important; }
+#world-loader {
+  display: none; flex-direction: column; align-items: center; gap: 14px;
+  background: rgba(14, 17, 23, 0.92); border: 2px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72); border-radius: 8px;
+  padding: 28px 34px; width: min(380px, 90vw); text-align: center;
+  font-family: var(--font-mono);
+}
+#intro-overlay.is-loading .mc-title-wrap { display: none; }
+#intro-overlay.is-loading #world-loader { display: flex; }
+#loader-grid {
+  width: 136px; height: 136px; image-rendering: pixelated;
+  background: #0b0e14; border: 2px solid #2b3344;
+}
+#loader-title { font-size: 16px; font-weight: 800; letter-spacing: 0.14em; color: #f8fafc; }
+#loader-pct { font-size: 20px; font-weight: 800; color: #4ADE80; }
+.loader-track {
+  width: 100%; height: 10px; background: #1e2430; border: 1px solid #334155; overflow: hidden;
+}
+#loader-bar-fill {
+  width: 0%; height: 100%; background: linear-gradient(90deg, #22c55e, #4ade80);
+  transition: width 0.08s linear;
+}
+#loader-sub { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; }
+#train-list-modal {
+  display: none; position: fixed; inset: 0; z-index: 165;
+  background: rgba(5, 7, 10, 0.72); backdrop-filter: blur(8px);
+  align-items: center; justify-content: center;
+}
+#train-list-modal.open { display: flex; }
+.train-box {
+  width: min(620px, 94vw); max-height: 82dvh; overflow-y: auto;
+  background: rgba(13, 16, 22, 0.96); border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px; padding: 16px; font-family: var(--font-mono);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+}
+.train-list-grid { display: flex; flex-direction: column; gap: 8px; }
+.train-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: #131720; border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; cursor: pointer;
+}
+.train-row:hover { border-color: #2dd4bf; background: #18202c; }
+.train-row.active { border-color: #4ade80; background: #14261e; }
+.train-meta { display: flex; flex-direction: column; gap: 3px; }
+.train-name { font-size: 12px; font-weight: 700; color: #f8fafc; }
+.train-sub { font-size: 10px; color: var(--muted); }
+.train-badge {
+  font-size: 10px; font-weight: 700; padding: 5px 10px; border-radius: 6px;
+  background: #0f766e; color: #ffffff; white-space: nowrap;
+}
+.train-row.active .train-badge { background: #22c55e; color: #052e16; }
+#gauge-trains-btn {
+  display: none; margin-left: 8px; padding: 3px 8px; border-radius: 5px;
+  border: 1px solid rgba(45, 212, 191, 0.45); background: rgba(15, 118, 110, 0.35);
+  color: #5eead4; font-family: var(--font-mono); font-size: 9px; font-weight: 700; cursor: pointer;
+}
+#gauge-trains-btn:hover { background: #0f766e; color: #fff; }
+#garage-modal {
+  display: none; position: fixed; inset: 0; z-index: 175;
+  background: radial-gradient(circle at 65% 40%, #161d2b 0%, #07090e 85%);
+  color: var(--ink); font-family: var(--font-mono);
+  flex-direction: column;
+}
+#garage-modal.open { display: flex; }
+.gar-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,0.1);
+  background: rgba(10,13,19,0.86); backdrop-filter: blur(10px);
+}
+.gar-tabs { display: flex; gap: 8px; }
+.gar-tab {
+  background: #131720; border: 1px solid var(--border); color: var(--muted);
+  padding: 7px 14px; border-radius: 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.gar-tab.active { background: var(--accent); border-color: var(--accent); color: #07080a; }
+.gar-body {
+  flex: 1; display: grid; grid-template-columns: 320px 1fr; min-height: 0;
+}
+@media (max-width: 780px) { .gar-body { grid-template-columns: 1fr; grid-template-rows: 220px 1fr; } }
+.gar-list {
+  overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  border-right: 1px solid rgba(255,255,255,0.08); background: rgba(9,12,17,0.75);
+}
+.gar-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: #121620; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.gar-card:hover { border-color: #38bdf8; background: #172030; }
+.gar-card.active { border-color: var(--accent); background: #1f1b16; }
+.gar-rank {
+  width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 900; flex-shrink: 0;
+}
+.rank-C { background: #334155; color: #e2e8f0; }
+.rank-B { background: #0284c7; color: #e0f2fe; }
+.rank-A { background: #9333ea; color: #f3e8ff; }
+.rank-S { background: #eab308; color: #422006; }
+.rank-SP { background: linear-gradient(135deg, #22d3ee, #f43f5e); color: #ffffff; box-shadow: 0 0 12px rgba(34,211,238,0.55); }
+.gar-stage {
+  position: relative; min-height: 0; display: grid;
+  grid-template-columns: 1fr 310px;
+}
+.gar-canvas-wrap { position: relative; min-width: 0; min-height: 0; }
+#garage-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+#garage-canvas:active { cursor: grabbing; }
+.gar-hud {
+  background: rgba(11, 14, 21, 0.92); backdrop-filter: blur(12px);
+  border-left: 1px solid rgba(255,255,255,0.14); padding: 16px 18px;
+  display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  overflow-y: auto;
+}
+@media (max-width: 900px) {
+  .gar-body { grid-template-columns: 1fr; grid-template-rows: 132px 1fr; }
+  .gar-list { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .gar-stage { display: flex; flex-direction: column; }
+  .gar-canvas-wrap { flex: 1 1 56%; min-height: 190px; }
+  .gar-hud {
+    flex: 0 0 auto; max-height: 44%; border-left: none;
+    border-top: 1px solid rgba(255,255,255,0.14); padding: 10px 14px; gap: 6px;
+  }
+}
+.gar-stat { display: flex; flex-direction: column; gap: 3px; font-size: 10px; }
+.gar-stat-top { display: flex; justify-content: space-between; color: #cbd5e1; }
+.gar-bar { height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden; }
+.gar-bar > div { height: 100%; background: linear-gradient(90deg, #38bdf8, #22d3ee); transition: width 0.3s ease; }
+.gar-go {
+  margin-top: 4px; padding: 10px; border: none; border-radius: 6px; cursor: pointer;
+  background: linear-gradient(90deg, #f97316, #f59e0b); color: #090b0f;
+  font-family: var(--font-mono); font-size: 12px; font-weight: 900; letter-spacing: 0.08em;
+}
+.gar-go:hover { filter: brightness(1.1); }
+  #sniper-scope {
+    display: none; position: fixed; inset: 0; z-index: 95; pointer-events: none;
+    background: radial-gradient(circle at center, transparent 32vh, rgba(4,6,10,0.97) 33vh);
+  }
+  #scope-exit-btn {
+    pointer-events: auto; position: fixed; top: 54px; right: 16px; z-index: 98;
+    background: rgba(239, 68, 68, 0.9); border: 1px solid #fca5a5; color: #fff;
+    padding: 8px 14px; border-radius: 8px; font-family: var(--font-mono);
+    font-size: 11px; font-weight: 800; letter-spacing: 0.08em; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.55);
+  }
+  .scope-tag, #block-label { transition: opacity 0.45s ease; }
+  .scope-tag.fade-out, #block-label.fade-out { opacity: 0; pointer-events: none; }
+#sniper-scope.open { display: block; }
+#sniper-scope::before, #sniper-scope::after {
+  content: ''; position: absolute; background: rgba(15, 23, 42, 0.85);
+}
+#sniper-scope::before { left: 0; right: 0; top: 50%; height: 2px; transform: translateY(-1px); }
+#sniper-scope::after { top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-1px); }
+.scope-dot {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border-radius: 50%;
+  background: #ef4444; transform: translate(-50%,-50%); box-shadow: 0 0 8px #ef4444;
+}
+.scope-tag {
+  position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%);
+  font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: #38bdf8;
+  background: rgba(10,14,22,0.8); padding: 4px 10px; border-radius: 5px; border: 1px solid rgba(56,189,248,0.4);
+}
+body.sniper-scoped #crosshair { display: none !important; }
+#hit-vignette {
+  position: fixed; inset: 0; z-index: 92; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at center, transparent 48%, rgba(220, 38, 38, 0.65) 100%);
+  transition: opacity 0.14s ease-out;
+}
+#hit-vignette.flash { opacity: 1; }
+#redstone-tip {
+  display: none; font-size: 10px; font-weight: 700; color: #fca5a5;
+  background: rgba(20, 10, 14, 0.85); border: 1px solid rgba(239, 68, 68, 0.45);
+  padding: 3px 10px; border-radius: 5px; margin-bottom: 4px; letter-spacing: 0.06em;
+}
+#craft-modal, #chest-modal {
+  display: none; position: fixed; inset: 0; z-index: 170;
+  background: rgba(5, 7, 10, 0.78); backdrop-filter: blur(8px);
+  align-items: center; justify-content: center; font-family: var(--font-mono);
+}
+#craft-modal.open, #chest-modal.open { display: flex; }
+.craft-box {
+  width: min(780px, 95vw); max-height: 86dvh; overflow-y: auto;
+  background: rgba(13, 16, 22, 0.96); border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 10px; padding: 16px; box-shadow: 0 24px 64px rgba(0,0,0,0.75);
+}
+.craft-layout { display: grid; grid-template-columns: 1fr 290px; gap: 14px; }
+@media (max-width: 720px) { .craft-layout { grid-template-columns: 1fr; } }
+.craft-recipes { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.craft-rec {
+  display: flex; justify-content: space-between; align-items: center; padding: 8px 10px;
+  background: #131720; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 11px;
+}
+.craft-rec:hover { border-color: #38bdf8; }
+.craft-rec.active { border-color: #4ade80; background: #14261e; }
+.bag-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.bag-chip { font-size: 9px; padding: 3px 7px; border-radius: 4px; background: #181e2a; border: 1px solid #2b3446; color: #cbd5e1; }
+.inv-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.inv-tab { background: #131720; border: 1px solid var(--border); color: var(--muted); font-family: var(--font-mono); font-size: 10px; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+.inv-tab.active { background: var(--accent); border-color: var(--accent); color: #07080a; font-weight: 800; }
+#surv-hp-wrap {
+  display: none; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10px;
+  font-weight: 800; color: #fecaca; background: rgba(15, 18, 26, 0.85);
+  border: 1px solid rgba(239, 68, 68, 0.45); border-radius: 6px; padding: 3px 10px;
+}
+.surv-hp-track { width: 120px; height: 7px; background: #1e2430; border-radius: 3px; overflow: hidden; }
+#surv-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #dc2626, #ef4444); transition: width 0.14s ease; }
+
+/* === GENSHIN / WUWA MINIMAP, BATTLE ROYALE & RACING UI, GARAGE SHOWROOM === */
+body.mode-br #mc-hud, body.mode-race #mc-hud,
+body.mode-br #minimap-box, body.mode-race #minimap-box,
+body.mode-br #t-mine, body.mode-br #t-build,
+body.mode-race #touch-actions #t-mine, body.mode-race #touch-actions #t-build,
+body.mode-race #touch-actions #t-atk, body.mode-race #touch-actions #t-scope,
+body.mode-race #touch-actions #t-reload { display: none !important; }
+body.in-tank #t-atk { display: inline-flex !important; }
+body:not(.mode-br) #br-hud, body:not(.mode-race) #race-hud { display: none !important; }
+body:not(.mode-br):not(.mode-race) #wuwa-wrap { display: none !important; }
+#top-bar, #top-restore, #coords-box, #controls-hint, #wuwa-coords { display: none !important; }
+#btn-quick-pause {
+  position: fixed; top: 10px; right: 10px; z-index: 36;
+  width: 34px; height: 34px; border-radius: 9px;
+  background: rgba(9, 13, 22, 0.88); border: 1px solid rgba(255,255,255,0.22);
+  color: #f8fafc; font: 900 15px/1 var(--font-mono); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(8px); touch-action: manipulation;
+}
+#br-hitmarker {
+  position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  pointer-events: none; z-index: 30; opacity: 0; transform: scale(0.8);
+  transition: opacity 0.08s, transform 0.08s; color: #fff;
+}
+#br-hitmarker.show { opacity: 1; transform: scale(1.12); }
+#br-hitmarker::before, #br-hitmarker::after {
+  content: ''; position: absolute; left: 50%; top: 0; width: 2.5px; height: 26px;
+  background: currentColor; box-shadow: 0 0 6px rgba(0,0,0,0.9); margin-left: -1.25px;
+}
+#br-hitmarker::before { transform: rotate(45deg); }
+#br-hitmarker::after { transform: rotate(-45deg); }
+#br-kill-banner {
+  position: fixed; top: 18%; left: 50%; transform: translate(-50%, -8px);
+  z-index: 32; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, rgba(15,23,42,0.94), rgba(185,28,28,0.92), rgba(15,23,42,0.94));
+  border: 1px solid #facc15; border-radius: 8px; padding: 6px 18px;
+  font: 900 12px var(--font-mono); color: #fef08a; letter-spacing: 0.08em;
+  transition: opacity 0.16s, transform 0.16s;
+}
+#br-kill-banner.show { opacity: 1; transform: translate(-50%, 0); }
+body.br-in-plane .br-bottom, body.br-in-plane #br-loot-strip,
+body.br-in-plane #touch-actions, body.br-in-plane #touch-joy { display: none !important; }
+body.mode-br:not(.in-vehicle) #touch-actions #t-down,
+body.mode-br:not(.in-vehicle) #touch-actions #t-brake,
+body.mode-br:not(.in-vehicle) #touch-actions #t-mine,
+body.mode-br:not(.in-vehicle) #touch-actions #t-build { display: none !important; }
+#t-jetpack { display: none; border-color: #22d3ee; color: #22d3ee; }
+body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { display: flex !important; }
+#br-jetpack-wrap { display: none; align-items: center; gap: 4px; font-size: 8px; color: #22d3ee; font-weight: 800; }
+.br-jp-track { width: 52px; height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden; border: 1px solid rgba(34,211,238,0.35); }
+#br-jetpack-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+
+#wuwa-wrap {
+  position: fixed; top: 10px; left: 12px; z-index: 26;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  pointer-events: auto; cursor: pointer;
+}
+.wuwa-ring {
+  position: relative; width: 152px; height: 152px; border-radius: 50%;
+  padding: 4px;
+  background: radial-gradient(circle, rgba(14,21,36,0.92), rgba(7,11,20,0.96));
+  border: 2px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+#wuwa-cvs { display: block; width: 100%; height: 100%; border-radius: 50%; }
+#wuwa-north {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #0f172a; border: 1.5px solid #facc15; color: #facc15;
+  font: 900 10px/16px var(--font-mono); text-align: center; pointer-events: none;
+}
+.wuwa-zooms { position: absolute; right: -8px; bottom: 8px; display: flex; flex-direction: column; gap: 3px; }
+.wuwa-zoom-btn {
+  width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28);
+  background: rgba(13, 18, 30, 0.92); color: #e2e8f0; font: 900 12px/1 var(--font-mono); cursor: pointer;
+}
+.wuwa-meta {
+  background: rgba(9, 13, 22, 0.86); border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 8px; padding: 3px 9px; text-align: center; font-family: var(--font-mono);
+}
+#wuwa-zone-tag { font-size: 9px; font-weight: 800; color: #facc15; letter-spacing: 0.08em; }
+#wuwa-coords { font-size: 8px; color: #94a3b8; }
+
+#tactical-map-modal {
+  display: none; position: fixed; inset: 0; z-index: 190;
+  background: rgba(6, 9, 16, 0.9); backdrop-filter: blur(8px);
+  align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+}
+#tactical-map-modal.open { display: flex; }
+.tactical-map-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: min(96vw, 540px); font-family: var(--font-mono);
+}
+.tactical-map-toolbar b { color: #facc15; font-size: 12px; }
+.tactical-map-actions { display: flex; gap: 6px; }
+.tactical-map-actions .inv-act { min-height: 44px; white-space: nowrap; }
+#tactical-pin-tank { color: #ffcf95; border-color: #fb923c; }
+#tactical-pin-tank[hidden] { display: none; }
+#tactical-map-cvs {
+  width: min(82vmin, 540px, calc(100dvh - 65px)); height: min(82vmin, 540px, calc(100dvh - 65px));
+  border-radius: 12px; border: 2px solid #facc15; cursor: crosshair;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+}
+
+#br-hud { position: fixed; inset: 0; pointer-events: none; z-index: 55; font-family: var(--font-mono); }
+.br-top-right {
+  position: fixed; top: 10px; right: 52px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+}
+.br-pill-row {
+  display: flex; gap: 8px; background: rgba(9, 13, 22, 0.88);
+  border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 6px 12px; font-size: 11px; font-weight: 800;
+}
+.br-pill-row b { color: #facc15; }
+#br-zone-val { color: #38bdf8; }
+#br-killfeed { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; max-width: 280px; }
+.br-kf-item {
+  background: rgba(11, 16, 28, 0.82); border-right: 3px solid #94a3b8; padding: 3px 8px;
+  font-size: 9px; color: #cbd5e1; border-radius: 4px 0 0 4px;
+}
+.br-kf-item.me { border-right-color: #facc15; color: #fef08a; }
+#br-drop-bar {
+  position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 75;
+  display: none; gap: 10px; align-items: center; pointer-events: auto; touch-action: manipulation;
+  background: rgba(11, 17, 30, 0.96); border: 2px solid #facc15; border-radius: 12px; padding: 8px 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65); max-width: 92vw;
+}
+#br-drop-bar button {
+  background: #facc15; color: #0f172a; border: 0; border-radius: 8px; padding: 9px 16px; min-height: 36px;
+  font: 900 11px var(--font-mono); cursor: pointer; touch-action: manipulation; pointer-events: auto; white-space: nowrap;
+}
+#br-drop-bar button.sec { background: #38bdf8; }
+#br-cast-wrap {
+  position: fixed; bottom: 138px; left: 50%; transform: translateX(-50%);
+  display: none; flex-direction: column; align-items: center; gap: 4px;
+  background: rgba(10, 15, 25, 0.9); border: 1px solid #38bdf8; border-radius: 8px; padding: 5px 12px; min-width: 190px;
+}
+#br-cast-track { width: 100%; height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden; }
+#br-cast-fill { width: 0%; height: 100%; background: #38bdf8; }
+#br-cast-txt { font-size: 9px; color: #e2e8f0; font-weight: 800; }
+#br-loot-strip {
+  position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%);
+  display: none; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: min(92vw, 540px); pointer-events: auto;
+}
+.br-loot-btn {
+  background: rgba(10, 15, 25, 0.92); border: 1.5px solid #38bdf8; color: #f8fafc;
+  border-radius: 6px; padding: 5px 10px; font: 800 10px var(--font-mono); cursor: pointer;
+}
+.br-bottom {
+  position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: auto;
+  background: rgba(10, 14, 22, 0.9); border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 10px; padding: 7px 12px; max-width: 94vw;
+}
+.br-vitals-row { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: space-between; font-size: 10px; }
+.br-hp-wrap { display: flex; align-items: center; gap: 6px; flex: 1; }
+.br-hp-track { flex: 1; height: 8px; background: #1e293b; border-radius: 4px; overflow: hidden; min-width: 110px; }
+#br-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); transition: width 0.12s; }
+.br-boost-track { width: 70px; height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden; }
+#br-boost-fill { width: 0%; height: 100%; background: #38bdf8; }
+.br-gear-chips { display: flex; gap: 5px; font-size: 8px; color: #cbd5e1; }
+.br-gear-chips span { background: #1e293b; padding: 2px 6px; border-radius: 4px; border: 1px solid #334155; }
+.br-slots-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.br-slot {
+  background: #131926; border: 1.5px solid rgba(255,255,255,0.14); border-radius: 6px;
+  padding: 4px 8px; min-width: 78px; text-align: left; cursor: pointer; color: #f1f5f9;
+}
+.br-slot.active { background: #1e293b; box-shadow: 0 0 10px rgba(56,189,248,0.35); }
+.br-slot-name { font-size: 9px; font-weight: 900; display: block; }
+.br-slot-ammo { font-size: 8px; color: #94a3b8; }
+#br-ammo-readout { font-size: 14px; font-weight: 900; color: #facc15; padding: 0 6px; }
+.br-med-btn {
+  background: #13221d; border: 1px solid #22c55e; color: #86efac; border-radius: 5px;
+  padding: 4px 7px; font: 800 9px var(--font-mono); cursor: pointer;
+}
+#br-throw-btn {
+  background: #271a14; border: 1px solid #f97316; color: #fed7aa; border-radius: 5px;
+  padding: 4px 8px; font: 800 9px var(--font-mono); cursor: pointer;
+}
+#br-dmg-layer { position: fixed; inset: 0; pointer-events: none; z-index: 29; overflow: hidden; }
+.br-dmg-pop {
+  position: absolute; transform: translate(-50%, -50%); font: 900 14px var(--font-mono);
+  color: #fff; text-shadow: 0 2px 4px #000; pointer-events: none;
+}
+.br-dmg-pop.head { color: #facc15; font-size: 18px; }
+#br-hit-dir {
+  position: fixed; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px;
+  border-radius: 50%; border-top: 8px solid rgba(239, 68, 68, 0.9);
+  pointer-events: none; z-index: 28; opacity: 0; transition: opacity 0.1s;
+}
+#br-flash-overlay {
+  position: fixed; inset: 0; background: #fff; pointer-events: none; z-index: 160; opacity: 0;
+}
+
+#race-hud { position: fixed; inset: 0; pointer-events: none; z-index: 24; font-family: var(--font-mono); }
+#race-countdown {
+  position: fixed; top: 36%; left: 50%; transform: translate(-50%, -50%);
+  display: none; font: 900 72px var(--font-mono); color: #facc15; text-shadow: 0 6px 24px #000;
+}
+.race-top-right {
+  position: fixed; top: 10px; right: 52px; background: rgba(9, 13, 22, 0.9);
+  border: 1px solid rgba(34, 211, 238, 0.4); border-radius: 10px; padding: 7px 12px;
+  display: flex; gap: 10px; align-items: center; font-weight: 900;
+}
+.race-nitro-wrap { display: flex; align-items: center; gap: 5px; font-size: 9px; color: #38bdf8; }
+.race-nitro-track { width: 64px; height: 7px; background: #1e293b; border-radius: 4px; overflow: hidden; }
+#race-nitro-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #06b6d4, #facc15); transition: width 0.08s; }
+#race-pos-val { font-size: 18px; color: #facc15; }
+#race-lap-val { font-size: 12px; color: #38bdf8; }
+#race-time-val { font-size: 12px; color: #e2e8f0; }
+#race-wrong-way, #race-slipstream {
+  position: fixed; top: 24%; left: 50%; transform: translateX(-50%);
+  display: none; padding: 6px 14px; border-radius: 8px; font-weight: 900; font-size: 13px;
+}
+#race-wrong-way { background: rgba(220, 38, 38, 0.9); color: #fff; }
+#race-slipstream { background: rgba(14, 165, 233, 0.85); color: #fff; top: 18%; }
+
+.br-modal-overlay {
+  display: none; position: fixed; inset: 0; z-index: 195; background: rgba(6, 9, 16, 0.86);
+  backdrop-filter: blur(8px); align-items: center; justify-content: center; font-family: var(--font-mono);
+}
+.br-modal-overlay.open { display: flex; }
+.br-modal-card {
+  width: min(460px, 92vw); background: #0f1623; border: 2px solid #facc15; border-radius: 14px;
+  padding: 20px; display: flex; flex-direction: column; gap: 12px; color: #f8fafc;
+}
+.race-track-btn {
+  text-align: left; background: #162133; border: 1px solid #2b3b55; border-radius: 8px;
+  padding: 10px 12px; color: #f8fafc; cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+}
+.race-track-btn:hover { border-color: #38bdf8; background: #1d2c44; }
+.race-track-btn small { color: #94a3b8; font-size: 10px; }
+
+/* Garage Animated Loader & Paint Swatches */
+#gar-loader {
+  position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(7, 10, 18, 0.56); backdrop-filter: blur(3px); z-index: 5; pointer-events: none;
+}
+.gar-spin {
+  width: 48px; height: 48px; border-radius: 50%; border: 4px solid rgba(56, 189, 248, 0.22);
+  border-top-color: #facc15; border-right-color: #38bdf8; animation: garSpin 0.8s linear infinite;
+}
+@keyframes garSpin { to { transform: rotate(360deg); } }
+.gar-load-track { width: 200px; height: 6px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; }
+#gar-loader-bar { width: 10%; height: 100%; background: linear-gradient(90deg, #38bdf8, #facc15); transition: width 0.12s; }
+#gar-loader-pct { font-size: 11px; font-weight: 800; color: #e2e8f0; letter-spacing: 0.08em; }
+#gar-custom-row { display: none; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.gar-swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.28); cursor: pointer; }
+.gar-swatch.active { border-color: #facc15; transform: scale(1.16); box-shadow: 0 0 10px rgba(250,204,21,0.7); }
+
+@media (max-width: 920px), (pointer: coarse) {
+  #wuwa-wrap { top: 8px; left: 8px; }
+  .wuwa-ring { width: 102px; height: 102px; }
+  .br-top-right { top: 8px; right: 48px; }
+  .race-top-right { top: 8px; right: 48px; padding: 5px 9px; gap: 8px; }
+  #br-drop-bar { top: 44px; padding: 6px 10px; gap: 8px; }
+  #br-drop-bar button { padding: 8px 12px; min-height: 34px; font-size: 10px; }
+  body.mode-br #touch-joy { left: 8px; bottom: 8px; width: 88px; height: 88px; }
+  body.mode-br #touch-actions { right: 8px; bottom: 8px; gap: 4px; }
+  body.mode-br #touch-actions .t-btn { min-width: 44px; height: 38px; padding: 3px 5px; font-size: 8px; border-radius: 9px; }
+  body.mode-br #touch-actions .t-btn.atk-huge { width: 68px; height: 68px; min-width: 68px; font-size: 10px; }
+  body.mode-br .br-bottom {
+    left: 100px; right: 234px; bottom: 6px; transform: none;
+    width: auto; max-width: none; padding: 4px 6px; gap: 3px;
+  }
+  body.mode-br .br-vitals-row { gap: 5px; font-size: 9px; }
+  body.mode-br .br-hp-track { min-width: 60px; height: 6px; }
+  body.mode-br .br-boost-track { width: 42px; height: 5px; }
+  body.mode-br .br-gear-chips { display: none; }
+  body.mode-br .br-slots-row { gap: 3px; flex-wrap: wrap; }
+  body.mode-br .br-slot { min-width: 48px; padding: 2px 5px; }
+  body.mode-br .br-slot-name { font-size: 8px; }
+  body.mode-br .br-slot-ammo { font-size: 7px; }
+  body.mode-br #br-ammo-readout { font-size: 11px; padding: 0 3px; }
+  body.mode-br .br-med-btn, body.mode-br #br-throw-btn { padding: 2px 5px; font-size: 8px; }
+}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/assets/three-r160/build/three.module.js",
+    "three/addons/": "/assets/three-r160/examples/jsm/"
+  }
+}
+</script>
+<link rel="stylesheet" href="./travel.css">
+<link rel="stylesheet" href="./challenge.css">
+<link rel="stylesheet" href="./launcher.css">
+<link rel="stylesheet" href="./survival.css">
+<link rel="stylesheet" href="./tactical-ui.css">
+</head>
+<body class="top-collapsed">
+<div id="canvas-wrap"></div>
+<div id="nitro-vignette"></div>
+<div id="hit-vignette"></div>
+<div id="br-flash-overlay"></div>
+<div id="br-hit-dir"></div>
+<div id="br-dmg-layer"></div>
+<div id="wuwa-wrap" title="Tap to open 1024m Tactical Map">
+  <div class="wuwa-ring">
+    <canvas id="wuwa-cvs" width="164" height="164"></canvas>
+    <div id="wuwa-north">N</div>
+    <div class="wuwa-zooms">
+      <button id="wuwa-zoom-in" class="wuwa-zoom-btn" type="button">+</button>
+      <button id="wuwa-zoom-out" class="wuwa-zoom-btn" type="button">-</button>
+    </div>
+  </div>
+  <div class="wuwa-meta"><div id="wuwa-zone-tag">DOWNTOWN CITY</div><div id="wuwa-coords">0, 0</div></div>
+</div>
+
+<div id="br-hud">
+  <button type="button" id="br-vehicle-entry" hidden><kbd aria-hidden="true" hidden></kbd><span>Enter vehicle</span></button>
+  <div id="br-heading" aria-hidden="true"><div></div><b></b></div>
+  <div id="br-pack-panel" hidden>
+    <header>Field kit<button type="button" aria-label="Close inventory">×</button></header>
+    <div id="br-pack-list"></div>
+  </div>
+  <div class="br-top-right">
+    <div class="br-pill-row"><span>ALIVE <b id="br-alive-val">30</b></span><span>KILLS <b id="br-kills-val">0</b></span><span id="br-zone-val">SAFE P1 · 35S</span></div>
+    <div id="br-killfeed"></div>
+  </div>
+  <div id="br-drop-bar">
+    <span id="br-drop-label" style="font-size:11px;font-weight:800;color:#facc15;white-space:nowrap;">TRANSPORT FLYOVER</span>
+    <button id="br-eject-btn" type="button">JUMP / EJECT (SPACE)</button>
+    <button id="br-quickdrop-btn" class="sec" type="button">QUICK DROP</button>
+  </div>
+  <div id="br-cast-wrap"><span id="br-cast-txt">RELOADING</span><div id="br-cast-track"><div id="br-cast-fill"></div></div></div>
+  <div id="br-loot-strip"></div>
+  <div class="br-bottom">
+    <div class="br-vitals-row">
+      <button type="button" id="br-pack-toggle" aria-label="Open inventory" aria-expanded="false" aria-controls="br-pack-panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5V2h6v3M5 12H2v8h3m14-8h3v8h-3M9 5h6q4 0 4 5v12H5V10q0-5 4-5ZM5 14h14M8 17h5"/></svg></button><div class="br-hp-wrap"><span id="br-hp-txt">100 HP</span><div class="br-hp-track"><div id="br-hp-fill"></div></div><div class="br-boost-track" title="Energy Boost"><div id="br-boost-fill"></div></div><div id="br-jetpack-wrap" title="Jetpack Fuel (Q / Hold Space)"><span style="letter-spacing:0.06em;">JET</span><div class="br-jp-track"><div id="br-jetpack-fill"></div></div></div></div>
+      <div class="br-gear-chips"><span id="br-armor-helm">HELM Lv0</span><span id="br-armor-vest">VEST Lv0</span><span id="br-armor-bag">BAG Lv1</span></div>
+    </div>
+    <div class="br-slots-row">
+      <button id="br-slot-primary1" class="br-slot" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">EMPTY</span><span class="br-slot-ammo">--</span></button>
+      <button id="br-slot-primary2" class="br-slot" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">EMPTY</span><span class="br-slot-ammo">--</span></button>
+      <button id="br-slot-sidearm" class="br-slot active" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">P18C</span><span class="br-slot-ammo">17/17</span></button>
+      <button id="br-slot-melee" class="br-slot" type="button"><svg class="br-slot-icon" viewBox="0 0 38 13" aria-hidden="true" focusable="false"><path fill-rule="evenodd"></path></svg><span class="br-slot-name">KATANA</span><span class="br-slot-ammo">MELEE</span></button>
+      <span id="br-ammo-readout">17 / 34</span>
+      <button id="br-med-first_aid" class="br-med-btn" type="button">AID <b>0</b></button>
+      <button id="br-med-bandage" class="br-med-btn" type="button">BND <b>2</b></button>
+      <button id="br-med-energy_drink" class="br-med-btn" type="button">ENR <b>1</b></button>
+      <button id="br-throw-btn" type="button">FRAG (0)</button>
+    </div>
+  </div>
+</div>
+
+<div id="race-hud">
+  <button id="race-shift" type="button" data-state="charging" aria-disabled="true" aria-keyshortcuts="F">
+    <strong>PIXEL DASH</strong><progress id="race-shift-meter" max="2" value="0" aria-label="Pixel Dash charge"></progress>
+    <small id="race-shift-copy">0/2 · Amber gates</small>
+  </button>
+  <span id="race-exit-status" class="race-sr-status" role="status" aria-atomic="true"></span>
+  <div id="race-dial" title="Hold handbrake and steer to drift; release to recover"><span id="race-drift-state" hidden>Drift</span><strong id="race-speed">0</strong><small>KM/H</small><div><i id="race-boost"></i></div><small>N₂O</small></div>
+  <button id="track-reset">Reset</button>
+  <div id="race-countdown">3</div>
+  <div id="race-wrong-way">WRONG WAY — PRESS R TO RESET</div>
+  <div id="race-slipstream">SLIPSTREAM DRAFTING (+SPEED)</div>
+  <div class="race-telemetry" role="group" aria-label="Race telemetry">
+    <div class="race-top-right">
+      <span id="race-pos-val">8TH / 8</span>
+      <span id="race-lap-val">LAP 1/3</span>
+      <span id="race-time-val">0.0S</span>
+      <span id="race-goal"></span><div class="race-nitro-wrap">N2O<div class="race-nitro-track"><div id="race-nitro-fill"></div></div></div>
+    </div>
+    <span id="race-split"></span>
+  </div>
+</div>
+
+<div id="tactical-map-modal" aria-label="1024m Tactical Map">
+  <div class="tactical-map-toolbar">
+    <b title="Tap the map to pin a location">REGION MAP</b>
+    <div class="tactical-map-actions">
+      <button id="tactical-pin-tank" class="inv-act" aria-label="Pin tank location" hidden>PIN TANK</button>
+      <button id="tactical-clear-pin" class="inv-act">CLEAR PIN</button>
+      <button id="tactical-map-close" class="inv-act">CLOSE</button>
+    </div>
+  </div>
+  <canvas id="tactical-map-cvs" width="512" height="512"></canvas>
+</div>
+
+<div id="br-result-modal" class="br-modal-overlay">
+  <div class="br-modal-card">
+    <div class="review-controls"><button id="review-island" class="inv-act">Map replay</button> <button id="watch-island" class="inv-act">Watch rivals</button></div>
+    <small id="island-note"></small>
+    <canvas hidden width="320" height="320" id="island-replay"></canvas>
+    <h2 id="br-res-title" style="color:#facc15;margin:0;">MATCH COMPLETE</h2>
+    <p id="br-res-sub" style="margin:0;color:#cbd5e1;font-size:12px;"></p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;background:#162033;padding:10px;border-radius:8px;">
+      <div>KILLS: <b id="br-res-kills">0</b></div>
+      <div>DAMAGE: <b id="br-res-dmg">0</b></div>
+      <div>SURVIVAL: <b id="br-res-time">0:00</b></div>
+      <div>REWARD: <b id="br-res-credits" style="color:#4ade80;">+0 CR</b></div>
+    </div>
+    <button id="br-wallet" class="inv-act" type="button" data-open-wallet aria-haspopup="dialog">Wallet · <span data-wallet-balance>0</span> CR</button>
+    <div style="display:flex;gap:10px;">
+      <button id="br-play-again" class="gar-go" style="flex:1;">PLAY AGAIN</button>
+      <button id="br-back-menu" class="inv-act" style="padding:10px 14px;">MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<div id="br-map-modal" class="br-modal-overlay">
+  <div class="br-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="color:#e5a93c;margin:0;">Choose your drop</h2>
+      <button id="br-map-close" class="inv-act" type="button">CLOSE</button>
+    </div>
+    <p style="margin:0;font-size:12px;color:#8b97a8;">Choose a map for Battle Royale.</p>
+    <div id="br-map-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+<div id="creative-map-modal" class="br-modal-overlay">
+  <div class="br-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="color:#e5a93c;margin:0;">Choose your world</h2>
+      <button id="creative-map-close" class="inv-act" type="button">CLOSE</button>
+    </div>
+    <p style="margin:0;font-size:12px;color:#8b97a8;">Free flight, instant vehicle drops and a full sandbox toolkit.</p>
+    <div id="creative-map-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+<div id="creative-hud">
+  <div class="sb-location">
+    <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+    <span id="sb-map-name"></span><span id="sb-bots-count" hidden></span>
+  </div>
+  <div id="sb-compass" aria-hidden="true"><div></div><strong></strong></div>
+  <button id="sb-loadout" type="button" aria-label="Change equipment">
+    <svg viewBox="0 0 24 24"><path d="M3 6h18v13H3zM8 6V3h8v3M3 11h18M9 10v3h6v-3"/></svg>
+    <span id="sb-weapon-name"></span><b>∞</b>
+  </button>
+  <button type="button" id="sb-fly-badge" title="Toggle flight (G)" aria-label="Toggle flight">
+    <svg viewBox="0 0 24 24"><path d="M12 3 2 13l7-1 3 9 3-9 7 1Z"/></svg>
+  </button>
+</div>
+<div id="sandbox-dock">
+  <button id="sandbox-toggle-btn" aria-label="Sandbox tools" type="button" title="Toggle Sandbox Armory &amp; Vehicle Spawner (Tab)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17.5h7M17.5 14v7"/></svg><span>Tools</span>
+  </button>
+  <div id="sandbox-dock-panel">
+    <div class="sb-dock-hdr">
+      <span>Sandbox</span>
+      <button id="sb-close-btn" type="button" aria-label="Close Sandbox Panel">CLOSE</button>
+    </div>
+    <div class="sb-tabs">
+      <button type="button" data-sbtab="armory" class="active">WEAPONS</button>
+      <button type="button" data-sbtab="vehicles">VEHICLES</button>
+      <button type="button" data-sbtab="world">WORLD</button>
+      <button type="button" data-sbtab="bots">BOT SQUADS</button>
+    </div>
+    <div id="sandbox-dock-body"></div>
+  </div>
+</div>
+
+<div id="race-select-modal" class="br-modal-overlay">
+  <div class="br-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="color:#38bdf8;margin:0;">Race setup</h2>
+      <button id="race-select-close" class="inv-act">CLOSE</button>
+    </div>
+    <div class="race-options"><label>Event<select id="race-format"></select></label><label>Vehicle<select id="race-car"></select></label></div>
+    <p id="race-rules"></p>
+    <div id="race-track-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<div id="race-result-modal" class="br-modal-overlay">
+  <div class="br-modal-card">
+    <h2 id="race-res-title" style="color:#38bdf8;margin:0;">Race result</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;background:#162033;padding:10px;border-radius:8px;">
+      <div>POSITION: <b id="race-res-pos" style="color:#facc15;">#1 / 8</b></div>
+      <div>TRACK: <b id="race-res-track">GP</b></div>
+      <div>TOTAL TIME: <b id="race-res-time">0.0s</b></div>
+      <div>BEST LAP: <b id="race-res-best">0.0s</b></div>
+      <div>REWARD: <b id="race-res-credits" style="color:#4ade80;">+250 CR</b></div>
+    </div>
+    <p id="race-sector-coach" hidden></p>
+    <button id="race-best-ghost" type="button" class="inv-act" hidden>Set a Ghost</button>
+    <button id="race-wallet" class="inv-act" type="button" data-open-wallet aria-haspopup="dialog">Wallet · <span data-wallet-balance>0</span> CR</button>
+    <div style="display:flex;gap:10px;">
+      <button id="race-play-again" class="gar-go" style="flex:1;">RACE AGAIN</button>
+      <button id="race-change-track" class="inv-act" type="button">CHANGE TRACK</button>
+      <button id="race-back-menu" class="inv-act" style="padding:10px 14px;">MAIN MENU</button>
+    </div>
+  </div>
+</div>
+<dialog id="car-arena-picker" class="arena-dialog" aria-labelledby="car-arena-title" aria-describedby="car-arena-intro">
+  <p class="arena-kicker">SOLO ARCADE</p>
+  <h2 id="car-arena-title">Car Arena</h2>
+  <p id="car-arena-intro">Outscore five rivals before time runs out. Disabled cars respawn with a short shield.</p>
+  <p class="arena-drive-tip"><b>Steer to aim.</b> Tap <b>Fire</b> or press <kbd>F</kbd>. Keep moving to dodge.</p>
+  <form id="car-arena-setup">
+    <label class="arena-car">Your car <select id="car-arena-car" required autofocus></select></label>
+    <fieldset id="car-arena-power">
+      <legend>Choose one arcade weapon</legend>
+      <div class="arena-powers">
+        <label class="arena-kit" data-kit="pulse"><input name="arena-power" type="radio" value="pulse" checked><span><strong>Pulse</strong><small>Quick, narrow shots that nudge a rival on hit.</small></span></label>
+        <label class="arena-kit" data-kit="foam"><input name="arena-power" type="radio" value="foam"><span><strong>Foam</strong><small>A short shot that briefly slows a rival on hit.</small></span></label>
+      </div>
+    </fieldset>
+    <div class="arena-buttons"><button id="car-arena-back" type="button">Back</button><button id="car-arena-start" class="arena-primary" type="submit">Enter arena</button></div>
+  </form>
+</dialog>
+<div id="car-arena-hud" role="group" aria-label="Car Arena match" hidden>
+  <dl class="arena-stats">
+    <div class="arena-health"><dt>Integrity</dt><dd id="car-arena-hp">100 / 100</dd><meter id="car-arena-meter" min="0" max="100" value="100" aria-label="Vehicle integrity"></meter><span id="car-arena-guard" hidden></span></div>
+    <div><dt>Points</dt><dd id="car-arena-points">0</dd></div>
+    <div><dt>Time left</dt><dd id="car-arena-time">0:00</dd></div>
+    <div id="car-arena-leader-panel" hidden><dt>Leader</dt><dd id="car-arena-leader">0</dd></div>
+  </dl>
+  <button type="button" id="car-arena-pause-btn" aria-label="Pause Car Arena" title="Pause Car Arena"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg></button>
+  <div id="car-arena-status" role="status"></div>
+  <div id="car-arena-feedback" role="status" aria-atomic="true"></div>
+  <button type="button" id="car-arena-action" aria-label="Fire arcade weapon" aria-describedby="car-arena-action-name car-arena-action-state" aria-disabled="true" aria-keyshortcuts="F">
+    <strong class="arena-fire-label">Fire</strong><kbd aria-hidden="true">F</kbd>
+    <span id="car-arena-action-name">Pulse</span><small id="car-arena-action-state">Waiting</small>
+  </button>
+</div>
+<dialog id="car-arena-pause" class="arena-dialog arena-narrow" aria-labelledby="car-arena-pause-title">
+  <p class="arena-kicker">CAR ARENA</p><h2 id="car-arena-pause-title">Paused</h2>
+  <div class="arena-buttons"><button type="button" id="car-arena-pause-menu">Main menu</button><button type="button" id="car-arena-resume" class="arena-primary" autofocus>Resume</button></div>
+</dialog>
+<dialog id="car-arena-results" class="arena-dialog arena-narrow" aria-labelledby="car-arena-result-title">
+  <p class="arena-kicker">CAR ARENA</p><h2 id="car-arena-result-title">Match complete</h2>
+  <dl class="arena-results-stats">
+    <div><dt>Your points</dt><dd id="car-arena-result-points">0</dd></div>
+    <div id="car-arena-result-leader-panel" hidden><dt>Top rival</dt><dd id="car-arena-result-leader">0</dd></div>
+    <div><dt id="car-arena-best-title">Weapon best</dt><dd id="car-arena-best">—</dd></div>
+  </dl>
+  <p id="car-arena-result-status" role="status"></p>
+  <div class="arena-buttons"><button type="button" id="car-arena-menu">Main menu</button><button type="button" id="car-arena-retry" class="arena-primary" autofocus>Play again</button></div>
+</dialog>
+<div id="sniper-scope"><div class="scope-dot"></div><button id="scope-exit-btn" type="button">EXIT SCOPE &#10005;</button><div id="scope-tag" class="scope-tag">AWP 8&times; SCOPE &middot; R-CLICK / TAP EXIT</div></div>
+<output id="swim-meter" hidden></output>
+<div id="crosshair"></div>
+<div id="br-hitmarker"></div>
+<div id="br-kill-banner"></div>
+<button id="btn-quick-pause" type="button" title="Menu / Pause" aria-label="Pause"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="5" y="4" rx="1.5" width="5" height="16"/><rect x="14" y="4" rx="1.5" width="5" height="16"/></svg></button>
+<div id="quick-pause-modal" class="br-modal-overlay">
+  <div class="br-modal-card" style="width:min(340px,90vw);gap:9px;">
+    <h2 style="color:#facc15;margin:0;font-size:16px;">MATCH PAUSE / MENU</h2>
+    <button id="qp-resume" class="gar-go" type="button">RESUME</button>
+    <button id="qp-wallet" class="inv-act" type="button" data-open-wallet aria-haspopup="dialog">Wallet · <span data-wallet-balance>0</span> CR</button>
+    <button id="qp-garage" class="inv-act" type="button" style="padding:10px;">GARAGE &amp; ARMORY</button>
+    <button id="qp-settings" class="inv-act" type="button" style="padding:10px;">CONTROLS &amp; AUDIO</button>
+    <button id="qp-music" class="inv-act" type="button" style="padding:10px;">MY MUSIC</button>
+    <button id="qp-menu" class="inv-act" type="button" style="padding:10px;border-color:#ef4444;color:#fca5a5;">MAIN MENU</button>
+  </div>
+</div>
+<div id="prompt-banner">PRESS E TO ENTER VEHICLE</div>
+<div id="cmd-bar"><span style="color:#4ADE80;font-weight:700;">&gt;</span><input id="cmd-input" type="text" placeholder="/tp midtown | /time night | /weather rain | /fly" autocomplete="off" spellcheck="false"></div>
+<button id="top-restore" title="Show Top Bar">&#9662; HUD</button>
+
+<div id="top-bar" class="hud-bar">
+  <div class="hud-group">
+    <button id="btn-hud-toggle" class="btn" aria-expanded="false" aria-controls="bottom-bar" title="Game menu (H)">&#9776; MENU <span class="key">H</span></button>
+    <button id="btn-top-collapse" class="btn" title="Collapse Top Bar">&#9652;</button>
+    <div class="hud-cell brand">VOXEL<span>EARTH</span></div>
+    <div class="hud-cell"><span class="lbl">MODE</span><span id="hud-mode" class="val accent">ON FOOT</span></div>
+    <div class="hud-cell"><span class="lbl">SPD</span><span id="hud-spd" class="val">0 KM/H</span></div>
+    <div class="hud-cell"><span class="lbl">ALT</span><span id="hud-alt" class="val">21 M</span></div>
+    <div class="hud-cell"><span class="lbl">DIR</span><span id="hud-dir" class="val">N</span></div>
+    <div class="hud-cell"><span class="lbl">TIME</span><span id="hud-time" class="val">09:30</span></div>
+  </div>
+</div>
+
+<div id="save-status" role="alert"></div>
+<div id="coords-box" class="is-collapsed">
+  <div id="coords-hdr" class="collapsible-hdr"><span>XYZ: <b id="f3-xyz">0 / 21 / 0</b></span><span id="coords-chev">&#9656;</span></div>
+  <div class="collapsible-body">ZONE: <b id="f3-biome">DOWNTOWN CITY</b> &middot; CHUNKS: <b id="f3-chunks">0</b><div id="perf-readout"></div></div>
+</div>
+<div id="minimap-box" class="is-collapsed">
+  <div id="minimap-hdr" class="collapsible-hdr">
+    <button id="open-map" title="Open travel map (N)" type="button" class="radar-mini-btn">MAP</button><span id="nav-cue"></span>
+    <span class="radar-ctrls">
+      <button id="radar-zoom" class="radar-mini-btn" type="button" title="Cycle Radar Range">1X</button>
+      <button id="radar-rot" class="radar-mini-btn" type="button" title="Toggle Heading-Up / North-Up">HDG</button>
+    </span>
+    <span id="minimap-chev">&#9656;</span>
+  </div>
+  <div class="collapsible-body">
+    <canvas id="minimap-cvs" width="164" height="164"></canvas>
+    <div id="radar-info"><span id="radar-poi">DT 0m</span><span id="radar-threats" style="color:#f87171;">0 HOSTILE</span></div>
+  </div>
+</div>
+
+<div id="controls-hint" class="is-collapsed">
+  <h4 id="hint-hdr" class="collapsible-hdr"><span>CONTROLS (<span id="hint-mode">ON FOOT</span>)</span><span id="hint-chev">&#9656;</span></h4>
+  <div id="hint-body" class="collapsible-body"></div>
+</div>
+
+<div id="mc-hud">
+  <div id="redstone-tip"></div>
+  <div id="block-label">GRASS BLOCK (1-9 / SCROLL &middot; I INVENTORY)</div>
+  <div id="mc-vitals" style="justify-content:center;gap:10px;">
+    <div id="surv-hp-wrap"><span>HP</span><div class="surv-hp-track"><div id="surv-hp-fill"></div></div><span id="surv-hp-txt">100</span></div>
+    <span id="mc-state-badge" style="color:#4ADE80;display:none;">CREATIVE FLY</span>
+  </div>
+  <div id="mc-xp-wrap"><div class="mc-xp-track"><div id="mc-xp-fill"></div></div><span id="mc-xp-lvl">LV 1</span></div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="veh-gauge">
+  <div class="gauge-head">
+    <span id="gauge-lbl">THROTTLE</span>
+    <span style="display:flex;align-items:center;"><span id="gauge-val" class="val">0%</span><button id="gauge-trains-btn" type="button">TRAINS &#9662;</button></span>
+  </div>
+  <div class="gauge-bars">
+    <div class="bar-track"><div id="gauge-fill" class="bar-fill"></div></div>
+    <div id="nitro-meter">
+      <span>N&#8322;O</span>
+      <div class="nitro-track"><div id="nitro-bar-fill"></div></div>
+    </div>
+    <div id="road-hp" class="car-health" hidden><b>HP</b><meter min="0" max="100" value="100" aria-label="Car health"></meter><span>100</span></div>
+    <span id="gauge-hint" class="lbl">S=BRAKE &middot; X=FULL STOP</span>
+  </div>
+</div>
+
+<dialog id="travel-map" aria-labelledby="map-title">
+<header><h2 id="map-title">Travel map</h2><button id="close-map" aria-label="Close map">Close</button></header>
+<div id="map-plot" aria-label="North-up map. Tap to set a waypoint"><b>N ↑</b></div>
+<div class="map-key"><span>● Landmark</span><span>■ Train stop</span><span>◆ Job</span><span>● You</span></div><p id="map-status"></p><div class="map-actions"><label>Destination <select id="map-dest"></select></label><button id="map-pin">Set waypoint</button><button id="map-clear">Clear</button></div>
+</dialog>
+<div id="veh-controls" aria-label="Vehicle Controls">
+  <button id="car-nitro" class="v-ctrl" title="Hold Nitro Boost (Shift)">
+    <div id="nitro-btn-fill"></div>
+    <span class="v-key">SHIFT</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <g transform="rotate(18 12 12)" stroke-width="1.3"><path d="M9 2h6m-3 0v4m0-2h5v2"/><rect x="7" y="6" width="10" height="16" rx="4" fill="#176789"/><path d="M8 11h8v6H8z" fill="#e0faff" stroke="none"/><text x="12" y="15.5" font-size="4.6" text-anchor="middle" fill="#102c42" stroke="none" font-weight="900">N₂O</text></g>
+    </svg>
+    <span class="v-ctrl-lbl">NITRO</span>
+  </button>
+  <button id="car-handbrake" class="v-ctrl" title="Hold Handbrake / Drift (Space)">
+    <span class="v-key">SPC</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="7"/>
+      <path d="M5 7a9.5 9.5 0 0 0 0 10M19 7a9.5 9.5 0 0 1 0 10"/>
+      <path d="M10.2 15V9h2.3a1.8 1.8 0 0 1 0 3.6h-2.3"/>
+    </svg>
+    <span class="v-ctrl-lbl">BRAKE</span>
+  </button>
+  <button id="veh-exit" class="v-ctrl" title="Exit Vehicle (E)">
+    <span class="v-key">E</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+      <polyline points="16 17 21 12 16 7"/>
+      <line x1="21" y1="12" x2="9" y2="12"/>
+    </svg>
+    <span class="v-ctrl-lbl">EXIT</span>
+  </button>
+</div>
+
+<div id="bottom-bar" class="hud-bar">
+  <div class="menu-hdr">
+    <div class="menu-tabs">
+      <button type="button" class="menu-tab active" data-mpane="play">PLAY</button>
+      <button type="button" class="menu-tab" data-mpane="warps">WARPS</button>
+      <button type="button" class="menu-tab" data-mpane="mobs">MOBS</button>
+      <button type="button" class="menu-tab" data-mpane="sys">SETTINGS</button>
+    </div>
+    <button type="button" id="btn-menu-close" class="inv-act" style="padding:4px 8px;">&#10005;</button>
+  </div>
+  <div id="mpane-play" class="menu-pane active">
+    <div class="menu-sec">VEHICLES &amp; MODE</div>
+    <label class="drift-options">Personal best ghost <input type="checkbox" id="drift-ghost" checked></label>
+    <label class="drift-options">Drift handling
+      <select id="drift-setup"><option value="0">Street</option><option value="1">Precision</option><option value="2">Slide</option></select>
+    </label>
+    <div class="hud-group">
+      <button class="btn active" data-veh="foot">ON FOOT</button>
+      <button id="btn-choose-car" class="btn">CARS (5) &#9662;</button>
+      <button id="btn-choose-plane" class="btn">PLANES (5) &#9662;</button>
+      <button class="btn" data-veh="heli">ROTOR-H6 HELI</button>
+      <button class="btn" data-veh="boat">MARINER YACHT</button>
+      <button id="btn-veh-train" class="btn">BULLET TRAIN</button>
+      <button id="btn-train-list" class="btn">TRAIN LIST</button>
+      <button id="btn-garage" class="btn">GARAGE &amp; FLEET</button>
+    </div>
+    <div class="menu-sec">PLAYER &amp; CRAFTING</div>
+    <div class="hud-group">
+      <button id="btn-gamemode" class="btn" title="Switch Creative / Survival Mode">GAMEMODE: CREATIVE</button>
+      <button id="btn-inv" class="btn" title="Creative Inventory &amp; Teleports (I)">BLOCKS &amp; MAP <span class="key">I</span></button>
+      <button id="btn-craft-open" class="btn">CRAFTING TABLE</button>
+      <button id="btn-fly" class="btn" title="Creative Fly (G)">FLY <span class="key">G</span></button>
+      <button id="edit-mode" class="btn">MODE: BUILD (B)</button>
+      <button id="btn-summon" class="btn" title="Summon Vehicle Here (U)">SUMMON <span class="key">U</span></button>
+      <button id="btn-home" class="btn" title="Set Home Spawn (K)">SET HOME <span class="key">K</span></button>
+      <button id="btn-respawn" class="btn" title="Return to Spawn (R)">SPAWN <span class="key">R</span></button>
+      <button id="btn-tnt" class="btn" title="Ignite TNT (Z)">TNT <span class="key">Z</span></button>
+    </div>
+  </div>
+  <div id="mpane-warps" class="menu-pane">
+    <div class="menu-sec">CITIES &amp; LANDMARKS</div>
+    <div class="hud-group">
+      <button class="btn" data-tp="archive">SEED ARCHIVE</button>
+      <button class="btn" data-tp="meridian">MERIDIAN SPIRE</button>
+      <button class="btn" data-tp="helix">HELIX GATE</button>
+      <button class="btn" data-tp="aurora">AURORA PAVILION</button>
+      <button class="btn" data-tp="orbit">ORBIT HALL</button>
+      <button class="btn" data-tp="midtown">MIDTOWN MANHATTAN</button>
+      <button class="btn" data-tp="futurecity">FUTURE CITY</button>
+      <button class="btn" data-tp="shibuya">SHIBUYA</button>
+      <button class="btn" data-tp="worldofworlds">WORLD OF WORLDS</button>
+      <button class="btn" data-tp="city">DOWNTOWN CITY</button>
+      <button class="btn" data-tp="tokyo">CYBER TOKYO</button>
+      <button class="btn" data-tp="ecocity">SOLARPUNK ECO</button>
+      <button class="btn" data-tp="riviera">RIVIERA BAY</button>
+      <button class="btn" data-tp="pyramid">GREAT PYRAMID</button>
+      <button class="btn" data-tp="harbor">HARBOR BAY</button>
+      <button class="btn" data-tp="runway">AIRPORT RUNWAY</button>
+      <button class="btn" data-tp="mineshaft">UNDERGROUND MINE</button>
+      <button id="menu-drift" class="btn">DRIFT CIRCUIT</button>
+    </div>
+  </div>
+  <div id="mpane-mobs" class="menu-pane">
+    <div class="menu-sec">Wildlife &amp; companions</div>
+    <div class="mc-btn-row">
+      <button class="btn" id="field-visit-reef">Visit reef and Trail Dog</button>
+      <button class="btn" id="field-visit-archive">Visit Seed Archive</button>
+      <button class="btn" id="field-visit-ice">Visit ice camp</button>
+      <button class="btn" id="field-role">Switch Scout / Hauler</button>
+    </div>
+    <div class="menu-sec">MOBS &amp; COMBAT</div>
+    <div class="hud-group">
+      <button id="btn-spawn-wave" class="btn">SPAWN WAVE</button>
+      <button id="btn-spawn-villagers" class="btn">SPAWN VILLAGERS</button>
+      <select class="btn" id="wildlife-type" aria-label="Creature"><option value="slime">Amber slime</option><option value="snowman">Snow warden</option><option value="fox">Copper fox</option><option value="hare">Dune hare</option><option value="beetle">Lantern beetle</option></select>
+      <button id="btn-wildlife" class="btn">SPAWN CREATURE</button>
+      <button id="btn-clear-mobs" class="btn">CLEAR MOBS</button>
+    </div>
+  </div>
+  <div id="mpane-sys" class="menu-pane"><button class="btn" id="world-home">SAVE &amp; MAIN MENU</button>
+    <button class="btn" id="world-export">EXPORT WORLD BACKUP</button>
+    <button class="btn" id="world-recover">RESTORE WORLD</button>
+    <div id="world-sync" aria-live="polite"></div>
+    <div class="menu-sec">VIEW, GRAPHICS &amp; AUDIO</div>
+    <div class="hud-group">
+      <button id="drift-mode" class="btn" style="display:none">DRIFT OFF (J)</button>
+      <button id="btn-cam" class="btn">CAM: 1ST <span class="key">V</span></button>
+      <button id="btn-time" class="btn">SUN <span class="key">T</span></button>
+      <button id="btn-rain" class="btn" title="Toggle Rain Weather (Y)">CLEAR <span class="key">Y</span></button>
+      <button id="btn-photo" class="btn">PHOTO MODE</button>
+      <button id="btn-qual" class="btn">GFX: HIGH</button>
+      <button id="btn-render-dist" class="btn" title="Cycle Render Distance (LOW / NORMAL / HIGH / EXTREME)">VIEW: NORMAL</button>
+      <button id="btn-land" class="btn" title="Fullscreen Landscape Mode">LANDSCAPE &#9974;</button>
+      <button id="btn-mute" class="btn">AUDIO <span class="key">M</span></button>
+      <button id="btn-preferences" class="btn">CONTROLS &amp; SOUND</button>
+      <button id="btn-music" class="btn">MY MUSIC &#9835;</button>
+    </div>
+    <div class="menu-sec">VIEW AIM SENSITIVITY</div>
+    <div style="display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:10px;color:#cbd5e1;">
+      <span>SENS</span>
+      <input id="aim-sens-slider" type="range" min="0.1" max="1.5" step="0.05" value="0.35" style="flex:1;accent-color:#38bdf8;cursor:pointer;">
+      <span id="aim-sens-val" style="min-width:36px;text-align:right;color:#38bdf8;font-weight:800;">0.35&times;</span>
+    </div>
+  </div>
+</div>
+
+<div id="touch-joy"><div id="touch-knob"></div></div>
+<div id="touch-actions">
+  <div class="touch-row">
+    <button id="t-scope" aria-label="Aim" class="t-btn" style="display:none;border-color:#38bdf8;color:#38bdf8;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+      <span class="t-lbl">SCOPE</span>
+    </button>
+    <button id="t-atk" class="t-btn atk-huge" aria-label="Attack and Fire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M4 14 14 4l6-2-2 6L8 18zm-3 3 2-2 4 4-2 2zm10 1 7-7 5-2-2 5-7 7zm-2 2 1-1 3 3-1 1z"/></svg><span class="t-lbl">ATK</span></button>
+    <button id="t-reload" aria-label="Reload" class="t-btn" style="border-color:#facc15;color:#facc15;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      <span class="t-lbl">RLD</span>
+    </button>
+    <button id="t-jetpack" aria-label="Jetpack" class="t-btn" title="Hold to Fly Jetpack & Shoot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="6" y="4" width="4" height="12" rx="1.5"/><rect x="14" y="4" width="4" height="12" rx="1.5"/><path d="M8 16l-1 5M16 16l1 5M12 18v3"/></svg>
+      <span class="t-lbl">JET</span>
+    </button>
+    <button id="t-slide" aria-label="Slide" class="t-btn" title="Tactical Crouch-Slide (C)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="6" r="2" fill="currentColor"/><path d="m21 16-3-6-6 6-5-5-5 3m10 2-9 1m14-7-6-1" stroke-width="2.7"/><path d="M3 21h17"/></svg><span class="t-lbl">SLIDE</span>
+    </button>
+    <button id="power-plus" class="t-btn" aria-label="Increase throttle">+</button>
+    <button id="power-minus" class="t-btn" aria-label="Decrease throttle">−</button>
+    <button id="t-up" aria-label="Jump or ascend" class="t-btn" title="Jump / Double-Tap to Fly">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4" r="2" fill="currentColor"/><path d="m5 9 6-2 5 3 5-6M12 8l-3 6 7-1 3 5M9 14l-2 5-5 1" stroke-width="2.8"/></svg>
+      <span class="t-lbl">JUMP</span>
+    </button>
+    <button id="t-down" aria-label="Descend" class="t-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 6 7 6 7-6M5 13l7 6 7-6"/></svg>
+      <span class="t-lbl">DOWN</span>
+    </button>
+    <button id="t-brake" aria-label="Brake" class="t-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" fill-opacity="0.25"/></svg>
+      <span class="t-lbl">STOP</span>
+    </button>
+  </div>
+  <div class="touch-row">
+    <button id="t-act" aria-label="Interact" class="t-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+      <span class="t-lbl"><span class="standard-action-label">ENTER</span><span class="br-door-label">DOOR</span></span>
+    </button>
+    <button id="t-mine" aria-label="Mine" class="t-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+      <span class="t-lbl">PLACE</span>
+    </button>
+    <button id="t-build" aria-label="Build" class="t-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span class="t-lbl">BUILD</span>
+    </button>
+  </div>
+</div>
+
+
+<div id="inv-modal">
+  <div class="inv-box">
+    <div class="inv-hdr"><span>CREATIVE INVENTORY &amp; WORLD TOOLS (I)</span><button id="inv-close" class="inv-act">CLOSE</button></div>
+    <div class="inv-tabs">
+      <button class="inv-tab active" data-inv-cat="all">ALL</button>
+      <button class="inv-tab" data-inv-cat="weapon">WEAPONS</button>
+      <button class="inv-tab" data-inv-cat="redstone">REDSTONE</button>
+      <button class="inv-tab" data-inv-cat="block">BLOCKS &amp; ORES</button>
+    </div>
+    <input id="inv-search" type="text" placeholder="Search 140+ blocks, weapons, redstone, ores..." autocomplete="off" spellcheck="false">
+    <div id="inv-grid" class="inv-grid"></div>
+    <div class="inv-sec">FAST TRAVEL LANDMARKS</div>
+    <div class="inv-row">
+      <button id="ride-cart" class="inv-act">RIDE MINECART</button><button id="ride-train" class="inv-act">RIDE BULLET TRAIN</button><button id="hotel-stop" class="inv-act">GRAND HOTELS</button><button id="bridge-stop" class="inv-act">LONDON BRIDGE</button>
+      <button class="inv-act" id="extra-0">GRAND SPEEDWAY</button><button class="inv-act" id="extra-1">CONTINENTAL DRIFT</button><button class="inv-act" id="extra-2">COPPER COURT</button><button class="inv-act" id="extra-3">JADE PAGODA</button><button class="inv-act" id="extra-4">GEAR: MINING</button><button id="warp-reef" class="inv-act">CORAL BAY</button>
+      <button id="warp-drift" class="inv-act">DRIFT CIRCUIT</button>
+      <button class="inv-act" data-tp="city">DOWNTOWN CITY</button>
+      <button class="inv-act" data-tp="archive">SEED ARCHIVE</button>
+      <button class="inv-act" data-tp="meridian">MERIDIAN SPIRE</button>
+      <button class="inv-act" data-tp="helix">HELIX GATE</button>
+      <button class="inv-act" data-tp="aurora">AURORA PAVILION</button>
+      <button class="inv-act" data-tp="orbit">ORBIT HALL</button>
+      <button class="inv-act" data-tp="midtown">MIDTOWN MANHATTAN</button>
+      <button class="inv-act" data-tp="futurecity">FUTURE CITY</button>
+      <button class="inv-act" data-tp="shibuya">SHIBUYA</button>
+      <button class="inv-act" data-tp="worldofworlds">WORLD OF WORLDS</button>
+      <button class="inv-act" data-tp="tokyo">CYBER TOKYO</button>
+      <button class="inv-act" data-tp="ecocity">SOLARPUNK ECO</button>
+      <button class="inv-act" data-tp="riviera">RIVIERA BAY</button>
+      <button class="inv-act" data-tp="pyramid">GREAT PYRAMID</button>
+      <button class="inv-act" data-tp="runway">AIRPORT RUNWAY</button>
+      <button class="inv-act" data-tp="village">MINECRAFT VILLAGE</button>
+      <button class="inv-act" data-tp="harbor">HARBOR BAY</button>
+      <button class="inv-act" data-tp="home">MY HOME BED</button>
+    </div>
+    <div class="inv-sec">WORLD SAVE &amp; TOOLS</div>
+    <div class="inv-row">
+      <button id="btn-builder" class="inv-act">BUILD TOOLS</button>
+      <button id="btn-undo" class="inv-act">UNDO (BKSP)</button>
+      <button id="btn-redo" class="inv-act">REDO (SHIFT BKSP)</button>
+      <button id="btn-save-now" class="inv-act">SAVE WORLD</button>
+      <button id="btn-clear-save" class="inv-act">RESET EDITS</button>
+    </div>
+  </div>
+</div>
+<div id="craft-modal" role="dialog" aria-modal="true" aria-label="Workshop">
+  <div class="craft-box">
+    <div class="inv-hdr">
+      <span>WORKSHOP</span>
+      <div style="display:flex;gap:8px;">
+        <button id="open-pack" class="inv-act" hidden>Pack</button>
+        <button id="craft-mode-btn" class="inv-act">FREE CRAFT: ON</button>
+        <button id="craft-close" class="inv-act">CLOSE</button>
+      </div>
+    </div>
+    <div class="craft-layout">
+      <div>
+        <button id="open-garden" class="inv-act" hidden>Garden</button>
+        <button id="open-equipment" class="inv-act" hidden>Equipment</button>
+        <div id="craft-filters">
+          <label>Search recipes <input id="craft-search" type="search" placeholder="Search" autocomplete="off"></label>
+          <label>Category <select id="craft-filter"><option value="all">All</option><option value="gear">Field gear</option><option value="materials">Materials</option><option value="weapon">Weapons</option><option value="block">Building</option><option value="redstone">Circuits</option><option value="ready">Can craft</option></select></label>
+        </div>
+        <div id="craft-recipes" class="craft-recipes"></div>
+      </div>
+      <div style="background:#10141c;border:1px solid var(--border);border-radius:8px;padding:12px;display:flex;flex-direction:column;align-items:center;">
+        <div id="craft-sel-name" style="font-size:12px;font-weight:800;color:#4ade80;">DIAMOND SWORD</div>
+        <p id="craft-description"></p>
+        <div id="craft-grid-ui" hidden>
+          <div class="craft-grid-head"><strong id="craft-grid-label"></strong><button type="button" id="craft-clear">Clear</button></div>
+          <div class="craft-grid-flow"><div id="craft-slots"></div><span aria-hidden="true">→</span><div id="craft-preview"></div></div>
+          <p id="craft-grid-hint"></p>
+        </div>
+        <div id="craft-ingredients"></div>
+        <div id="craft-cost" style="font-size:10px;color:var(--muted);margin-bottom:10px;"></div>
+        <button id="craft-do-btn" class="gar-go" style="width:100%;">CRAFT &amp; EQUIP</button>
+        <button id="craft-all" class="gar-go" style="width:100%" hidden>Craft all</button>
+        <div style="font-size:9px;color:var(--muted);margin-top:12px;align-self:flex-start;">HARVESTED RESOURCE BAG</div>
+        <div id="craft-bag" class="bag-chips"></div>
+        <div id="craft-items" class="bag-chips" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="chest-modal" aria-label="Building Loot Chest">
+  <div class="craft-box" style="width:min(460px,92vw);">
+    <div class="inv-hdr"><span>LOOT CHEST</span><button id="chest-close" class="inv-act">CLOSE</button></div>
+    <div id="chest-items" class="craft-recipes" style="max-height:260px;"></div>
+    <button id="chest-loot-all" class="gar-go" style="width:100%;margin-top:12px;">LOOT ALL ITEMS</button>
+  </div>
+</div>
+<div id="garage-modal" aria-label="Showroom Garage">
+  <div class="gar-top">
+    <div style="font-size:13px;font-weight:800;letter-spacing:0.12em;">Fleet garage</div>
+    <div class="gar-tabs">
+      <button id="gar-tab-car" class="gar-tab active">SUPERCARS (5)</button>
+      <button id="gar-tab-plane" class="gar-tab">FIGHTER JETS (5)</button>
+      <button id="gar-tab-tank" class="gar-tab">BATTLE TANK (1)</button>
+      <button id="gar-tab-weapon" class="gar-tab">ARMORY (14)</button>
+    </div>
+    <button id="gar-close" class="inv-act">CLOSE</button>
+  </div>
+  <div class="gar-body">
+    <div id="gar-list" class="gar-list"></div>
+    <div class="gar-stage">
+      <div class="gar-canvas-wrap" style="position:relative;">
+        <canvas id="garage-canvas"></canvas>
+        <div id="gar-loader"><div class="gar-spin"></div><div id="gar-loader-pct">0% · LOADING 3D MODEL...</div><div class="gar-load-track"><div id="gar-loader-bar"></div></div></div>
+      </div>
+      <div class="gar-hud">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div>
+            <div id="gar-title" style="font-size:14px;font-weight:900;color:#fff;">FERRARI 458 ITALIA</div>
+            <div id="gar-sub" style="font-size:10px;color:#94a3b8;">DRAG TO ORBIT 360°</div>
+          </div>
+          <div id="gar-rank-badge" class="gar-rank rank-C">C</div>
+        </div>
+        <div class="gar-stat"><div class="gar-stat-top"><span>TOP SPEED</span><b id="gar-v-spd">216 KM/H</b></div><div class="gar-bar"><div id="gar-b-spd" style="width:50%"></div></div></div>
+        <div class="gar-stat"><div class="gar-stat-top"><span>ACCELERATION</span><b id="gar-v-acc">60</b></div><div class="gar-bar"><div id="gar-b-acc" style="width:55%"></div></div></div>
+        <div class="gar-stat"><div class="gar-stat-top"><span>HANDLING</span><b id="gar-v-han">68</b></div><div class="gar-bar"><div id="gar-b-han" style="width:65%"></div></div></div>
+        <div class="gar-stat"><div class="gar-stat-top"><span>NITRO / BOOST</span><b id="gar-v-nit">100%</b></div><div class="gar-bar"><div id="gar-b-nit" style="width:45%;background:linear-gradient(90deg,#f97316,#facc15)"></div></div></div>
+        <div id="gar-shop" aria-live="polite"></div>
+        <div id="gar-custom-row"></div>
+        <button id="gar-select-btn" class="gar-go">EQUIP &amp; LAUNCH</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="train-list-modal" aria-label="Shinkansen Train List">
+  <div class="train-box">
+    <div class="inv-hdr"><span>SHINKANSEN EXPRESS NETWORK (8 TRAINS)</span><button id="train-list-close" class="inv-act">CLOSE</button></div>
+    <div id="train-list-grid" class="train-list-grid"></div>
+  </div>
+</div>
+<div id="music-modal" class="craft-modal-overlay" aria-label="Custom Music Player" style="display:none;position:fixed;inset:0;z-index:180;background:rgba(7,9,14,0.78);align-items:center;justify-content:center;">
+  <div class="craft-box" style="width:min(460px,92vw);display:flex;flex-direction:column;gap:10px;">
+    <div class="inv-hdr"><span>SOUNDTRACK &amp; MY MUSIC</span><button id="music-close" class="inv-act">CLOSE</button></div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button id="music-add-btn" type="button" class="gar-go" style="margin:0;flex:1;text-align:center;cursor:pointer;">+ UPLOAD CUSTOM TRACKS</button>
+      <input id="music-file-input" type="file" accept=".mp3,.m4a,.wav,.ogg,.aac,.flac,.opus,.webm,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,audio/aac,audio/*" multiple style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px;">
+      <button id="music-clear" class="inv-act" title="Reset to bundled synthwave soundtrack">RESET SYNTH</button>
+    </div>
+    <div style="background:#131720;border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+      <div id="music-now" style="font-size:11px;font-weight:800;color:#38bdf8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">NO CUSTOM TRACKS LOADED</div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:10px;color:#94a3b8;">
+        <span id="music-tcur">0:00</span>
+        <input id="music-seek" type="range" min="0" max="100" value="0" style="flex:1;accent-color:#38bdf8;cursor:pointer;">
+        <span id="music-tdur">0:00</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;">
+          <button id="music-prev" class="inv-act">PREV</button>
+          <button id="music-play" class="inv-act" style="border-color:#38bdf8;color:#38bdf8;">PLAY</button>
+          <button id="music-next" class="inv-act">NEXT</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="music-shuf" class="inv-act">SHUFFLE: OFF</button>
+          <button id="music-rep" class="inv-act">REPEAT: ALL</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:10px;color:#cbd5e1;">
+        <span>VOL</span>
+        <input id="music-vol" type="range" min="0" max="100" value="70" style="flex:1;accent-color:#f97316;cursor:pointer;">
+        <span id="music-vol-txt">70%</span>
+      </div>
+    </div>
+    <div id="music-list" style="max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;"></div>
+  </div>
+</div>
+<div id="intro-overlay" data-world="br">
+  <div class="panorama" aria-hidden="true"><i class="land-br"></i><i class="land-racing"></i><i class="land-creative"></i><i class="land-courier"></i><i class="land-hunt"></i><i class="land-arena"></i></div>
+  <main class="flight-deck">
+    <header class="deck-head">
+      <h1 class="ve-logo"><svg viewBox="0 0 44 46" aria-hidden="true"><path fill="#ffcf4e" d="m22 0 21 11-21 11L1 11Z"/><path fill="white" d="m1 15 8 4v12l9 5V24l3 2v20L1 35Z"/><path fill="#ffac21" d="m24 25 19-10v6L30 28v3l10-5v5l-10 5v2l13-7v5L24 46Z"/></svg>VOXEL<span>EARTH</span></h1>
+      <button type="button" aria-label="Wallet and career" aria-haspopup="dialog" id="ch-workshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v4q0 6-6 7-6-1-6-7zM6 6H2q0 6 6 6m10-6h4q0 6-6 6m-4 3v5m-5 0h10"/></svg>Wallet <b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 19 10 10 19 1 10Z" fill="currentColor" stroke="none"/></svg><span id="credits">0</span></b></button>
+    </header>
+    <section id="spotlight" aria-labelledby="play-title">
+      <div class="mode-meta"><span id="mode-glyph"></span><span id="mode-facts"></span></div>
+      <h2 id="play-title">Battle Royale</h2>
+      <p id="play-summary"></p>
+      <button id="play-selected"><span>Choose map</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg></button>
+    </section>
+    <nav class="world-strip" aria-label="Game modes">
+      <button class="mode-card land-br" id="btn-start" aria-haspopup="dialog"><strong>Battle Royale</strong></button>
+      <button class="mode-card land-racing" id="btn-start-racing" aria-haspopup="dialog"><strong>Racing</strong></button>
+      <button class="mode-card land-creative" id="btn-start-creative" aria-haspopup="dialog"><strong>Creative Sandbox</strong></button>
+      <button class="mode-card land-courier" id="btn-start-courier" type="button" aria-haspopup="dialog"><strong>Courier Run</strong></button>
+      <button class="mode-card land-hunt" id="btn-start-hunt" type="button" aria-haspopup="dialog"><strong>Landmark Hunt</strong></button>
+      <button class="mode-card land-arena" id="car-arena-launch" type="button" aria-haspopup="dialog" aria-controls="car-arena-picker"><strong>Car Arena</strong></button>
+    </nav>
+    <nav class="launch-tools" aria-label="Game options">
+      <button id="btn-start-garage">Garage &amp; Armory</button><button id="ch-settings">Settings</button><button id="btn-start-music">Soundtrack</button><button id="btn-start-land">Fullscreen</button>
+    </nav>
+  </main>
+  <div id="world-loader" role="status" aria-live="polite">
+    <div class="loader-brand"><i></i> VOXEL EARTH</div><div id="loader-title">Creative</div>
+    <canvas id="loader-grid" width="17" height="17"></canvas>
+    <div class="load-line"><div id="loader-sub">Preparing terrain</div><div id="loader-pct">0%</div></div>
+    <div class="loader-track"><div id="loader-bar-fill"></div></div>
+    <button class="btn" id="cancel-load">Cancel</button>
+
+  </div>
+</div>
+
+<dialog id="neighborhood-routes" aria-labelledby="neighborhood-routes-title">
+  <header><div><p>Metropolis route cards</p><h2 id="neighborhood-routes-title">Choose a route</h2></div><button id="neighborhood-routes-close" type="button" autofocus>Close</button></header>
+  <p id="neighborhood-rotation-note">The highlighted route rotates at midnight UTC. Pick any route to play.</p>
+  <fieldset id="courier-work-orders" hidden>
+    <legend>Courier job</legend><div id="courier-job-list"></div><p id="courier-job-description" role="status"></p>
+  </fieldset>
+  <div id="neighborhood-route-list"></div>
+</dialog>
+<section id="neighborhood-hud" aria-labelledby="neighborhood-title" hidden>
+  <div class="neighborhood-receipt">
+    <div class="neighborhood-heading"><strong id="neighborhood-title"></strong><span id="neighborhood-time"></span></div>
+    <p id="neighborhood-route-label"></p>
+    <p class="neighborhood-target"><span id="neighborhood-bearing" aria-hidden="true">↑</span><span id="neighborhood-objective"></span></p>
+    <p id="neighborhood-hint"></p>
+    <p id="neighborhood-compass" hidden></p>
+    <div id="neighborhood-cargo" hidden><span>Cargo condition</span><meter id="neighborhood-cargo-meter" min="0" max="100" value="100" aria-label="Cargo condition"></meter><strong id="neighborhood-cargo-condition">100%</strong></div>
+    <ul id="neighborhood-checklist" aria-label="Stops"></ul>
+  </div>
+  <span id="neighborhood-notice" class="neighborhood-sr" role="status"></span>
+  <button id="neighborhood-action" type="button" hidden></button>
+</section>
+<dialog id="neighborhood-result" aria-labelledby="neighborhood-result-title">
+  <p class="neighborhood-ink" id="neighborhood-result-route">Neighborhood routes</p>
+  <h2 id="neighborhood-result-title"></h2>
+  <p id="neighborhood-result-summary"></p>
+  <div class="neighborhood-buttons"><button id="neighborhood-retry" type="button" autofocus>Try again</button><button id="neighborhood-wallet" type="button" data-open-wallet aria-haspopup="dialog">Wallet · <span data-wallet-balance>0</span> CR</button><button id="neighborhood-menu" type="button">Main menu</button></div>
+</dialog>
+<dialog id="career" class="settings-sheet" aria-label="World wallet and career"></dialog>
+<dialog id="ch-dialog" aria-label="Challenge options"></dialog>
+<div id="ch-ui" hidden>
+  <div id="ch-top">
+    <section id="ch-status"><small id="ch-meta"></small><strong id="ch-title"></strong><div id="ch-hp"><span></span></div></section>
+    <div><div id="ch-readout"></div><output id="ch-encounter" aria-live="polite"></output></div><button id="ch-pause" aria-label="Pause">Ⅱ</button>
+  </div>
+  <div id="ch-target"></div><div id="ch-guide"><div class="car-health" id="ch-car-hp" hidden><b>CAR HP</b><meter min="0" max="100" value="100" aria-label="Car health"></meter><span></span></div><div id="ch-hint"></div></div>
+  <div class="stick" id="ch-left"><i></i></div><button id="ch-right" class="atk-btn-huge" aria-label="Fire / Pulse"><span>FIRE</span></button>
+  <button id="ch-action"></button><div id="build-kit"></div>
+</div>
+<div id="road-target" hidden></div><button id="road-stick" class="atk-btn-huge" hidden aria-label="Fire / Pulse"><span>FIRE</span></button>
+<output id="drift-run" hidden></output>
+<button id="field-interact" type="button" hidden></button>
+<section id="survival-field" hidden aria-label="Survival expedition controls">
+  <button id="journal-open" type="button" title="Field Journal (J)">Field Journal</button>
+  <button id="survival-dress" type="button" title="Use a field dressing (F)">Dressings 0</button>
+  <button id="survival-needs" type="button" title="Needs and death recovery">Food 100</button>
+  <button id="grave-action" type="button" hidden></button>
+  <output id="survival-signal" aria-live="polite"></output>
+</section>
+<button id="survival-interact" type="button" hidden></button>
+<dialog id="survival-journal" aria-labelledby="journal-heading">
+  <header><h2 id="journal-heading">Field Journal</h2><div class="journal-tools"><button id="journal-workshop" type="button">Workshop</button><button id="journal-close" type="button">Close</button></div></header>
+  <p id="journal-progress"></p>
+  <div id="journal-log"></div>
+  <div id="survival-sites"></div>
+</dialog>
+<dialog id="field-storage" aria-labelledby="field-storage-title">
+  <h2 id="field-storage-title">Archive sorter</h2>
+  <p>Store your carried resources by category and collect them here whenever you need them.</p>
+  <div class="field-storage-actions">
+    <button id="field-deposit" type="button">Sort carried resources</button>
+    <div id="field-bin-list"></div>
+    <button id="field-close" type="button">Close</button>
+  </div>
+</dialog>
+<script type="module" src="./js/main.js"></script>
+<dialog id="needs-panel" class="settings-sheet">
+  <form method="dialog"><button class="btn">Close</button></form>
+  <h2>Survival</h2>
+  <p id="needs-stats"></p>
+  <details id="skill-tree"></details>
+  <label>Difficulty<select id="survival-difficulty"></select></label>
+  <div id="custom-rules" hidden>
+    <label>Damage<select id="damage-rate"><option value=".5">Half</option><option value="1">Standard</option><option value="1.5">1.5×</option><option value="2">Double</option></select></label>
+    <label>Hunger<input type="checkbox" id="hunger-rule"></label>
+    <label>Oxygen underwater<input type="checkbox" id="breath-rule"></label>
+  </div>
+  <p id="difficulty-info"></p>
+  <button class="btn" id="confirm-hardcore" hidden>Lock Hardcore for this world</button>
+  <p>Use a hay bale or eat a golden apple to refill food. Rest between sprints. Surface to regain air.</p>
+  <label>Keep inventory after death<input id="keep-items" type="checkbox"></label>
+  <p>With this off, recover your pack at the glowing marker. You lose 10% of your current level’s XP.</p>
+  <h3>Lost packs</h3><div id="grave-list"></div>
+  <h3>Recent damage</h3><div id="damage-log"></div>
+</dialog>
+<dialog id="backup-panel" class="settings-sheet">
+  <form method="dialog"><button class="btn" aria-label="Close">Close</button></form>
+  <h2>Restore world</h2>
+  <label>Recent saves<select id="backup-list"></select></label>
+  <label>Or open a backup<input id="backup-file" type="file" accept=".json,application/json"></label>
+  <p id="backup-detail" role="status"></p>
+  <button class="btn" id="backup-apply" disabled>Restore and reload</button>
+</dialog>
+</body>
+</html>

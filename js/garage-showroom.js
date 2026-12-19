@@ -1,0 +1,549 @@
+import {career,savedKit,syncWalletBalance,tuneFleet,tunePrices} from './career.js';
+import {ProfileGeometry} from './profile-geometry.js';
+import {setVehicleStyle} from './wallet-models.js';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { BR_WEAPONS, RARITIES, buildDetailedWeaponMesh, buildHeavyTankMesh } from './gunplay-models.js';
+
+export const CAR_PAINT_SWATCHES = [
+  { id: 'crimson', name: 'ROSSO CORSA', hex: 0xcc1818, css: '#cc1818' },
+  { id: 'cobalt',  name: 'APEX BLUE',   hex: 0x2563eb, css: '#2563eb' },
+  { id: 'solar',   name: 'SOLAR GOLD',  hex: 0xf59e0b, css: '#f59e0b' },
+  { id: 'emerald', name: 'VENOM GREEN', hex: 0x10b981, css: '#10b981' },
+  { id: 'violet',  name: 'CYBER VIOLET',hex: 0x9333ea, css: '#9333ea' },
+  { id: 'pearl',   name: 'GLACIER WHITE',hex: 0xe2e8f0, css: '#e2e8f0' },
+  { id: 'stealth', name: 'MATTE CARBON',hex: 0x1e293b, css: '#1e293b' },
+  { id: 'orange',  name: 'MCLAREN PAPAYA',hex: 0xff4d1c, css: '#ff4d1c' }
+];
+
+const PAINT_STORAGE_KEY = 've_car_paint_v1';
+
+export function getSavedPaintHex() {
+  try {
+    const id = localStorage.getItem(PAINT_STORAGE_KEY);
+    const f = CAR_PAINT_SWATCHES.find(s => s.id === id);
+    if (f) return f.hex;
+  } catch {}
+  return CAR_PAINT_SWATCHES[0].hex;
+}
+
+export function armoryOrbitDistance(radius, fov, aspect) {
+  const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * Math.min(aspect, 1));
+  return Math.max(3.6, radius * 1.16 / Math.sin(halfAngle));
+}
+
+export function createGarageShowroom({
+  gltfLoader, normalizeGLBModel, loadCachedGLB, carFleet, planeFleet,
+  vehicles, equipCarSpec, equipPlaneSpec, isMobile, onLaunchMode, releaseControls
+}) {
+  let garRenderer = null, garScene = null, garCam = null, garStage = null, garTurntable = null;
+  let neonRing = null, outerRing = null;
+  let garTab = 'car', garIdx = 0, garYaw = 0.55, garPitch = 0.24;
+  let garDrag = false, garLastX = 0, garLastY = 0, garRaf = 0, garLoadSeq = 0;
+  const saved=savedKit();
+  let activeCarIdx=Math.max(0,carFleet.findIndex(x=>x.id===saved.fleet?.car)),activePlaneIdx=Math.max(0,planeFleet.findIndex(x=>x.id===saved.fleet?.plane));
+  let previewId;
+  function shop(){
+    const row=document.getElementById('gar-shop');
+    row.replaceChildren();
+    if(garTab==='tank')return;
+    const weapon=garTab==='weapon',fleet=garTab==='car'?carFleet:planeFleet;
+    const id=weapon?weaponIds[garIdx]:fleet[garIdx].id;
+    let data;
+    try{data=career(localStorage).load();}catch{row.textContent='Saving unavailable';return;}
+    const c=data.career,n=c.tunes[id]||0;
+    if(weapon&&previewId!==id){previewId=id;weaponPreviewAttachments={...c.kits[id]};}
+    const price=weapon?(c.kits[id]?0:150):tunePrices[n];
+    const btn=document.createElement('button');
+    btn.className='inv-act';btn.id='gar-order';
+    btn.textContent=weapon?(price?'Buy & equip kit':'Save & equip kit'):(price?'Upgrade to '+(n+1)+'/3':'Fully upgraded');
+    if(price)btn.textContent+=' · '+price+' CR';
+    btn.disabled=price===undefined||price>data.credits;
+    row.append(data.credits+' CR · '+(weapon?'Creative starting kit · BR uses field loot':'+2% speed & +5% acceleration per level'),btn);
+    btn.onclick=()=>{
+      btn.disabled=true;
+      try{
+        const result=career(localStorage).order(weapon?'weapon':'tune',id,weapon?price:n,weaponPreviewAttachments);
+        if(!result){shop();return;}
+        syncWalletBalance(result.credits);
+        if(!weapon)tuneFleet(fleet,result.career);
+        renderList();previewCurrentItem();
+        row.prepend(weapon?'Saved · ':'Installed · ');
+      }catch{row.textContent='Could not save. Reopen to retry.';}
+    };
+  }
+  let selectedPaintHex = getSavedPaintHex();
+  let weaponPreviewAttachments = { scope: null, muzzle: null, mag: null, grip: null };
+  let showroomTank = null;
+  const armoryFrame = new THREE.Sphere();
+  const weaponIds = Object.keys(BR_WEAPONS);
+
+  const loaderEl = document.getElementById('gar-loader');
+  const loaderPctEl = document.getElementById('gar-loader-pct');
+  const loaderBarEl = document.getElementById('gar-loader-bar');
+
+  function setLoaderState(show, pct = 0, msg = 'LOADING 3D MODEL...') {
+    if (!loaderEl) return;
+    loaderEl.style.display = show ? 'flex' : 'none';
+    if (loaderPctEl) loaderPctEl.textContent = `${Math.round(pct)}% · ${msg}`;
+    if (loaderBarEl) loaderBarEl.style.width = `${Math.max(6, Math.min(100, pct))}%`;
+  }
+
+  function makeHoloPlaceholder(kind) {
+    const g = new THREE.Group();
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.52 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.14 });
+    if (kind === 'plane') {
+      const m1 = new THREE.Mesh(new ProfileGeometry(1.4, 0.7, 5.2), wireMat);
+      const m2 = new THREE.Mesh(new ProfileGeometry(5.6, 0.16, 1.8), wireMat);
+      g.add(m1, m2);
+      g.position.y = 1.0;
+    } else {
+      const m1 = new THREE.Mesh(new ProfileGeometry(2.0, 0.55, 4.4), wireMat);
+      m1.position.y = 0.45;
+      const m2 = new THREE.Mesh(new ProfileGeometry(1.5, 0.42, 2.0), glowMat);
+      m2.position.set(0, 0.9, 0.15);
+      g.add(m1, m2);
+    }
+    return g;
+  }
+
+  let rims='Factory',stripe='Plain';
+  try{rims=localStorage.getItem('ve_rims')||rims;stripe=localStorage.getItem('ve_stripe')||stripe;}catch{}
+  function applyPaintToObject(root, hex) {
+    if (!root) return;
+    root.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const decorate=m=>{
+        if(!m?.color)return m;
+        const name=(o.name+' '+m.name).toLowerCase();
+        const rim=/rim|alloy|wheel_disc/.test(name)&&!/tire|tyre|rubber/.test(name);
+        const paint=/body|paint|chassis/.test(name)&&!/glass|interior/.test(name);
+        if(!rim&&!paint)return m;
+        const base=m.userData.originalHex??m.color.getHex();
+        const next=m.clone();
+        next.userData.originalHex=base;
+        next.color.setHex(rim?({Gold:0xe3ad4c,Graphite:0x343843}[rims]??base):hex);
+        if(paint&&stripe!=='Plain'){
+          const color=stripe==='Ivory'?'vec3(.95,.9,.78)':'vec3(.015,.02,.03)';
+          if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+          const {min,max}=o.geometry.boundingBox;
+          const axis=max.x-min.x>max.z-min.z?'z':'x';
+          const center=((min[axis]+max[axis])/2).toFixed(6);
+          const width=Math.max(.001,max[axis]-min[axis]).toFixed(6);
+          const coord='(position.'+axis+' - ('+center+')) / '+width;
+          next.customProgramCacheKey=()=>color+coord;
+          next.onBeforeCompile=shader=>{
+            shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',
+              `#include <color_fragment>
+               if(abs(vLivery)>.014 && abs(vLivery)<.08)diffuseColor.rgb=${color};`);
+            shader.fragmentShader=`varying float vLivery;
+`+shader.fragmentShader;
+            shader.vertexShader=`varying float vLivery;
+`+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+              vLivery=${coord};`);
+          };
+        }
+        if(m.userData.customFinish)m.dispose();
+        next.userData.customFinish=true;
+        return next;
+      };
+      o.material=Array.isArray(o.material)?o.material.map(decorate):decorate(o.material);
+    });
+  }
+
+  function initShowroom() {
+    if (garRenderer) return;
+    const cvs = document.getElementById('garage-canvas');
+    garRenderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: !isMobile, alpha: true, powerPreference: 'low-power' });
+    garRenderer.setPixelRatio(isMobile ? 0.95 : 1.5);
+    garRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    garRenderer.toneMappingExposure = 1.24;
+
+    garScene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(garRenderer);
+    garScene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    garScene.environmentIntensity = 0.95;
+    garCam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 100);
+
+    garScene.add(new THREE.AmbientLight(0x94a3b8, 0.65));
+    const keySpot = new THREE.SpotLight(0xfff1d6, 56, 30, Math.PI * 0.36, 0.42, 1.1);
+    keySpot.position.set(5, 8.5, 6);
+    garScene.add(keySpot);
+    const rimCyan = new THREE.PointLight(0x22d3ee, 32, 22);
+    rimCyan.position.set(-5.5, 3.2, -5.0);
+    garScene.add(rimCyan);
+    const rimWarm = new THREE.PointLight(0xf97316, 22, 20);
+    rimWarm.position.set(5.5, 2.5, -4.5);
+    garScene.add(rimWarm);
+
+    garTurntable = new THREE.Group();
+    const baseDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.0, 4.35, 0.24, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.85, roughness: 0.16 })
+    );
+    baseDisc.position.y = -0.12;
+    garTurntable.add(baseDisc);
+
+    neonRing = new THREE.Mesh(
+      new THREE.TorusGeometry(4.02, 0.048, 12, 64),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+    );
+    neonRing.rotation.x = Math.PI / 2;
+    neonRing.position.y = 0.02;
+    garTurntable.add(neonRing);
+
+    outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(4.32, 0.024, 8, 64),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.65 })
+    );
+    outerRing.rotation.x = Math.PI / 2;
+    outerRing.position.y = 0.0;
+    garTurntable.add(outerRing);
+
+    garStage = new THREE.Group();
+    garTurntable.add(garStage);
+    garScene.add(garTurntable);
+
+    cvs.addEventListener('pointerdown', (e) => { garDrag = true; garLastX = e.clientX; garLastY = e.clientY; });
+    window.addEventListener('pointermove', (e) => {
+      if (!garDrag) return;
+      garYaw -= (e.clientX - garLastX) * 0.01;
+      garPitch = Math.max(0.06, Math.min(0.85, garPitch + (e.clientY - garLastY) * 0.008));
+      garLastX = e.clientX; garLastY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { garDrag = false; });
+  }
+
+  function loadGLBWithProgress(url, targetLen, yawOffset, onProg) {
+    return new Promise((resolve, reject) => {
+      gltfLoader.load(
+        url,
+        (gltf) => resolve(normalizeGLBModel(gltf.scene.clone(true), targetLen, yawOffset)),
+        (xhr) => {
+          if (xhr.lengthComputable && xhr.total > 0) onProg((xhr.loaded / xhr.total) * 100);
+          else onProg(55);
+        },
+        reject
+      );
+    });
+  }
+
+  function renderAttachmentControls(spec) {
+    const wrap = document.getElementById('gar-custom-row');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+
+    if (garTab === 'car') {
+      wrap.style.display = 'flex';
+      CAR_PAINT_SWATCHES.forEach(sw => {
+        const b = document.createElement('button');
+        b.className = 'gar-swatch' + (sw.hex === selectedPaintHex ? ' active' : '');
+        b.style.background = sw.css;
+        b.title = sw.name;
+        b.onclick = () => {
+          selectedPaintHex = sw.hex;
+          try { localStorage.setItem(PAINT_STORAGE_KEY, sw.id); } catch {}
+          renderAttachmentControls(spec);
+          if (garStage.children[0]) applyPaintToObject(garStage.children[0], sw.hex);
+        };
+        wrap.appendChild(b);
+      });
+      for(const [label,options,value,key] of [['Rims',['Factory','Gold','Graphite'],rims,'ve_rims'],['Stripes',['Plain','Ivory','Carbon'],stripe,'ve_stripe']]){
+        const select=document.createElement('select');
+        select.setAttribute('aria-label',label);
+        options.forEach(item=>select.add(new Option(label+' · '+item,item)));
+        select.value=value;
+        select.onchange=()=>{
+          if(label==='Rims')rims=select.value;else stripe=select.value;
+          try{localStorage.setItem(key,select.value);}catch{}
+          applyPaintToObject(garStage.children[0],selectedPaintHex);
+        };
+        wrap.append(select);
+      }
+      return;
+    }
+
+    if (garTab === 'weapon' && spec && spec.cat !== 'melee' && spec.cat !== 'rpg') {
+      wrap.style.display = 'flex';
+      const toggles = [
+        ['red_dot', 'RED DOT', 'scope'],
+        ['scope_4x', '4X SCOPE', 'scope'],
+        ['scope_8x', '8X SCOPE', 'scope'],
+        ['suppressor', 'SILENCER', 'muzzle'],
+        ['ext_mag', 'EXT MAG', 'mag'],
+        ['vert_grip', 'GRIP', 'grip']
+      ];
+      for (const [id, lbl, slot] of toggles) {
+        const b = document.createElement('button');
+        const on = weaponPreviewAttachments[slot] === id;
+        b.className = 'inv-act' + (on ? ' active' : '');
+        b.style.cssText = on ? 'border-color:#38bdf8;color:#38bdf8;' : '';
+        b.textContent = lbl;
+        b.onclick = () => {
+          weaponPreviewAttachments[slot] = on ? null : id;
+          previewCurrentItem();
+        };
+        wrap.appendChild(b);
+      }
+      return;
+    }
+
+    wrap.style.display = 'none';
+  }
+
+  function setStats(s1, v1, s2, v2, s3, v3, s4, v4) {
+    const labels = document.querySelectorAll('.gar-stat-top span');
+    const vals = ['gar-v-spd', 'gar-v-acc', 'gar-v-han', 'gar-v-nit'];
+    const bars = ['gar-b-spd', 'gar-b-acc', 'gar-b-han', 'gar-b-nit'];
+    const entries = [[s1, v1], [s2, v2], [s3, v3], [s4, v4]];
+    entries.forEach(([label, obj], i) => {
+      if (labels[i]) labels[i].textContent = label;
+      const ve = document.getElementById(vals[i]);
+      const be = document.getElementById(bars[i]);
+      if (ve) ve.textContent = obj.txt;
+      if (be) be.style.width = `${Math.max(4, Math.min(100, obj.pct))}%`;
+    });
+  }
+
+  async function previewCurrentItem() {
+    if (!garStage) return;
+    shop();
+    const seq = ++garLoadSeq;
+    garStage.clear();
+    showroomTank = null;
+    const badge = document.getElementById('gar-rank-badge');
+    const goBtn = document.getElementById('gar-select-btn');
+
+    if (garTab === 'tank') {
+      document.getElementById('gar-title').textContent = 'BASTION M1X HEAVY TANK';
+      document.getElementById('gar-sub').textContent = '120MM CANNON · ROTATING TURRET · MILITARY DEPOT';
+      badge.textContent = 'S+'; badge.className = 'gar-rank rank-SP';
+      setStats(
+        'ARMOR HP', { txt: '1150 HP', pct: 100 },
+        'CANNON DMG', { txt: '190 EXP', pct: 95 },
+        'TOP SPEED', { txt: '62 KM/H', pct: 40 },
+        'BLAST RADIUS', { txt: '14 M', pct: 90 }
+      );
+      goBtn.textContent = 'DROP INTO BATTLE ROYALE';
+      renderAttachmentControls(null);
+      const holo = makeHoloPlaceholder('car');
+      garStage.add(holo);
+      setLoaderState(true, 18, 'LOADING BASTION M1X TANK');
+      try {
+        const tankGlb = await loadGLBWithProgress('assets/models/tank_bastion.glb', 6.8, 0, (pct) => {
+          if (seq === garLoadSeq) setLoaderState(true, pct, 'LOADING BASTION M1X TANK');
+        });
+        if (seq !== garLoadSeq) return;
+        garStage.clear();
+        setLoaderState(false);
+        let tNode = null, bNode = null;
+        tankGlb.traverse(o => {
+          const nm = (o.name || '').toLowerCase();
+          if (nm === 'turret') tNode = o;
+          else if (nm === 'tube') bNode = o;
+          if (o.isMesh && o.material) {
+            const m = o.material.clone();
+            const isTrack = nm === 'tracks' || nm === 'wheels';
+            m.vertexColors = false;
+            m.color?.setHex(isTrack ? 0x26292e : 0x4b533e);
+            m.roughness = isTrack ? 0.88 : 0.62;
+            m.metalness = isTrack ? 0.25 : 0.34;
+            o.material = m;
+          }
+        });
+        if (tNode && bNode && bNode.parent !== tNode) tNode.add(bNode);
+        showroomTank = { group: tankGlb, turret: tNode };
+        garStage.add(tankGlb);
+      } catch (err) {
+        if (seq === garLoadSeq) setLoaderState(false);
+        garStage.clear();
+        showroomTank = buildHeavyTankMesh(0x3b4d34);
+        showroomTank.group.scale.setScalar(0.95);
+        garStage.add(showroomTank.group);
+      }
+      return;
+    }
+
+    if (garTab === 'weapon') {
+      setLoaderState(false);
+      const wid = weaponIds[garIdx % weaponIds.length];
+      const spec = BR_WEAPONS[wid];
+      document.getElementById('gar-title').textContent = spec.name;
+      document.getElementById('gar-sub').textContent = `${spec.cat.toUpperCase()} · AMMO ${spec.ammo ? spec.ammo.toUpperCase() : 'NONE'} · CLICK ATTACHMENTS BELOW`;
+      badge.textContent = spec.cat === 'sniper' || spec.cat === 'rpg' ? 'S+' : spec.cat === 'ar' || spec.cat === 'lmg' ? 'S' : 'A';
+      badge.className = 'gar-rank ' + (badge.textContent === 'S+' ? 'rank-SP' : `rank-${badge.textContent}`);
+      setStats(
+        'DAMAGE', { txt: `${spec.damage * (spec.pellets || 1)}`, pct: Math.min(100, spec.damage * (spec.pellets || 1) * 0.7) },
+        'FIRE RATE', { txt: `${Math.round(1 / Math.max(0.05, spec.cooldown))} RPS`, pct: Math.min(100, (1 / Math.max(0.05, spec.cooldown)) * 5.5) },
+        'RANGE', { txt: `${spec.range} M`, pct: Math.min(100, spec.range * 0.36) },
+        'MAGAZINE', { txt: spec.magSize ? `${spec.magSize}` : 'MELEE', pct: Math.min(100, spec.magSize * 1.4 || 100) }
+      );
+      const wMesh = buildDetailedWeaponMesh(wid, weaponPreviewAttachments);
+      wMesh.scale.setScalar(4.4);
+      wMesh.position.set(0, 1.15, 0);
+      garStage.add(wMesh);
+      // Capture bounds once per selection, including cosmetic preview parts.
+      new THREE.Box3().setFromObject(wMesh, true).getBoundingSphere(armoryFrame);
+      goBtn.textContent = 'PLAY BATTLE ROYALE';
+      renderAttachmentControls(spec);
+      return;
+    }
+
+    const list = garTab === 'car' ? carFleet : planeFleet;
+    const spec = list[garIdx] || list[0];
+    const styles=savedKit().walletStyles, style=garTab==='car'?styles?.car:spec.id==='viper'?styles?.plane:null;
+    document.getElementById('gar-title').textContent = spec.name;
+    document.getElementById('gar-sub').textContent = (style==='dockrunner'?'DOCK RUNNER · ':style==='survey'?'SURVEY WING · ':'')+'DRAG TO ORBIT 360°';
+    badge.textContent = spec.rank;
+    badge.className = `gar-rank rank-${spec.rank === 'S+' ? 'SP' : spec.rank}`;
+    setStats(
+      'TOP SPEED', { txt: garTab === 'car' ? `${Math.round(spec.topSpeed * 3.6)} KM/H` : `${Math.round(spec.topSpeed * 1.944)} KTS`, pct: spec.statSpd },
+      'ACCELERATION', { txt: String(spec.statAcc), pct: spec.statAcc },
+      'HANDLING', { txt: String(spec.statHan), pct: spec.statHan },
+      'NITRO / BOOST', { txt: garTab === 'car' ? `${Math.round(spec.nitroCap * 100)}%` : `${Math.round(spec.afterburner * 100)}%`, pct: spec.statNit }
+    );
+    goBtn.textContent = garTab === 'car' ? 'EQUIP CAR & LAUNCH' : 'EQUIP JET';
+    renderAttachmentControls(spec);
+
+    if (garTab === 'plane' && !spec.url) {
+      setLoaderState(false);
+      const clone = vehicles.plane.mesh.clone(true);
+      clone.position.set(0, 0.45, 0); clone.rotation.set(0, 0, 0); clone.scale.setScalar(0.62);
+      const external=vehicles.plane.mesh.children.indexOf(vehicles.plane.modelNode);
+      clone.children.forEach((c,i)=>{c.visible=i!==external;});
+      setVehicleStyle(clone,'plane',style);
+      garStage.add(clone);
+      return;
+    }
+
+    // Show instant holographic silhouette + animated loading spinner & percentage bar!
+    const holo = makeHoloPlaceholder(garTab);
+    garStage.add(holo);
+    setLoaderState(true, 10, `LOADING ${spec.name}`);
+
+    try {
+      const targetLen = garTab === 'car' ? (spec.targetLen ? spec.targetLen * 0.96 : 4.6) : 5.4;
+      const m = await loadGLBWithProgress(spec.url, targetLen, spec.yawOffset || 0, (pct) => {
+        if (seq === garLoadSeq) setLoaderState(true, pct, `LOADING ${spec.name}`);
+      });
+      if (seq !== garLoadSeq) return;
+      garStage.clear();
+      setLoaderState(false);
+      if (garTab === 'plane') m.position.y += 0.85;
+      if (garTab === 'car') applyPaintToObject(m, selectedPaintHex);
+      garStage.add(m);
+      if(garTab==='car')setVehicleStyle(garStage,'car',style);
+    } catch (err) {
+      if (seq === garLoadSeq) setLoaderState(false);
+      console.warn('Garage preview fallback:', err);
+    }
+  }
+
+  function renderList() {
+    const listEl = document.getElementById('gar-list');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    let items = [];
+    if (garTab === 'car') items = carFleet.map(s => ({ title: s.name, rank: s.rank, sub: `${Math.round(s.topSpeed * 3.6)} KM/H · HND ${s.statHan}` }));
+    else if (garTab === 'plane') items = planeFleet.map(s => ({ title: s.name, rank: s.rank, sub: `${Math.round(s.topSpeed * 1.944)} KTS · AB ${Math.round(s.afterburner * 100)}%` }));
+    else if (garTab === 'tank') items = [{ title: 'M1X TITAN', rank: 'S+', sub: '1150 HP · 120MM CANNON · MILITARY DEPOT' }];
+    else items = weaponIds.map(id => {
+      const s = BR_WEAPONS[id];
+      return { title: s.name, rank: s.cat === 'sniper' || s.cat === 'rpg' ? 'S+' : s.cat === 'ar' ? 'S' : 'A', sub: `${s.cat.toUpperCase()} · DMG ${s.damage} · ${s.range}M` };
+    });
+
+    items.forEach((it, idx) => {
+      const card = document.createElement('div');
+      card.className = 'gar-card' + (idx === garIdx ? ' active' : '');
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="gar-rank rank-${it.rank === 'S+' ? 'SP' : it.rank}">${it.rank}</div>
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#f8fafc;">${it.title}</div>
+            <div style="font-size:9px;color:#94a3b8;">${it.sub}</div>
+          </div>
+        </div>
+      `;
+      card.tabIndex=0;card.setAttribute('role','button');
+      card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click();listEl.children[idx]?.focus();}};
+      card.onclick = () => { garIdx = idx; renderList(); previewCurrentItem(); };
+      listEl.appendChild(card);
+    });
+  }
+
+  function loop() {
+    const modal = document.getElementById('garage-modal');
+    if (!modal.classList.contains('open')) return;
+    const cvs = document.getElementById('garage-canvas');
+    const w = cvs.clientWidth || 640, h = cvs.clientHeight || 400;
+    if (cvs.width !== w || cvs.height !== h) {
+      garRenderer.setSize(w, h, false);
+      garCam.aspect = w / h; garCam.updateProjectionMatrix();
+    }
+    if (!garDrag) garYaw += 0.008;
+    if (neonRing) neonRing.rotation.z += 0.015;
+    if (outerRing) outerRing.rotation.z -= 0.01;
+    if (showroomTank?.turret) showroomTank.turret.rotation.y = Math.sin(performance.now() * 0.0009) * 0.65;
+    const frame = garTab === 'weapon' ? armoryFrame : null;
+    const dist = frame ? armoryOrbitDistance(frame.radius, garCam.fov, garCam.aspect)
+      : garTab === 'plane' ? 9.6 : garTab === 'tank' ? 8.8 : 7.8;
+    const c = frame?.center;
+    garCam.position.set(
+      (c?.x ?? 0) + Math.sin(garYaw) * Math.cos(garPitch) * dist,
+      (c?.y ?? 0.9) + Math.sin(garPitch) * dist,
+      (c?.z ?? 0) + Math.cos(garYaw) * Math.cos(garPitch) * dist
+    );
+    if (c) garCam.lookAt(c);
+    else garCam.lookAt(0, 0.75, 0);
+    garRenderer.render(garScene, garCam);
+    garRaf = requestAnimationFrame(loop);
+  }
+
+  function open(tab = 'car') {
+    initShowroom();
+    garTab = tab;previewId=null;
+    garIdx = tab === 'car' ? activeCarIdx : tab === 'plane' ? activePlaneIdx : 0;
+    for (const t of ['car', 'plane', 'tank', 'weapon']) {
+      document.getElementById(`gar-tab-${t}`)?.classList.toggle('active', t === tab);
+    }
+    document.getElementById('garage-modal').classList.add('open');
+    document.body.classList.remove('menu-open');
+    releaseControls?.();
+    if (document.pointerLockElement) document.exitPointerLock();
+    renderList();
+    previewCurrentItem();
+    cancelAnimationFrame(garRaf);
+    garRaf = requestAnimationFrame(loop);
+  }
+
+  for (const t of ['car', 'plane', 'tank', 'weapon']) {
+    document.getElementById(`gar-tab-${t}`)?.addEventListener('click', () => open(t));
+  }
+  document.getElementById('gar-close')?.addEventListener('click', () => {
+    document.getElementById('garage-modal').classList.remove('open');
+    cancelAnimationFrame(garRaf);
+    if (isMobile && garStage) garStage.clear();
+  });
+  document.getElementById('gar-select-btn')?.addEventListener('click', async () => {
+    if(garTab==='car'||garTab==='plane'){
+      try{career(localStorage).order(garTab,(garTab==='car'?carFleet:planeFleet)[garIdx].id);}
+      catch{document.getElementById('gar-shop').textContent='Could not save selection';return;}
+    }
+    document.getElementById('garage-modal').classList.remove('open');
+    cancelAnimationFrame(garRaf);
+    if (garTab === 'car') {
+      activeCarIdx = garIdx;
+      await equipCarSpec(garIdx, selectedPaintHex);
+      onLaunchMode?.('racing');
+    } else if (garTab === 'plane') {
+      activePlaneIdx = garIdx;
+      await equipPlaneSpec(garIdx);
+    } else {
+      onLaunchMode?.('br');
+    }
+  });
+
+  return { open, getPaintHex: () => selectedPaintHex, applyPaintToObject };
+}
