@@ -398,7 +398,13 @@ test('dedicated Deck styles are loaded, preserve native Arena controls and separ
   const deployment=readFileSync(new URL('./bench/vercel-build.mjs',import.meta.url),'utf8');
   assert.match(html,/href="\.\/car-arena-hud.css"/);
   assert.match(deck,/body\.mode-car-arena #car-arena-hud #car-arena-action \{[\s\S]*?width:124px;max-width:124px;min-width:124px;min-height:68px/);
-  assert.match(deck,/body\.mode-car-arena #touch-actions #t-brake \{[\s\S]*?width:62px;height:50px;min-width:62px;min-height:50px/);
+  assert.match(deck,/body\.mode-car-arena #touch-actions #t-brake \{[\s\S]*?width:62px!important;height:50px!important;min-width:62px;min-height:50px/);
+  const shared=readFileSync(new URL('./tactical-ui.css',import.meta.url),'utf8');
+  assert.match(shared,/#touch-actions \{\s*right:.*!important;\s*bottom:.*!important;/);
+  assert.match(deck,/body\.mode-car-arena #touch-actions \{\s*right:calc\(var\(--arena-deck-right\) \+ 134px\)!important;\s*bottom:var\(--arena-deck-base\)!important;/);
+  assert.match(deck,/body\.mode-car-arena #veh-controls \{\s*right:calc\(var\(--arena-deck-right\) \+ 206px\)!important;/);
+  assert.match(deck,/body\.mode-car-arena #veh-controls #car-handbrake \{\s*width:62px;height:50px;min-width:62px;min-height:50px/);
+  assert.match(deck,/bottom:calc\(var\(--arena-deck-base\) \+ 138px\)!important;/);
   assert.match(deck,/right:calc\(var\(--arena-deck-right\) \+ 134px\)/);
   assert.match(deck,/\(orientation:portrait\)[\s\S]*?bottom:calc\(var\(--arena-deck-base\) \+ 78px\)/);
   assert.match(deck,/#car-arena-hud #car-arena-action \.arena-recharge i \{[\s\S]*?scaleX\(var\(--arena-charge-fill\)\)/);

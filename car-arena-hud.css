@@ -132,16 +132,35 @@ body.mode-car-arena #car-arena-hud #car-arena-action[data-charge=primed] .arena-
 body.mode-car-arena #car-arena-hud #car-arena-action[data-charge=charging] .arena-recharge {
   background:repeating-linear-gradient(115deg,#87aab0 0 5px,#3c535a 5px 10px);
 }
+/* Keep the legacy Space/Drift control distinct from the touch service brake.
+   Existing short-phone HUD styles use important physical insets. */
+body.mode-car-arena #veh-controls {
+  right:calc(var(--arena-deck-right) + 134px)!important;
+  bottom:var(--arena-deck-base)!important;
+}
+body.mode-car-arena #veh-controls #car-handbrake {
+  width:62px;height:50px;min-width:62px;min-height:50px;box-sizing:border-box;
+  color:var(--arena-deck-ink);background:#2d383c;
+  border:1px solid #9fadac;border-radius:9px;
+}
+body.mode-car-arena #veh-controls #car-handbrake .race-stop-caption {display:none}
+body.mode-car-arena #veh-controls #car-handbrake .race-drift-caption {display:block}
+body.mode-car-arena #veh-controls #car-handbrake.down {
+  background:#53615d;border-color:#e0efed;
+}
 @media (pointer:coarse) {
+  body.mode-car-arena #veh-controls {
+    right:calc(var(--arena-deck-right) + 206px)!important;
+  }
   body.mode-car-arena #touch-actions {
-    right:calc(var(--arena-deck-right) + 134px);
-    bottom:var(--arena-deck-base);
+    right:calc(var(--arena-deck-right) + 134px)!important;
+    bottom:var(--arena-deck-base)!important;
     width:62px;
     pointer-events:none;
   }
   body.mode-car-arena #touch-actions .touch-row {display:contents}
   body.mode-car-arena #touch-actions #t-brake {
-    width:62px;height:50px;min-width:62px;min-height:50px;
+    width:62px!important;height:50px!important;min-width:62px;min-height:50px;
     padding:3px;box-sizing:border-box;
     color:var(--arena-deck-ink);background:#1b2b34;
     border:1px solid #8fa7aa;border-radius:9px;
@@ -150,12 +169,16 @@ body.mode-car-arena #car-arena-hud #car-arena-action[data-charge=charging] .aren
   body.mode-car-arena #touch-actions #t-brake.down {
     background:#506668;border-color:#e0efed;
   }
-  body.mode-car-arena #touch-joy {bottom:var(--arena-deck-base)}
+  body.mode-car-arena #touch-joy {bottom:var(--arena-deck-base)!important}
   body.mode-car-arena:has(#car-arena-hud[hidden]) :is(#touch-actions,#touch-joy) {display:none!important}
 }
 @media (pointer:coarse) and (orientation:portrait) {
   body.mode-car-arena #touch-actions {
-    right:var(--arena-deck-right);
-    bottom:calc(var(--arena-deck-base) + 78px);
+    right:var(--arena-deck-right)!important;
+    bottom:calc(var(--arena-deck-base) + 78px)!important;
+  }
+  body.mode-car-arena #veh-controls {
+    right:var(--arena-deck-right)!important;
+    bottom:calc(var(--arena-deck-base) + 138px)!important;
   }
 }
