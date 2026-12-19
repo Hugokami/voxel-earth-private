@@ -140,6 +140,8 @@ export async function measureRacePacing({call,evaluate,wait,navigate,touch,secon
   if(!['on','off','particles-low','particles-full'].includes(fx))throw Error('Unknown Racing FX test setting');
   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:fx==='off'?'reduce':'no-preference'}]});
   const rules=process.env.VOXEL_RACE_PACING_RULES||'classic',tier=process.env.VOXEL_RACE_PACING_TIER,view=process.env.VOXEL_RACE_PACING_VIEW;
+  const selectedCar=process.env.VOXEL_RACE_PACING_CAR??'0';
+  if(!/^\d{1,2}$/.test(selectedCar))throw Error('Select a Racing vehicle by its zero-based picker index');
   const matched=process.env.VOXEL_RACE_PACING_MATCH==='1';
   const particles=fx==='particles-low'?'Low':fx==='particles-full'?'Full':null;
   if(!['classic','signature'].includes(rules))throw Error('Unrecognized Racing ruleset');
@@ -186,7 +188,7 @@ export async function measureRacePacing({call,evaluate,wait,navigate,touch,secon
     await until('typeof veRacePacing!=="undefined"',track+'-init');
     await press(id('btn-start-racing'));
     await until(id('race-select-modal')+'.classList.contains("open")',track+'-picker');
-    const choice=await evaluate('(()=>{const mode='+id('race-format')+',car='+id('race-car')+',rules='+id('race-ruleset')+';mode.value="Grand Prix";mode.dispatchEvent(new Event("change"));car.selectedIndex=0;if(rules){rules.value='+JSON.stringify(rules)+';rules.dispatchEvent(new Event("change"));return rules.value;}return "classic";})()');
+    const choice=await evaluate('(()=>{const mode='+id('race-format')+',car='+id('race-car')+',rules='+id('race-ruleset')+';mode.value="Grand Prix";mode.dispatchEvent(new Event("change"));car.selectedIndex='+Number(selectedCar)+';if(car.selectedIndex<0)return null;car.dispatchEvent(new Event("change"));if(rules){rules.value='+JSON.stringify(rules)+';rules.dispatchEvent(new Event("change"));return rules.value;}return "classic";})()');
     if(choice!==rules)throw Error('Selected Racing ruleset was unavailable '+rules);
     await press(id('track-'+track));
     await until('veRacePacing.active&&veRacePacing.pose().track==='+JSON.stringify(track),track+'-start');

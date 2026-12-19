@@ -27,9 +27,12 @@ const courseProof=route==='clean'&&process.env.VOXEL_RACE_COURSE_PROOF==='1'&&!p
 const cinderProof=route==='clean'&&process.env.VOXEL_CINDER_PROOF==='1'&&!process.env.VOXEL_PREVIEW;
 if(process.env.VOXEL_CINDER_PROOF==='1'&&(!cinderProof||courseProof||process.env.VOXEL_BR_PERF==='1'||process.env.VOXEL_RACE_PACING==='1'))throw Error('Cinder proof must be an exclusive local clean run');
 const carArenaProof=route==='clean'&&process.env.VOXEL_CAR_ARENA_PROOF==='1'&&!process.env.VOXEL_PREVIEW;
-const portrait=process.env.VOXEL_CAR_ARENA_PORTRAIT==='1';
+const arenaPortrait=process.env.VOXEL_CAR_ARENA_PORTRAIT==='1';
+const touchPortrait=process.env.VOXEL_TOUCH_PORTRAIT==='1';
+const portrait=arenaPortrait||touchPortrait;
 if(process.env.VOXEL_CAR_ARENA_PROOF==='1'&&(!carArenaProof||courseProof||cinderProof||process.env.VOXEL_BR_PERF==='1'||process.env.VOXEL_RACE_PACING==='1'||process.env.VOXEL_BR_EDGE_FIXTURE||process.env.VOXEL_BR_SPAWN_FIXTURE))throw Error('Car Arena proof must be an exclusive local clean run');
-if(portrait&&(!carArenaProof||!touch))throw Error('Arena portrait requires a local touch proof');
+if(arenaPortrait&&(!carArenaProof||!touch))throw Error('Arena portrait requires a local touch proof');
+if(touchPortrait&&(!touch||!['clean','neighborhood'].includes(route)||process.env.VOXEL_PREVIEW))throw Error('Portrait requires a local clean or neighborhood touch run');
 const racePacing=route==='clean'&&process.env.VOXEL_RACE_PACING==='1'&&!process.env.VOXEL_PREVIEW;
 if(courseProof&&racePacing)throw Error('Select either VOXEL_RACE_COURSE_PROOF or VOXEL_RACE_PACING, not both');
 const perfMap=process.env.VOXEL_BR_PERF_MAP;

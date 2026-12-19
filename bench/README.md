@@ -24,6 +24,8 @@ The manifest includes the four stylesheets, index.html, js and assets. Review fi
 - **glass** compares the final Concept X frame with the original two-pass renderer at matching sample counts. A zero reuse count means the fallback was active. The comparison checks one frame. It does not prove pixel equivalence at every camera position. The local Three.js r160 modifications in the renderer and UnrealBloomPass must be reviewed when updating the dependency.
 - For release testing repeat the same scenario on real hardware and follow the longer acceptance procedure in [the implementation plan](../IMPLEMENTATION_PLAN.md). A single local result is a diagnostic sample.
 
+For clean or neighborhood touch verification, set `VOXEL_TOUCH_PORTRAIT=1` for a 390×844 portrait viewport. For Racing pacing, set `VOXEL_RACE_PACING_CAR` to the zero-based menu index to match the same vehicle across builds.
+
 ## Additional local checks
 
 Run each command with desktop and touch as the final argument.
