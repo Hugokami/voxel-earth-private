@@ -178,3 +178,75 @@ for(const control of ['desktop interaction','touch HUD button'])test(control+': 
   ui.close.fire();
   assert.deepEqual(r.arrivals,[{...skybridge.exit,y:skybridge.y,floorId:'skybridge'}]);
 });
+
+test('every supported West floor has an occluded hall marker even with the cabin parked at Ground',()=>{
+  const {lift,p,scene,ui}=rig();
+  const marker=scene.getObjectByName('Twin Spires hall lift marker');
+  assert.equal(marker.isInstancedMesh,true);
+  assert.equal(marker.count,11,'one small batch, not a light or separate signs on every deck');
+  assert.equal(marker.material.depthTest,true);
+  assert.equal(marker.material.isMeshBasicMaterial,true);
+  assert.equal(scene.getObjectByName('Twin Spires passenger cabin').position.y,byId('g').y);
+  for(const floor of definition.stops){
+    Object.assign(p,{x:21.5,z:26.5,y:floor.y});lift.tick(.04);
+    assert.equal(marker.visible,true,floor.label);
+    assert.equal(marker.position.y,floor.y);
+    assert.match(ui.label.textContent,/cyan door frame in south hall/);
+    assert.equal(ui.action.hidden,true);
+    assert.equal(lift.action(),false);
+    assert.ok(towerLandingClear(definition,floor,isSolid));
+    assert.equal(lift.doorVoxel(21,floor.y,threshold),true);
+    for(let z=26;z<threshold;z++)assert.equal(isSolid(21,floor.y+1,z),false,'real sightline to lift marker');
+    scene.updateMatrixWorld(true);
+    assert.ok(new THREE.Raycaster(new THREE.Vector3(21,floor.y+1.92,26.5),new THREE.Vector3(0,0,1),0,3)
+      .intersectObject(marker,false).length>0,'visible trim in the actual hall');
+    const markerMatrix=new THREE.Matrix4();
+    for(let i=0;i<marker.count;i++){
+      marker.getMatrixAt(i,markerMatrix);
+      const top=new THREE.Box3(new THREE.Vector3(-.5,-.5,-.5),new THREE.Vector3(.5,.5,.5))
+        .applyMatrix4(markerMatrix).max.y;
+      assert.ok(top<2,'Crown roof is preserved above standing-height marker');
+    }
+  }
+  Object.assign(p,{...byId('26').call,y:byId('26').y});lift.tick(.04);
+  assert.equal(ui.action.textContent,'Call lift','same local callable range on upper deck');
+  assert.equal(ui.action.hidden,false);
+  ui.action.fire();
+  assert.equal(lift.snapshot().targetFloor,'26','neither marker nor local press requires cabin already present');
+  assert.equal(lift.snapshot().currentFloor,null);
+  assert.equal(lift.doorVoxel(21,175,threshold),true,'wayfinding never opens an unserved door');
+});
+
+test('East floors and the real Skybridge show truthful connecting routes without remote controls',()=>{
+  const {lift,p,scene,ui,enable,available}=rig();
+  const marker=scene.getObjectByName('Twin Spires hall lift marker');
+  const cases=[
+    ['g',30.5,26.5,'use the west entrance'],
+    ['1',30.5,26.5,'stairs down to Ground'],
+    ['12',30.5,26.5,'stairs up to Skybridge'],
+    ['skybridge',30.5,26.5,'cross the Skybridge west'],
+    ['skybridge',25.5,25.5,'cross the Skybridge west'],
+    ['26',30.5,26.5,'stairs down to Skybridge']
+  ];
+  for(const [id,x,z,copy] of cases){
+    const y=byId(id).y;Object.assign(p,{x,y,z});lift.tick(.04);
+    assert.equal(isSolid(Math.floor(x),y-1,Math.floor(z)),true,'fixture is on actual floor');
+    assert.equal(isSolid(Math.floor(x),y,Math.floor(z)),false);
+    assert.equal(ui.label.textContent,'West lift · '+copy,id);
+    assert.equal(ui.hud.hidden,false);
+    assert.equal(ui.action.hidden,true,'east side cannot call a lift through the wall');
+    assert.equal(lift.action(),false);
+    assert.equal(marker.visible,false,'no placeholder frame in the tower with no landing');
+  }
+  Object.assign(p,{x:25.5,y:byId('12').y,z:25.5});lift.tick(.04);
+  assert.equal(ui.hud.hidden,true,'upper gap is not a supported lift approach');
+  Object.assign(p,{x:16.5,y:21,z:25.5});lift.tick(.04);
+  assert.equal(ui.hud.hidden,true,'public street does not acquire persistent instructions');
+  Object.assign(p,{x:21.5,y:21,z:26.5});available(false);lift.tick(.04);
+  assert.equal(ui.hud.hidden,true,'blocked UI still hides guide');
+  available(true);lift.tick(.04);
+  assert.equal(ui.hud.hidden,false);
+  enable(false);lift.tick(.04);
+  assert.equal(ui.hud.hidden,true);
+  assert.equal(marker.visible,false);
+});

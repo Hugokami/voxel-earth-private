@@ -1,11 +1,38 @@
 import * as THREE from 'three';
 import {createPassengerElevator} from './passenger-elevator.js';
+import {METROPOLIS_INTERIOR_SITES,METROPOLIS_TWIN_LIFT} from './metropolis-building-interiors.js';
 
 const FOOT=.28;
 const PLAYER_HEIGHT=1.72;
 const CLOSE_EPS=.02;
 const CEILING=1.94,ROOF=2;
 const sampleXZ=[[-FOOT,-FOOT],[-FOOT,FOOT],[FOOT,-FOOT],[FOOT,FOOT],[0,0]];
+const TWIN=METROPOLIS_INTERIOR_SITES.find(site=>site.id==='twin-spires');
+
+function nearestLevel(floors,y){
+  let lo=0,hi=floors.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(y<=(floors[mid].y+floors[mid+1].y)/2)hi=mid;
+    else lo=mid+1;
+  }
+  return floors[lo];
+}
+
+function towerWing(p,floor){
+  const x=Math.floor(p.x)-TWIN.x,z=Math.floor(p.z)-TWIN.z;
+  if(x<0||x>=18||z<0||z>=18)return null;
+  if(floor.id==='skybridge'&&x>=6&&x<=11&&z>=7&&z<=10)return 'bridge';
+  return TWIN.mask[x+18*z]===1?(x<9?'west':'east'):null;
+}
+
+function landingDirection(p,wing,floor,ground,bridge,shaft){
+  if(wing==='west')return p.z>=shaft.thresholdZ?'West lift · doors face north':'West lift · cyan door frame in south hall';
+  if(wing==='bridge'||floor===bridge)return 'West lift · cross the Skybridge west';
+  if(floor===ground)return 'West lift · use the west entrance';
+  if(floor.y>bridge.y)return 'West lift · stairs down to Skybridge';
+  return floor.y-ground.y<=bridge.y-floor.y?'West lift · stairs down to Ground':'West lift · stairs up to Skybridge';
+}
 
 // The room fitter treats the closed shaft plane as a wall to prevent a second
 // automatic entry leaf; do not use that synthetic wall for a cabinet, framed
@@ -68,6 +95,36 @@ export function makeTowerLiftGeometry(definition,scene){
     doors.instanceMatrix.needsUpdate=true;
   }
   definition.stops.forEach((_,i)=>setPair(i,0));doors.computeBoundingSphere();
+  // A real hall-facing, high-contrast portal, independent of the cabin's
+  // location. One instanced draw reused on the viewer's nearby served deck.
+  // Keep it below 2m for Crown, with no collider or extra world lights.
+  const frame=new THREE.InstancedMesh(unit,new THREE.MeshBasicMaterial({color:0xffffff}),11);
+  frame.name='Twin Spires hall lift marker';frame.visible=false;
+  const markPart=new THREE.Object3D();
+  let i=0;
+  const detail=(x,y,z,sx,sy,sz,color,angle=0)=>{
+    markPart.position.set(x,y,z);markPart.scale.set(sx,sy,sz);markPart.rotation.z=angle;markPart.updateMatrix();
+    frame.setMatrixAt(i,markPart.matrix);frame.setColorAt(i++,new THREE.Color(color));
+  };
+  const edge=w/2-.035;
+  for(const side of [-1,1]){
+    detail(side*edge,.93,0,.13,1.86,.075,0x102731);
+    detail(side*edge,.93,-.042,.039,1.78,.03,0x81eed8);
+  }
+  detail(0,1.86,0,w+.06,.17,.075,0x102731);
+  detail(0,1.92,-.042,w-.15,.033,.03,0x81eed8);
+  detail(0,1.818,-.044,.63,.089,.042,0x102731);
+  for(const side of [-1,1]){
+    detail(-.14+side*.035,1.825,-.072,.102,.025,.03,0xffda91,-side*Math.PI/4);
+    detail(.14+side*.035,1.825,-.072,.102,.025,.03,0xffda91,side*Math.PI/4);
+  }
+  frame.instanceMatrix.needsUpdate=true;frame.instanceColor.needsUpdate=true;frame.computeBoundingSphere();
+  frame.position.set(shaft.x,0,shaft.thresholdZ-.025);
+  art.add(frame);
+  function showLanding(floor){
+    frame.visible=!!floor;
+    if(floor&&frame.position.y!==floor.y)frame.position.y=floor.y;
+  }
   scene.add(art);
   let previousDoor=null,previousAperture=0;
   function sync(state){
@@ -77,7 +134,7 @@ export function makeTowerLiftGeometry(definition,scene){
     if(index!==null&&(index!==previousDoor||state.door!==previousAperture))setPair(index,state.door);
     previousDoor=index;previousAperture=state.door;
   }
-  return {art,cabin,doors,sync};
+  return {art,cabin,doors,sync,showLanding};
 }
 
 export function createCreativeTowerLift({definition,scene,ui,actor,enabled,available,solid,roomBlocked,
@@ -109,6 +166,8 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   }
   reset();
   const floorsById=new Map(machine.floors.map(f=>[f.id,f]));
+  const ground=floorsById.get('g'),bridge=floorsById.get('skybridge');
+  const twinGuide=TWIN&&definition===METROPOLIS_TWIN_LIFT&&ground&&bridge;
   const nearLevel=(p,f)=>Math.abs(p.y-f.y)<=.56;
   const permitted=()=>enabled()&&available()&&!roles.panel.open;
   const fullyOpen=()=>frame.phase==='open'&&frame.door===1;
@@ -179,7 +238,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   roles.close.addEventListener('click',()=>roles.panel.close());
   roles.panel.addEventListener('keydown',e=>e.stopPropagation());
 
-  function updateHud(p){
+  function updateHud(p,guideFloor,wing){
     if(!permitted()){if(!roles.hud.hidden)roles.hud.hidden=true;return;}
     const at=floorsById.get(frame.currentFloor),next=floorsById.get(frame.targetFloor);
     let text='',button='';
@@ -195,6 +254,8 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
         else if(fullyOpen()&&at===floor)text='Walk into the cabin';
         else if(next)text='Lift on its way';
         else{text=floor.label;button='Call lift';}
+      }else if(!floor&&wing&&p.onGround&&nearLevel(p,guideFloor)){
+        text=landingDirection(p,wing,guideFloor,ground,bridge,shaft);
       }
     }
     roles.hud.hidden=!text;
@@ -214,7 +275,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     const within=enabled()&&(frame.riding||p&&Math.abs(p.x-shaft.x)<32&&Math.abs(p.z-shaft.z)<32&&
       p.y>=definition.stops[0].y-5&&p.y<=definition.stops.at(-1).y+6);
     if(!within){
-      if(near){near=false;exitedFloor=null;geometry.art.visible=false;hide();}
+      if(near){near=false;exitedFloor=null;geometry.art.visible=false;geometry.showLanding(null);hide();}
       if(frame.riding&&!enabled())reset();
       return;
     }
@@ -224,7 +285,13 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
       if(!['closed','open'].includes(frame.phase)){machine.tick(dt);sample();}
       if(frame.riderPose)onCarry(frame.riderPose.y);
     }
-    updateHud(p);
+    let guideFloor=null,wing=null;
+    if(twinGuide&&p&&!p.fly&&p.x>=TWIN.x&&p.x<TWIN.x+18&&p.z>=TWIN.z&&p.z<TWIN.z+18){
+      guideFloor=nearestLevel(machine.floors,p.y);
+      wing=towerWing(p,guideFloor);
+    }
+    geometry.showLanding(wing==='west'&&Math.abs(p.y-guideFloor.y)<=2.5?guideFloor:null);
+    updateHud(p,guideFloor,wing);
   }
 
   function doorLevel(x,y,z){
@@ -250,7 +317,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
     const low=frame.y;
     return y<low-.01&&y+h>low-.22||y<low+ROOF&&y+h>low+CEILING;
   }
-  function resetSession(){near=false;geometry.art.visible=false;hide();reset();}
+  function resetSession(){near=false;geometry.art.visible=false;geometry.showLanding(null);hide();reset();}
 
   return {action,tick,doorVoxel,isDoorwayVoxel:(x,y,z)=>doorLevel(x,y,z)!==undefined,reservesBay,
     floorSupport,ceilingStop,cabinBlocks,resetSession,snapshot:()=>({...frame}),
