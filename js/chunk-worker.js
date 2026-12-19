@@ -6,6 +6,7 @@ import { buildChunkGeometry } from './mesher.js';
 import {ruralTerrain,ruralBlock,configureRural,selectRealm} from './rural-world.js';
 import {terrainFor} from './world-presets.js';
 import {creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './creative-expanded-terrain.js';
+import {getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
 
 
 const facings = new Map();
@@ -52,8 +53,9 @@ self.onmessage = (e) => {
     const { cx, cz, lodFar, lodCoarse, rural } = msg;
     if(rural){configureRural(msg.seed??null,msg.villageGeneration);selectRealm(msg.realm);}
     const landscape=msg.template?terrainFor(msg.template,msg.seed,msg.options):null;
-    const terrain=rural?ruralTerrain:landscape?.terrain??getTerrainInfo;
-    const block=rural?ruralBlock:landscape?.block??computeBlockWithInfo;
+    const metros=msg.creativeOpen===true&&!rural&&!landscape&&!customMapBorder&&!msg.imported;
+    const terrain=rural?ruralTerrain:landscape?.terrain??(metros?getMetropolisCreativeTerrain:getTerrainInfo);
+    const block=rural?ruralBlock:landscape?.block??(metros?getMetropolisCreativeBlock:computeBlockWithInfo);
     const key = `${cx},${cz}`;
     const x0 = cx * CHUNK, z0 = cz * CHUNK;
     const columns = new Map();
