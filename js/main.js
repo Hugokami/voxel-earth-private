@@ -1763,7 +1763,14 @@ function normalizeGLBModel(root, targetLen, yawOffset = 0) {
   pivot.updateMatrixWorld(true);
   const b2 = new THREE.Box3().setFromObject(pivot);
   const c2 = new THREE.Vector3(); b2.getCenter(c2);
-  pivot.position.set(-c2.x, -b2.min.y + 0.02, -c2.z);
+  // The P1's rotated decorative boxes reach far below their real vertices.
+  // Measure its authored merged tread mesh, keeping the existing silhouette,
+  // scale, center, carrier position and wheel/collision coordinate contracts.
+  const treads=root.getObjectByName('Tyre_RF_2_Tyre_0');
+  const treadY=treads?new THREE.Box3().setFromObject(treads,true).min.y:NaN;
+  const contactY=Number.isFinite(treadY)&&treadY>=b2.min.y-.001&&
+    treadY-b2.min.y<=targetLen*.35?treadY:b2.min.y;
+  pivot.position.set(-c2.x, -contactY + 0.02, -c2.z);
   pivot.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const wrap = new THREE.Group();
   wrap.add(pivot);
