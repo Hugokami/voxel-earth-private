@@ -7,6 +7,7 @@ import {BR_MAPS,RACING_WORLD} from './js/custom-maps.js';
 import {creativeExpandedConfig} from './js/creative-expanded-terrain.js';
 import {creativePlayBounds,LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS} from './js/creative-expanded-bounds.js';
 import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './js/metropolis-creative-apron.js';
+import {withCreativeMeridianShop,sameCreativeMeridianShop} from './js/meridian-shop-world.js';
 import {terrainFor} from './js/world-presets.js';
 import {validateWorld} from './js/world-store.js';
 import {slotKey} from './js/world-library.js';
@@ -42,7 +43,7 @@ function harness(saved=null){
   const slot=slotKey('creative','b'.repeat(32));
   const context={
     BR_MAPS,RACING_WORLD,creativeExpandedConfig,creativePlayBounds,LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,
-    METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisCreativeBlock,
+    METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisCreativeBlock,withCreativeMeridianShop,
     sandboxSession:!!saved,ruralWorld:false,activeCustomMap:null,creativeOpenTerrain:false,carArena:{active:false},
     state:pawn,document:{body:node(),getElementById:element,createElement:node,querySelector:()=>null},
     location:{pathname:'/play',assign:target=>calls.redirects.push(target)},
@@ -85,6 +86,8 @@ test('the real Quick Creative chooser starts three packed aprons and the Metropo
   for(const [index,card] of cards.entries()){
     await card.onclick();
     const [cfg,options]=f.calls.activation[index];
+    assert.equal(sameCreativeMeridianShop(cfg,undefined),index!==1,
+      'only the built-in packed Meridian card requests the Shop');
     if(index<3){
       assert.equal(cfg.id,raw[index].id);
       assert.equal(cfg.packUrl,raw[index].packUrl);
@@ -113,6 +116,15 @@ test('the real Quick Creative chooser starts three packed aprons and the Metropo
   }
   assert.deepEqual([f.calls.storage.length,f.calls.saves.length,f.calls.autosaves.length,f.calls.trains],[0,0,0,1]);
   assert.equal(JSON.stringify(raw),before,'quick sessions never mutate BR/Racing descriptors');
+  for(const map of raw)assert.equal(sameCreativeMeridianShop(map,undefined),true);
+});
+
+test('a look-alike packed Meridian descriptor outside the built-in chooser does not request the Shop',async()=>{
+  const f=harness();
+  const copy=creativeExpandedConfig(BR_MAPS.find(map=>map.id==='cheminecraft'));
+  await f.api.launch(copy);
+  assert.equal(f.calls.activation[0][0],copy);
+  assert.equal(sameCreativeMeridianShop(copy,undefined),true);
 });
 
 test('an existing named Creative world restores and keeps its own editable save and legacy fence',async()=>{
@@ -132,8 +144,10 @@ test('an existing named Creative world restores and keeps its own editable save 
   assert.deepEqual(f.calls.saves,[],'opening a slot does not migrate or write it');
   f.api.picker();
   await f.api.launch({id:'open_world'});
-  assert.deepEqual(f.calls.redirects,['/play','/play']);
+  await f.api.launch(creativeExpandedConfig(BR_MAPS.find(map=>map.id==='cheminecraft')));
+  assert.deepEqual(f.calls.redirects,['/play','/play','/play']);
   assert.deepEqual([f.calls.activation.length,f.calls.metro.length,f.calls.sandbox.length],[0,0,0]);
+  assert.equal(sameCreativeMeridianShop(f.context.activeCustomMap,undefined),true);
   assert.equal(f.api.isEditable(),true);
   assert.equal(await f.api.save(true),true);
   const {meta,count}=f.calls.saves[0];
