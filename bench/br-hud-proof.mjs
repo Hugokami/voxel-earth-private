@@ -146,15 +146,26 @@ async function tapAt({call,touch},point){
     await call('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});
 }
 async function scrollFour(ctx){
-  const b=await ctx.evaluate(panel+'.box'), x=b.px,y=b.y+b.h-13,id=1;
-  await ctx.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id}]});
-  try{
-    for(const dy of [12,31,49,64,73]){
-      await ctx.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-dy,id}]});
-      await ctx.wait(42);
-    }
-  }finally{await ctx.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
-  await ctx.waitFor(panel+'.scroll>36&&'+rows+'[3].box.hit',25);
+  const offsets=[];
+  for(let attempt=0;attempt<3;attempt++){
+    const before=await ctx.evaluate(panel);
+    if(before.scroll>36&&before.rows[3]?.box.hit)return offsets;
+    const b=before.box,x=b.px,y=b.y+b.h-8,id=1;
+    await ctx.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id}]});
+    try{
+      for(const dy of [12,29,47,66,84]){
+        await ctx.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-dy,id}]});
+        await ctx.wait(42);
+      }
+    }finally{await ctx.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+    await ctx.wait(240);
+    const after=await ctx.evaluate(panel);
+    offsets.push([before.scroll,after.scroll]);
+    if(after.rows.length!==4||after.scroll<=before.scroll+1)
+      throw Error('Trusted phone swipe did not advance four-item panel '+JSON.stringify({offsets,after}));
+    if(after.scroll>36&&after.rows[3].box.hit)return offsets;
+  }
+  throw Error('Fourth loot row still clipped after trusted swipe(s) '+JSON.stringify({offsets,panel:await ctx.evaluate(panel)}));
 }
 export async function verifyBrHudInPlane({waitFor}){
   await waitFor(state+'.phase==="plane"&&!'+chip+'.box');
@@ -207,14 +218,14 @@ export async function verifyBrMobileHud(ctx){
     await evaluate('veBrHud.returnToLoot()');
     await waitFor(rows+'.length===4&&'+rows+'[0].box.hit',25);
   }
-  await scrollFour(ctx);
+  const trustedSwipes=await scrollFour(ctx);
   const scrolled=await evaluate(state);
   await shot('br-hud-compact-loot-scroll');
   await tapAt(ctx,scrolled.panel.rows[3].box);
   await waitFor(state+'.seed[3].taken&&'+state+'.current==='+JSON.stringify(scrolled.seed[3].weaponId));
   return {viewport:right.viewport,ringRotated:true,zoomRemovedAndRestored:true,tacticalMapOpened:true,
     right:right.panel.box,left:left.panel.box,rowHeights:right.panel.rows.map(r=>r.box.h),
-    trustedScroll:scrolled.panel.scroll,rangeRejected:anchors.far,wallRejected:anchors.wall,positiveFourthPickup:true};
+    trustedScroll:scrolled.panel.scroll,trustedSwipes,rangeRejected:anchors.far,wallRejected:anchors.wall,positiveFourthPickup:true};
 }
 
 export async function proveBrHud(ctx){
