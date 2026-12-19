@@ -69,7 +69,11 @@ test('actual Creative HUD recovery stays seated, stops motion and Phase, and can
     showPrompt:msg=>labels.push(msg),
     document:{getElementById:id=>dom[id]??{open:false},
       body:{classList:{remove:key=>classes.delete(key)}}}});
-  runInContext(source.slice(source.indexOf('const creativeRecoverButton='),source.indexOf('const phaseButton=')),ctx);
+  const carStart=source.indexOf('const creativeRecoverButton=');
+  const carClick=source.indexOf("creativeRecoverButton.addEventListener('click',",carStart);
+  const carEnd=source.indexOf('\n',carClick);
+  assert.ok(carStart>=0&&carClick>carStart&&carEnd>carClick,'extract the real car HUD and click binding only');
+  runInContext(source.slice(carStart,carEnd),ctx);
   const sample=t=>{now=t;runInContext('sampleCreativeRecoveryCar()',ctx);};
   sample(1);
   assert.equal(button.hidden,true);
