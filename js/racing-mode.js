@@ -925,7 +925,7 @@ export function createRacingController({
           marketExit=1.35;
           if(exitStatus)exitStatus.textContent='Pixel Blink ready at Lantern Exit';
           audio.playMarketExitCue?.();
-        }else if(!marketLayout)showPrompt(shift.charge===SHIFT_MAX?'PIXEL BLINK READY':'CLEAN GATE · +1 CHARGE',1.15);
+        }else if(!marketLayout)showPrompt(shift.charge===PIXEL_BLINK_MAX?'PIXEL BLINK READY':'CLEAN GATE · +1 CHARGE',1.15);
         shiftHUD(playerCar);
       }
       const crossingTime=elapsed-dt*(1-fraction)*(finishGate&&event.format==='Checkpoint Rush'?0:1);
