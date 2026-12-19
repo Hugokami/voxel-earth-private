@@ -28,7 +28,7 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
   let waypoint = null;
   let zoom = 1.0;
   let lastDraw = 0;
-  let activeHalf = MAP_HALF;
+  let activeHalf = MAP_HALF, metroRaster=null, mapBakeVersion=0;
   let activePois = ISLAND_POIS;
   let activeRare = RARE_SPAWNS;
 
@@ -93,8 +93,16 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
   mctx.putImageData(imgData, 0, 0);
   const defaultPxSnapshot = new Uint8ClampedArray(imgData.data);
 
+  function mapSizeLabel(half){
+    const label=(half*2)+'m Tactical Map';
+    fullModal?.setAttribute('aria-label',label);
+    document.getElementById('wuwa-wrap')?.setAttribute('title','Tap to open '+label);
+  }
+
   function resetDefaultMap() {
+    mapBakeVersion++;
     activeHalf = MAP_HALF;
+    mapSizeLabel(activeHalf);
     activePois = ISLAND_POIS;
     activeRare = RARE_SPAWNS;
     waypoint = null;
@@ -109,10 +117,13 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
     activePois = Array.isArray(mapCfg.pois) && mapCfg.pois.length ? mapCfg.pois : ISLAND_POIS;
     activeRare = mapCfg.rareSpawns || RARE_SPAWNS;
     waypoint = null;
+    const job=++mapBakeVersion;
+    mapSizeLabel(mapCfg.creativeApron?activeHalf:MAP_HALF);
     let slice=performance.now();
     for (let py = 0; py < bakeSize; py++) {
       if(py%8===0&&performance.now()-slice>5){
         await new Promise(resolve=>setTimeout(resolve,0));
+        if(job!==mapBakeVersion)return;
         slice=performance.now();
       }
       const wz = Math.floor((py / bakeSize) * (activeHalf * 2) - activeHalf);
@@ -149,6 +160,53 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
     }
     mctx.putImageData(imgData, 0, 0);
     if (fullModal?.classList.contains('open')) renderFullMap();
+  }
+
+  async function bakeMetropolisCreative(half,pois,terrain){
+    const job=++mapBakeVersion;
+    if(metroRaster?.half!==half){
+      const pixels=new Uint8ClampedArray(defaultPxSnapshot.length);
+      let slice=performance.now();
+      for(let py=0;py<bakeSize;py++){
+        if(py%8===0&&performance.now()-slice>5){
+          await new Promise(resolve=>setTimeout(resolve,0));
+          if(job!==mapBakeVersion)return;
+          slice=performance.now();
+        }
+        const wz=Math.floor(py/bakeSize*half*2-half);
+        for(let px=0;px<bakeSize;px++){
+          const wx=Math.floor(px/bakeSize*half*2-half),off=(px+py*bakeSize)*4;
+          const span=Math.max(Math.abs(wx),Math.abs(wz));
+          // Exact original terrain palette in the core. Only the four new
+          // narrow coastal arms need fresh terrain sampling at this scale.
+          if(span<MAP_HALF){
+            const ox=Math.floor((wx+MAP_HALF)/(MAP_HALF*2)*bakeSize);
+            const oz=Math.floor((wz+MAP_HALF)/(MAP_HALF*2)*bakeSize);
+            const src=(ox+oz*bakeSize)*4;
+            pixels[off]=defaultPxSnapshot[src];
+            pixels[off+1]=defaultPxSnapshot[src+1];
+            pixels[off+2]=defaultPxSnapshot[src+2];
+          }else{
+            pixels[off]=18;pixels[off+1]=43;pixels[off+2]=76;
+          }
+          if(span>=443&&span<628&&Math.min(Math.abs(wx),Math.abs(wz))<=62){
+            const a=terrain(wx,wz).metropolisApron;
+            if(a){
+              const tint=a.road?[120,128,141]:a.shoulder?[118,127,121]:
+                a.top<=20?[170,155,121]:BLOCK_RGB[a.site.lawn]??[91,140,80];
+              pixels[off]=tint[0];pixels[off+1]=tint[1];pixels[off+2]=tint[2];
+            }
+          }
+          pixels[off+3]=255;
+        }
+      }
+      if(job!==mapBakeVersion)return;
+      metroRaster={half,pixels};
+    }
+    activeHalf=half;activePois=pois;activeRare=RARE_SPAWNS;waypoint=null;
+    imgData.data.set(metroRaster.pixels);mctx.putImageData(imgData,0,0);
+    mapSizeLabel(activeHalf);
+    if(fullModal?.classList.contains('open'))renderFullMap();
   }
 
   const worldToBake = (wx, wz) => [
@@ -525,5 +583,5 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
     if (fullModal?.classList.contains('open')) renderFullMap();
   }
 
-  return { update, toggleFullMap, bakeFromImported, resetDefaultMap, getWaypoint: () => waypoint };
+  return {update,toggleFullMap,bakeFromImported,bakeMetropolisCreative,resetDefaultMap,getWaypoint:()=>waypoint};
 }

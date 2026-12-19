@@ -53,7 +53,9 @@ import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVe
 import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
 import {createControlTap,isControlCode} from './desktop-cursor.js';
-import {LEGACY_PLAY_BOUNDS,creativePlayBounds,clampPlayAxis,insidePlayBounds,allowPlayChunk} from './creative-expanded-bounds.js';
+import {LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,creativePlayBounds,clampPlayAxis,insidePlayBounds,allowPlayChunk} from './creative-expanded-bounds.js';
+import {creativeExpandedConfig} from './creative-expanded-terrain.js';
+import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -1194,7 +1196,7 @@ function dispatchChunkJobs() {
 // worlds can expand without changing authored save coordinates or competition.
 function activePlayBounds(){
   return !sandboxSession&&!ruralWorld&&creativeSandbox?.active&&!brMatch?.active&&
-    !racingCtrl?.active&&!carArena?.active
+    !racingCtrl?.active&&!carArena?.active&&(activeCustomMap?activeCustomMap.creativeApron:creativeOpenTerrain)
     ? creativePlayBounds(activeCustomMap):LEGACY_PLAY_BOUNDS;
 }
 
@@ -5591,8 +5593,8 @@ function openBrMapSelector() {
   modal.classList.add('open');
 }
 const CREATIVE_MAPS = [
-  ...BR_MAPS,
-  { ...RACING_WORLD, subtitle: 'High-altitude alpine rally trails, mud basins & pine canyons (864×864)' },
+  ...BR_MAPS.map(creativeExpandedConfig),
+  creativeExpandedConfig({...RACING_WORLD,subtitle:'High-altitude alpine rally trails, mud basins & pine canyons'}),
   {
     id: 'open_world', name: 'METROPOLIS OPEN WORLD',
     subtitle: 'Full procedural cityscape, coastal expressways, airport runway & marine harbor',
@@ -5604,7 +5606,8 @@ const CREATIVE_MAPS = [
       { name: 'MILITARY DEPOT', x: -180, z: 180 },
       { name: 'CYBER TOKYO', x: 12, z: 524 },
       { name: 'GREAT PYRAMID', x: -492, z: -424 },
-      { name: 'RIVIERA BAY', x: 524, z: 524 }
+      { name: 'RIVIERA BAY', x: 524, z: 524 },
+      ...METROPOLIS_APRON_SITES.map(({name,x,z})=>({name,x,z}))
     ]
   }
 ];
@@ -5618,7 +5621,12 @@ async function launchCreativeSandbox(mapSpec) {
   showLoader('creative', 'Preparing ' + cfg.name);
   try {
     await restorePersonalCarAfterTrial();
-    await activateCustomWorldPack(cfg.packUrl ? cfg : null);
+    const metro=cfg.id==='open_world';
+    await activateCustomWorldPack(metro?null:cfg,metro?{creativeMetropolis:{
+      terrain:getMetropolisCreativeTerrain,block:getMetropolisCreativeBlock
+    }}:undefined);
+    if(metro)await wuwaMinimap?.bakeMetropolisCreative(
+      METROPOLIS_CREATIVE_BOUNDS.halfX,cfg.pois,getMetropolisCreativeTerrain);
   } catch (error) { return loadFailed(error); }
   document.body.classList.add('mode-creative');
   document.body.classList.remove('mode-br', 'mode-race');
@@ -5652,7 +5660,8 @@ function openCreativeMapSelector() {
     btn.id = 'creative-map-' + m.id;
     const t = document.createElement('strong'), sub = document.createElement('small');
     t.textContent = m.name;
-    sub.textContent = mapHints[m.id] || m.subtitle;
+    const terrainSize=m.creativeApron?2*m.halfX+' × '+2*m.halfZ+' expanded terrain':'1,280 × 1,280 exploration area';
+    sub.textContent = (mapHints[m.id] || m.subtitle)+' · '+terrainSize;
     btn.append(t, sub);
     btn.onclick = () => launchCreativeSandbox(m);
     list.append(btn);

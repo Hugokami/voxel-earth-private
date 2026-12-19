@@ -28,12 +28,14 @@ test('actual main selects bounds only for quick Creative, not saved worlds, Surv
   const scope=source.match(/^function activePlayBounds\(\)\s*\{[^]*?\n\}/m)?.[0];
   assert.ok(scope);
   const state={creativeSandbox:{active:true},LEGACY_PLAY_BOUNDS,creativePlayBounds,
-    activeCustomMap:null,sandboxSession:false,ruralWorld:false,brMatch:null,racingCtrl:null,carArena:null};
+    activeCustomMap:null,creativeOpenTerrain:true,sandboxSession:false,ruralWorld:false,brMatch:null,racingCtrl:null,carArena:null};
   const selected=overrides=>runInNewContext(scope+'\nactivePlayBounds();',{...state,...overrides});
   assert.equal(selected({}),METROPOLIS_CREATIVE_BOUNDS);
-  assert.equal(selected({activeCustomMap:BR_MAPS[0]}),creativePlayBounds(BR_MAPS[0]));
+  const pack={...BR_MAPS[0],creativeApron:{revision:1}};
+  assert.equal(selected({activeCustomMap:pack,creativeOpenTerrain:false}),creativePlayBounds(pack));
   for(const overrides of [{sandboxSession:true},{ruralWorld:true},{brMatch:{active:true}},
-    {racingCtrl:{active:true}},{carArena:{active:true}},{creativeSandbox:null}]){
+    {racingCtrl:{active:true}},{carArena:{active:true}},{creativeSandbox:null},
+    {creativeOpenTerrain:false},{activeCustomMap:BR_MAPS[0]}]){
     assert.equal(selected(overrides),LEGACY_PLAY_BOUNDS);
   }
 });
