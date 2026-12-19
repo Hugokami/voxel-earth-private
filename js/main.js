@@ -51,6 +51,7 @@ import {installCareer,savedKit,savedCarOwnership,tuneFleet} from './career.js';
 import {soloVehicleSpec,ownsVehicle,vehicleCatalog,canSelectFleetVehicle,fleetVehicleLabel,vehiclePrice,formatCredits} from './economy-rules.js';
 import {creativeCarOffers,creativeCarSpec} from './creative-test-cars.js';
 import {creativeDryPose,creativeCarWet,findCreativeRecoveryPose,createCreativeStuckCue} from './creative-car-recovery.js';
+import {createControlTap,isControlCode} from './desktop-cursor.js';
 import {PHANTOM_SPEC} from './phantom-spec.js';
 import {createPhantomPhase,phantomMayPhase,PHANTOM_PHASE} from './phantom-phase.js';
 import {setVehicleStyle} from './wallet-models.js';
@@ -2771,6 +2772,7 @@ function enterMode(newMode, vehObj = null, exitPose=null) {
   if(newMode!=='car'){phantomPhase.interrupt();updatePhantomHud(false);}
   brVehicleEntry?.clear();
   state.mode = newMode; updateModeUI();updateScopeBtnUI();
+  if(!IS_MOBILE)paintDesktopCursor();
 }
 
 let promptTimer = 0;
@@ -4590,12 +4592,79 @@ document.getElementById('race-shift').addEventListener('click',()=>{
   if(!blocked()&&!document.getElementById('travel-map').open)racingCtrl?.activateShift(vehicles.car);
 });
 
+const desktopCursorStatus=document.getElementById('desktop-cursor-status');
+let desktopCursorFree=false,desktopMouseHeld=false,desktopLockPending=0,desktopLockEpoch=0;
+const desktopDrivingKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+const desktopTyping=target=>Boolean(target?.closest?.('input,select,textarea,[contenteditable]:not([contenteditable="false"])'));
+function desktopPointerMode(){
+  if(IS_MOBILE||!state.started||state.loading||carArena?.active||arenaLaunching||racingCtrl?.active||raceLaunching||
+    challenges.active||riding||crossing||needs.ended)return false;
+  if(brMatch?.active)return brMatch.phase==='combat'&&state.mode==='foot';
+  return ['foot','car','plane','boat','heli'].includes(state.mode);
+}
+function desktopPointerAvailable(event){
+  return desktopPointerMode()&&!state.invOpen&&!document.hidden&&!desktopTyping(event?.target)&&
+    !desktopTyping(document.activeElement)&&!blocked()&&!fieldLife.paused()&&!survivalWorld.paused()&&
+    !document.body.classList.contains('menu-open')&&
+    !document.querySelector('dialog[open],#cmd-bar.open,#craft-modal.open,#chest-modal.open,#sandbox-dock.open');
+}
+function paintDesktopCursor(){
+  const locked=document.pointerLockElement===renderer.domElement,usable=desktopPointerMode();
+  document.body.classList.toggle('desktop-cursor-free',usable&&desktopCursorFree);
+  const copy=!usable?'':desktopCursorFree?'Cursor free · Tap Ctrl or click the game to look':locked?'Tap Ctrl for a free cursor':'';
+  if(desktopCursorStatus.textContent!==copy)desktopCursorStatus.textContent=copy;
+  desktopCursorStatus.hidden=!copy;
+}
+function desktopPointerFailed(epoch){
+  if(desktopLockPending!==epoch)return;
+  desktopLockPending=0;paintDesktopCursor();
+}
+function requestDesktopCursorLock(event){
+  if(!desktopPointerAvailable(event))return;
+  const canvas=renderer.domElement,epoch=++desktopLockEpoch;
+  desktopCursorFree=true;desktopLockPending=epoch;
+  paintDesktopCursor();
+  if(!canvas.isConnected||!canvas.requestPointerLock){desktopPointerFailed(epoch);return;}
+  try{canvas.requestPointerLock()?.catch(()=>desktopPointerFailed(epoch));}
+  catch{desktopPointerFailed(epoch);}
+}
+function toggleDesktopCursor(){
+  if(!desktopPointerAvailable())return;
+  releaseControls();
+  if(document.pointerLockElement===renderer.domElement){
+    desktopLockPending=0;desktopCursorFree=true;paintDesktopCursor();
+    document.exitPointerLock?.();
+  }else requestDesktopCursorLock();
+}
+const desktopControlTap=createControlTap({available:e=>!desktopMouseHeld&&desktopPointerAvailable(e),toggle:toggleDesktopCursor});
+if(!IS_MOBILE){
+  window.addEventListener('keydown',desktopControlTap.keydown,true);
+  window.addEventListener('keyup',desktopControlTap.keyup,true);
+  window.addEventListener('pointerdown',e=>{
+    desktopControlTap.cancel();
+    if(e.isTrusted&&e.pointerType==='mouse')desktopMouseHeld=true;
+  },true);
+  const releaseDesktopMouse=e=>{if(e.pointerType==='mouse'&&!e.buttons)desktopMouseHeld=false;};
+  window.addEventListener('pointerup',releaseDesktopMouse,true);
+  window.addEventListener('pointercancel',releaseDesktopMouse,true);
+  window.addEventListener('blur',()=>{desktopMouseHeld=false;desktopControlTap.reset();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)desktopControlTap.reset();});
+  document.addEventListener('pointerlockerror',()=>{if(desktopLockPending)desktopPointerFailed(desktopLockPending);});
+}
+
 window.addEventListener('keydown', (e) => {
-  if(e.code==='Escape'&&!e.repeat&&document.getElementById('quick-pause-modal')?.classList.contains('open')){
+  if(e.code==='Escape'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&document.getElementById('quick-pause-modal')?.classList.contains('open')){
     e.preventDefault();document.getElementById('qp-resume').click();return;
   }
   if(needs.ended||document.querySelector('.settings-sheet[open],#creative-test-drive-dialog[open]')||((brMatch?.active||racingCtrl?.active||creativeSandbox?.active)&&blocked()))return;
   const k = mappedCode(e.code,state.gameMode);
+  if(!IS_MOBILE&&(e.altKey||e.metaKey||e.ctrlKey&&!isControlCode(e.code))){
+    // Keep native Ctrl/Meta browser commands native; directional Ctrl+keys may still sprint,
+    // but we never prevent the default of a browser shortcut.
+    if(e.ctrlKey&&!e.altKey&&!e.metaKey&&desktopDrivingKeys.has(k)&&!desktopCursorFree&&desktopPointerAvailable(e))keys[k]=true;
+    return;
+  }
+  if(!IS_MOBILE&&desktopCursorFree&&desktopPointerMode()&&k!=='Escape')return;
   if(carArena?.active){
     if(!state.started||state.loading||e.repeat||carArena.ended||document.hidden||e.target.closest?.('input,select,textarea,a'))return;
     if(k==='Escape'){e.preventDefault();carArena.paused?resumeCarArena():pauseCarArena();return;}
@@ -4717,6 +4786,13 @@ function requestPointerLook(){
   try{canvas.requestPointerLock()?.catch(()=>{});}catch{}
 }
 document.addEventListener('pointerlockchange',()=>{
+  if(!IS_MOBILE){
+    if(document.pointerLockElement===renderer.domElement&&desktopCursorFree){
+      desktopCursorFree=false;desktopLockPending=0;releaseControls();paintDesktopCursor();
+      return; // Explicit relock consumes all mouse intent; it is not a shot or build action.
+    }
+    paintDesktopCursor();
+  }
   if(document.pointerLockElement!==renderer.domElement){
     state.holdBtn=-1;
     brPressBuffer.clear();
@@ -4728,6 +4804,12 @@ document.addEventListener('pointerlockchange',()=>{
   dragging=false;state.holdBtn=dragDist<6?0:-1;
 });
 renderer.domElement.addEventListener('mousedown', (e) => {
+  if(!IS_MOBILE&&desktopCursorFree&&desktopPointerMode()&&!e.sourceCapabilities?.firesTouchEvents){
+    if(e.isTrusted&&e.button===0&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&desktopPointerAvailable(e)){
+      e.preventDefault();releaseControls();requestDesktopCursorLock(e);
+    }
+    return;
+  }
   if (e.sourceCapabilities?.firesTouchEvents || !state.started || (roadCombat.active && e.button===0)) return; audio.init();
   if (state.invOpen) return;
   if (state.mode === 'foot' && e.button === 1) { e.preventDefault(); pickBlockUnderCrosshair(); return; }
@@ -4754,13 +4836,14 @@ renderer.domElement.addEventListener('mousedown', (e) => {
   }
 });
 window.addEventListener('mousemove', (e) => {
-  if (!state.started) return;
+  if (!state.started||!IS_MOBILE&&desktopCursorFree&&desktopPointerMode()) return;
   if (document.pointerLockElement === renderer.domElement) { applyLookDelta(e.movementX, e.movementY); return; }
   if (!dragging) return;
   const dx = e.clientX - lastMX, dy = e.clientY - lastMY; dragDist += Math.hypot(dx, dy); lastMX = e.clientX; lastMY = e.clientY;
   applyLookDelta(dx, dy);
 });
 window.addEventListener('mouseup', (e) => {
+  if(!IS_MOBILE&&desktopCursorFree&&desktopPointerMode()){dragging=false;state.holdBtn=-1;clearBrMousePress();return;}
   if (dragging && dragDist < 6 && state.started && state.mode === 'foot') {
     if (e.button === 0) {
       if(brMatch?.active){if(!brMouseFired)tryBrFirePress();}else{
@@ -4776,9 +4859,9 @@ window.addEventListener('mouseup', (e) => {
   }
   dragging = false; clearBrMousePress(); state.holdBtn = -1;
 });
-renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+renderer.domElement.addEventListener('contextmenu', (e) => {if(IS_MOBILE||!desktopCursorFree||!desktopPointerMode())e.preventDefault();});
 renderer.domElement.addEventListener('wheel', (e) => {
-  if (!state.started) return;
+  if (!state.started||!IS_MOBILE&&desktopCursorFree&&desktopPointerMode()) return;
   if (state.mode === 'foot') selectHotbar(state.selectedSlot + (e.deltaY > 0 ? 1 : -1));
   else state.orbitDist = Math.max(5.5, Math.min(28, state.orbitDist + e.deltaY * 0.01));
 }, { passive: true });
