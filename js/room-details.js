@@ -6,6 +6,8 @@ import {roomTile,doorway,brDoorFurnitureLanes} from './room-layout.js';
 import {isBrEntrywayDoor} from './br-entryways.js';
 import {meridianDoorFix,meridianSharedDoor,meridianDoorFloorCells,meridianDoorCellKey} from './meridian-doors.js';
 import {meridianExteriorDoors} from './meridian-exterior-doors.js';
+import {appliedBrMeridianHouses} from './meridian-br-rowhouse.js';
+import {meridianBrRoomPaint,meridianBrCeilingFixtures} from './meridian-br-room-art.js';
 
 const graphite=0x202930,bronze=0xc69960,oak=0xa67248,walnut=0x564032,ivory=0xe8dfca;
 const themes={
@@ -81,11 +83,11 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
         i%2?0x427657:0x669456,soft,-i*.36);
     }
   }
-  function bay(cell,wall){
+  function bay(cell,wall,palette){
     if(reservesBay?.(cell))return;
     const {x,y,z,h,style,walls}=cell,{dx,dz,glass,clear}=wall;
     frame(x+.5-dx*.5,y,z+.5-dz*.5,dx,dz);
-    const [,trim,accent,lamp]=themes[style];
+    const [,trim,accent,lamp]=palette;
     const index=x*dz-z*dx;
     const n=((index+13*y+7*(x*dx+z*dz))%8+8)%8;
     const warehouse=style==='depot';
@@ -181,7 +183,8 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
   }
   function dress(cell,noFurniture){
     const {x,y,z,h,style,walls}=cell;
-    const [floor,trim,accent,lamp]=themes[style];
+    const palette=paint?.(cell)??themes[style];
+    const [floor,trim,accent,lamp]=palette;
     frame(x+.5,y,z+.5);
     const depot=style==='depot',wood=style==='house'||style==='library';
     const variation=Math.abs(x*71+z*113)%4;
@@ -209,11 +212,11 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
       part(0,h-drop-.065,0,.75,.027,.22,lamp,glow);
     }
     const keepClear=noFurniture||reservesFurniture?.(cell);
-    for(const wall of walls)bay(cell,keepClear?{...wall,clear:false}:wall);
+    for(const wall of walls)bay(cell,keepClear?{...wall,clear:false}:wall,palette);
   }
   const cache=new Map();
   let anchorX,anchorZ,anchorY;
-  let last='',world,sites=[],queue=[],delay=0;
+  let last='',world,sites=[],queue=[],delay=0,paint,ceilingFixtures=[];
   return {
     physics, renderWarmupSample:panel,
     changed(cx,cz){
@@ -228,7 +231,12 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
     },
     reset(){physics.reset();exterior.reset();anchorY=null;last='';cache.clear();group.visible=false;},
     update(p,map,enabled,dt,exteriorVisible=false){
-      if((enabled||exteriorVisible)&&world!==map){this.reset();world=map;sites=compounds(map);}
+      if((enabled||exteriorVisible)&&world!==map){
+        this.reset();world=map;sites=compounds(map);
+        const plots=appliedBrMeridianHouses(map);
+        paint=meridianBrRoomPaint(map,sites,plots);
+        ceilingFixtures=meridianBrCeilingFixtures(map,plots);
+      }
       physics.showExterior(exterior.update(p,map,exteriorVisible,dt,physics.hasDoor));
       if(!enabled){group.visible=false;return;}
       if((delay-=dt)>0)return;
@@ -286,6 +294,13 @@ export function furnish(scene,read,wallHit,reservesBay,{reservesFurniture,leaveO
       for(const cells of cache.values())for(const cell of cells)
         dress(cell,(clear&&clear.has(meridianDoorCellKey(cell.x,cell.y,cell.z)))||
           (nativeLane&&nativeLane(cell.x,cell.y,cell.z)));
+      for(const f of ceilingFixtures){
+        if(Math.abs(f.x+.5-p.x)>26||Math.abs(f.z+.5-p.z)>26||Math.abs(f.feet-p.y)>7||
+          !read(f.x,f.y,f.z)||read(f.x,f.y-1,f.z)||read(f.x,f.y-2,f.z))continue;
+        frame(f.x+.5,f.y,f.z+.5);
+        part(0,-.073,0,f.width,.146,.38,f.trim,soft);
+        part(0,-.145,0,f.width*.84,.035,.26,f.lamp,glow);
+      }
       physics.rebuild(map?.brOpenEntries?.length?entries.filter(d=>!isBrEntrywayDoor(map,d)):entries);
       for(const mesh of group.children){
         mesh.visible=mesh.count>0;
