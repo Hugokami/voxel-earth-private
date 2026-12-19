@@ -87,4 +87,3 @@ export function createArenaMomentumGates(){
 
   return {step,reset,boostScale,cue};
 }
-

@@ -114,4 +114,3 @@ test('first/spawn-in-zone, lateral touch, respawn, shield, teleport, and inactiv
   s.step([],1);
   assert.equal(s.cue(a.id),null);
 });
-
