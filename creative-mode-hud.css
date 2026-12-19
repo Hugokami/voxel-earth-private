@@ -1,12 +1,15 @@
 /* Creative workbench: world at left, navigation centre, tools at right.
    The canvas, movement controls and all gameplay action positions stay stock. */
 body.mode-creative {
-  --creative-ice: #9ce8d0;
-  --creative-ink: #f3faf2;
-  --creative-muted: #b4c9c5;
-  --creative-line: #7fb6ac70;
-  --creative-panel: #102927f2;
-  --creative-field: #0d2425e8;
+  --creative-ice: #c0e8cc;
+  --creative-ink: #fbfaf7;
+  --creative-muted: #e0ded8;
+  --creative-line: #f7f3eb5c;
+  --creative-panel: #1c1c1cd0;
+  --creative-field: #191919a1;
+  --creative-shadow: 0 1px 3px #090909ed;
+  --smoke: #19191990;
+  --rim: 1px solid #f7f3eb73;
   --creative-left: max(12px, calc(env(safe-area-inset-left) + 8px));
   --creative-right: max(12px, calc(env(safe-area-inset-right) + 8px));
   --creative-top: max(10px, calc(env(safe-area-inset-top) + 7px));
@@ -24,7 +27,8 @@ body.mode-creative :is(.sb-location,#sb-compass,#sb-loadout) {
   border: 1px solid var(--creative-line);
   border-radius: 11px;
   background: var(--creative-field);
-  box-shadow: 0 2px 9px #071a1960;
+  box-shadow: 0 1px 5px #07070738;
+  text-shadow: var(--creative-shadow);
 }
 body.mode-creative #creative-hud .sb-location {
   top: var(--creative-top);
@@ -34,7 +38,7 @@ body.mode-creative #creative-hud .sb-location {
   padding: 0 11px;
   border-inline-start: 3px solid var(--creative-ice);
   font: 750 15px/1.12 var(--hud-face);
-  text-shadow: none;
+  text-shadow: var(--creative-shadow);
   white-space: nowrap;
 }
 body.mode-creative #creative-hud :is(.sb-location,#sb-loadout) svg {
@@ -65,7 +69,7 @@ body.mode-creative #sb-bots-count:not([hidden]) {
   top: calc(100% + 5px);
   border: 1px solid #ebbc7a74;
   border-radius: 6px;
-  background: #30291ee8;
+  background: #191919a1;
   color: #ffe1b0;
   padding: 3px 6px;
   font: 750 10px/1.12 var(--hud-face);
@@ -99,7 +103,8 @@ body.mode-creative :is(#sandbox-toggle-btn,#sb-fly-badge,#btn-quick-pause) {
   color: var(--creative-ink)!important;
   font: 750 13px/1 var(--hud-face);
   gap: 6px;
-  box-shadow: 0 2px 9px #071a1960!important;
+  box-shadow: 0 1px 5px #07070738!important;
+  text-shadow: var(--creative-shadow);
   backdrop-filter: none;
 }
 body.mode-creative #btn-quick-pause {top: var(--creative-top)!important; right: var(--creative-right)!important}
@@ -113,9 +118,9 @@ body.mode-creative #sb-fly-badge {
 }
 body.mode-creative #sb-fly-badge[aria-pressed=true],
 body.mode-creative #sandbox-toggle-btn[aria-expanded=true] {
-  background: var(--creative-ice)!important;
+  background: #252522a6!important;
   border-color: var(--creative-ice)!important;
-  color: #0d3027!important;
+  color: var(--creative-ice)!important;
 }
 body.mode-creative #sandbox-toggle-btn[aria-expanded=true] svg {color: currentColor}
 body.mode-creative #sb-loadout {
@@ -134,12 +139,14 @@ body.mode-creative #sb-loadout b {color: var(--creative-ice); font: 700 18px/1 A
 
 /* Put live travel prompts on the same anchored rail. When both become visible
    the existing actions stack instead of covering one another. */
-body.mode-creative:has(#prompt-banner.show) {--creative-travel-top: calc(var(--creative-top) + 94px)}
+body.mode-creative:has(#prompt-banner.show) {--creative-travel-top: calc(var(--creative-top) + 106px)}
 body.mode-creative #prompt-banner {
   top: calc(var(--creative-top) + 52px)!important;
   max-width: min(calc(100vw - var(--creative-left) - var(--creative-right)),396px);
   white-space: normal;
   text-align: center;
+  background: var(--creative-field)!important;
+  text-shadow: var(--creative-shadow);
 }
 body.mode-creative .creative-travel {
   position: absolute;
@@ -157,9 +164,10 @@ body.mode-creative .creative-travel :is(#tower-lift-hud,#metro-train-status) {
   align-items: center;
   gap: 5px;
   border-color: var(--creative-line);
-  background: var(--creative-panel);
+  background: var(--creative-field);
   color: var(--creative-ink);
   font: 650 12px/1.2 var(--hud-face);
+  text-shadow: var(--creative-shadow);
 }
 body.mode-creative .creative-travel :is(#tower-lift-hud,#metro-train-status):not([hidden]) {
   display: flex;
@@ -167,7 +175,13 @@ body.mode-creative .creative-travel :is(#tower-lift-hud,#metro-train-status):not
   justify-content: center;
 }
 body.mode-creative .creative-travel :is(#metro-train-label,#tower-lift-label) {padding: 3px 4px}
-body.mode-creative .creative-travel button {background: var(--creative-ice);color: #103027}
+body.mode-creative .creative-travel button {
+  background: #242422a8;
+  border: 1px solid #c0e8cc9c;
+  color: var(--creative-ice);
+  text-shadow: var(--creative-shadow);
+}
+body.mode-creative #tower-lift-floors {background: #242422a8!important}
 
 /* Tool contents scroll independently (including a low landscape viewport). */
 body.mode-creative #sandbox-dock-panel {
@@ -198,7 +212,7 @@ body.mode-creative #sandbox-dock-panel .sb-tabs {
   flex: none;
   gap: 4px;
   padding: 6px 8px;
-  background: #0b211f;
+  background: #16161657;
 }
 body.mode-creative #sandbox-dock-panel .sb-tabs button {
   display: grid;
@@ -223,9 +237,9 @@ body.mode-creative #sandbox-dock-panel .sb-tabs button svg {
   pointer-events: none;
 }
 body.mode-creative #sandbox-dock-panel .sb-tabs button.active {
-  border-color: #81cdb4a3;
-  background: #a1e2ca;
-  color: #102d25;
+  border-color: #c0e8cc9c;
+  background: #1010105c;
+  color: var(--creative-ice);
 }
 body.mode-creative #sandbox-dock-body {
   min-height: 0;
@@ -238,40 +252,60 @@ body.mode-creative #sandbox-dock .sb-btn {
   min-width: 0;
   min-height: 44px;
   overflow-wrap: anywhere;
-  border-color: #7fb6ac4d;
-  background: #27454199;
+  border-color: #f7f3eb40;
+  background: #15151559;
   color: var(--creative-ink);
 }
 body.mode-creative #sandbox-dock .sb-btn.active {
   border-color: var(--creative-ice);
   color: var(--creative-ice);
-  background: #21544b;
+  background: #15151585;
 }
 body.mode-creative #sandbox-dock :is(.sb-btn:hover,#sb-close-btn:hover) {border-color: var(--creative-ice)}
 body.mode-creative :is(#creative-hud,#sandbox-dock,#tower-lift-panel) button:focus-visible,
 body.mode-creative #btn-quick-pause:focus-visible {outline: 2px solid #eefff3; outline-offset: 2px}
 body.mode-creative #tower-lift-panel {border-color: var(--creative-line); background: var(--creative-panel)}
-body.mode-creative #tower-lift-panel header {background: #102927}
+body.mode-creative #tower-lift-panel header {background: #1c1c1cf0}
 body.mode-creative #veh-gauge {
   border-color: var(--creative-line)!important;
   border-bottom-color: var(--creative-ice)!important;
   background: var(--creative-field)!important;
   backdrop-filter: none;
+  text-shadow: var(--creative-shadow);
+}
+
+/* Finish only: no position, transform, size or pointer change to the joystick. */
+body.mode-creative #touch-joy {
+  background: #15151529;
+  border-color: #f5f3eb80;
+  box-shadow: 0 1px 5px #08080840;
+}
+body.mode-creative #touch-joy::before {opacity: .28}
+body.mode-creative #touch-joy::after {opacity: .58}
+body.mode-creative #touch-knob {
+  background: #f2f2ed49;
+  border-color: #f7f3eaa6;
+  box-shadow: 0 1px 5px #08080850;
+}
+body.mode-creative #touch-joy.held #touch-knob {
+  background: #c0e8cc75;
+  border-color: #c0e8ccd0;
 }
 
 /* Saved authoring worlds keep the exact existing hotbar slots/input targets. */
 body.world-authoring:not(.rural-world) #block-label {
-  border-color: #7fb6ac70;
+  border-color: #f7f3eb5c;
   border-radius: 7px;
-  background: #102927ed;
-  color: #e9f7ee;
+  background: #191919a8;
+  color: #fbfaf7;
+  text-shadow: 0 1px 3px #090909ed;
 }
-body.world-authoring:not(.rural-world) #hotbar {border-color: #7fb6ac70; border-radius: 8px; background: #102927ed}
+body.world-authoring:not(.rural-world) #hotbar {border-color: #f7f3eb5c; border-radius: 8px; background: #191919b3}
 body.world-authoring:not(.rural-world) #hotbar .slot.active {
-  outline-color: #9ce8d0;
-  background: #28504a;
+  outline-color: #c0e8cc;
+  background: #41413e91;
 }
-body.world-authoring:not(.rural-world) #hotbar-more {background: #20423b; color: #e9f7ee}
+body.world-authoring:not(.rural-world) #hotbar-more {background: #15151565; color: #fbfaf7}
 
 @media (max-width: 760px) {
   body.mode-creative {--creative-flight: 44px}
@@ -309,5 +343,5 @@ body.world-authoring:not(.rural-world) #hotbar-more {background: #20423b; color:
     text-overflow: ellipsis;
   }
   body.mode-creative #prompt-banner {top: calc(var(--creative-top) + 101px)!important}
-  body.mode-creative:has(#prompt-banner.show) {--creative-travel-top: calc(var(--creative-top) + 144px)}
+  body.mode-creative:has(#prompt-banner.show) {--creative-travel-top: calc(var(--creative-top) + 156px)}
 }

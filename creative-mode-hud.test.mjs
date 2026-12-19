@@ -17,8 +17,18 @@ test('Creative visuals ship after shared rules but do not select other modes or 
   assert.ok(ruleLines.length>20);
   for(const rule of ruleLines)
     assert.match(rule,/^body\.(?:mode-creative\b|world-authoring:not\(\.rural-world\))/);
-  assert.doesNotMatch(source,/#touch-(?:joy|actions)|#minimap|#t-\w+|backdrop-filter:\s*blur/);
+  assert.doesNotMatch(source,/#touch-actions|#minimap|#t-\w+|backdrop-filter:\s*blur/);
   assert.match(source,/--creative-control:\s*44px/);
+});
+
+test('Creative joystick policy is color/opacity only and chip fills are translucent neutrals',()=>{
+  for(const [,declarations] of css.matchAll(/^body\.mode-creative [^{\n]*#touch-(?:joy|knob)[^{\n]*\{([^}]+)\}/gm)){
+    for(const rule of declarations.split(';').map(s=>s.trim()).filter(Boolean))
+      assert.match(rule,/^(?:background|border-color|box-shadow|opacity):/);
+  }
+  assert.match(css,/--creative-field:\s*#191919a1/);
+  assert.match(css,/--creative-panel:\s*#1c1c1cd0/);
+  assert.match(css,/text-shadow:\s*var\(--creative-shadow\)/);
 });
 
 test('Creative tools and transport retain the native control IDs and empty hidden state',()=>{
@@ -30,6 +40,11 @@ test('Creative tools and transport retain the native control IDs and empty hidde
     assert.match(html,new RegExp('id="'+id+'"[^>]*\\bhidden\\b'));
   assert.match(css,/\.creative-travel\s*\{[\s\S]*?display:\s*grid/);
   assert.match(css,/\.creative-travel :is\(#tower-lift-hud,#metro-train-status\)\s*\{[\s\S]*?position:\s*static/);
+  // A live Downtown toast was 46px tall. The toast starts at 52/101px
+  // below the top inset; leave at least 8px before native travel controls.
+  const travel=[...css.matchAll(/:has\(#prompt-banner\.show\)\s*\{--creative-travel-top:\s*calc\(var\(--creative-top\) \+ (\d+)px\)/g)]
+    .map(m=>Number(m[1]));
+  assert.deepEqual(travel.map((y,i)=>y-[52,101][i]-46),[8,9]);
   assert.match(html,/<button[^>]*id="sb-loadout"[^>]*aria-controls="sandbox-dock-panel"[^>]*aria-expanded="false"/);
   assert.match(html,/<button[^>]*id="sandbox-toggle-btn"[^>]*aria-controls="sandbox-dock-panel"[^>]*aria-expanded="false"/);
 });
