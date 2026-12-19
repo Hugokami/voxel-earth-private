@@ -2,6 +2,7 @@ import {Extrusion,ProfileGeometry} from './profile-geometry.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildCompactFieldProp} from './compact-field-props.js';
+import {LONG_FIELD_ART,LONG_FIELD_MARKS,sculptLongFieldShell} from './long-field-art.js';
 
 export const RARITIES = {
   common: { id: 'common', label: 'COMMON', color: '#94a3b8', hex: 0x94a3b8, mult: 1.0 },
@@ -218,10 +219,13 @@ const FIELD_RELIEF={
 function fieldModel(group){
   const shell=[], signals=[];
   const object=new THREE.Object3D(), color=new THREE.Color();
-  function add(dst, kind, hex, w,h,d, x,y,z, tilt=0, facet=false, contour=null){
+  function add(dst, kind, hex, w,h,d, x,y,z, tilt=0, facet=false, contour=null, art=null){
     object.position.set(x,y,z);
     let geom;
-    if(contour){
+    if(kind==='hull'){
+      geom=sculptLongFieldShell(art,facet);
+      object.rotation.set(tilt,0,0);object.scale.set(w,h,d);
+    }else if(contour){
       geom=fieldLoft(...contour);
       object.rotation.set(tilt,0,0);object.scale.set(w,h,d);
     }else if(kind==='beveled'){
@@ -229,6 +233,10 @@ function fieldModel(group){
       object.rotation.set(tilt,0,0);object.scale.set(1,1,1);
     }else if(kind==='signal'||kind==='paint'){
       geom=(kind==='paint'?fieldMark:facet?fieldRound:fieldLine).clone();
+      if(kind==='paint'&&art){
+        const points=geom.attributes.position;
+        for(let i=0;i<points.count;i++)points.setXY(i,art[i*2],art[i*2+1]);
+      }
       if(w<h&&w<d){object.rotation.set(tilt,x<0?-Math.PI/2:Math.PI/2,0);object.scale.set(d,h,1);}
       else if(h<w&&h<d){object.rotation.set(-Math.PI/2+tilt,0,0);object.scale.set(w,d,1);}
       else{object.rotation.set(tilt,z<0?Math.PI:0,0);object.scale.set(w,h,1);}
@@ -238,17 +246,20 @@ function fieldModel(group){
     }
     object.updateMatrix();
     geom.applyMatrix4(object.matrix);
-    const rgb=new Float32Array(geom.attributes.position.count*3);
-    color.setHex(hex);
-    for(let i=0;i<rgb.length;i+=3)color.toArray(rgb,i);
-    geom.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+    if(!geom.hasAttribute('color')){
+      const rgb=new Float32Array(geom.attributes.position.count*3);
+      color.setHex(hex);
+      for(let i=0;i<rgb.length;i+=3)color.toArray(rgb,i);
+      geom.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+    }
     dst.push(geom);
   }
   return {
     solid:(...part)=>add(shell,'solid',...part),
     beveled:(...part)=>add(shell,'beveled',...part),
     sculpt:(axis,motif,segmented,paint,w,h,d,x,y,z,tilt=0)=>add(shell,'solid',paint,w,h,d,x,y,z,tilt,false,[axis,motif,segmented]),
-    paint:(...part)=>add(shell,'paint',...part),
+    paint:(hex,w,h,d,x,y,z,tilt=0,mark=0)=>add(shell,'paint',hex,w,h,d,x,y,z,tilt,false,null,LONG_FIELD_MARKS[mark]),
+    hull:(art,w,h,d,x,y,z,swept=false)=>add(shell,'hull',0,w,h,d,x,y,z,0,swept,null,art),
     signal:(...part)=>add(signals,'signal',...part),
     finish(){
       for(const [parts,material,name,shadow] of [[shell,fieldShell,'Ceramic shell',true],[signals,fieldSignal,'Signal panels',false]]){
@@ -275,13 +286,14 @@ function buildFieldBadge(part, glow, mode, light){
 
 export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
   const spec = BR_WEAPONS[weaponId] || BR_WEAPONS.m416;
-  const [hue,light]=FIELD_COLORS[spec.id];
+  const art=LONG_FIELD_ART[spec.id];
+  const [hue,light]=art?[art.colors[1],art.colors[3]]:FIELD_COLORS[spec.id];
   // Render anchor identity guards same-frame weapon switches.
   const longShell=attachments.muzzle==='suppressor'||attachments.suppressor;
   const tallCell=attachments.mag==='ext_mag'||attachments.ext_mag;
   const lowerPad=attachments.grip==='vert_grip'||attachments.vert_grip;
   const g=new THREE.Group();
-  const {solid:p,beveled:b,sculpt:q,paint:d,signal:s,finish}=fieldModel(g);
+  const {solid:p,beveled:b,sculpt:q,paint:d,signal:s,hull,finish}=fieldModel(g);
   g.userData.visualWeaponId=spec.id;
   const inlay=new THREE.Color(hue).lerp(new THREE.Color(PANEL),.65).getHex();
   const dark=new THREE.Color(hue).lerp(new THREE.Color(FRAME),.78).getHex();
@@ -320,9 +332,13 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
   const [shoulder,crown,frontPanel,markOffset,marks]=FIELD_LIVERY[spec.id];
   const [mainForm,toeForm,tailForm]=FIELD_RELIEF[spec.id];
   const width=heavy?.117:wide?.103:compact?.086:slender?.071:.089;
-  q('z',mainForm,true,hue,width*shoulder,.094,core,0,.023,-.06);
-  q('z',toeForm,false,dark,width*.86,.053,core*.88,0,-.025,-.042);
-  q('z',toeForm,true,ceramic,width*.91,.032,core*crown,0,.066,-.084);
+  if(art){
+    hull(art,width*shoulder,.112,core,0,.009,-.06);
+  }else{
+    q('z',mainForm,true,hue,width*shoulder,.094,core,0,.023,-.06);
+    q('z',toeForm,false,dark,width*.86,.053,core*.88,0,-.025,-.042);
+  }
+  q('z',toeForm,true,art?.colors[2]??ceramic,width*.91,.032,core*crown,0,.066,-.084);
   d(hue,width*.49,.001,core*.18,0,.083,-.088-core*markOffset);
   q('y',tailForm,false,FRAME,.051,.128,.067,0,-.085,.068,.26);
 
@@ -332,15 +348,20 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
     let z=-.07-core*(.27-markOffset*.35);
     for(let i=0;i<marks.length;i++){
       const length=core*marks[i];
-      d(i%2?ceramic:inlay,.001,.033,length,side*outer,.025,z+length*.5);
+      d(i%2?ceramic:inlay,.001,.033,length,side*outer,.025,z+length*.5,0,art?.mark??0);
       z+=length+core*.034;
     }
     s(light,.004,.010,core*.21,side*(outer+.001),.039,-.045-core*markOffset);
   }
 
   const mid=(front-.06-core*.5)*.5;
-  p(FRAME,width*.60,.041,nose*.81,0,.032,mid);
-  q('z',toeForm,true,ceramic,width*(wide?1.01:.94),wide?.102:.068,nose*frontPanel,0,.031,mid+.015);
+  if(art){
+    const sweepHeight=spec.id==='m870'?.1213933:spec.id==='s12k'?.1164868:.073;
+    hull(art,width*(wide?1.01:.94),sweepHeight,nose*.81,0,.029,mid,true);
+  }else{
+    p(FRAME,width*.60,.041,nose*.81,0,.032,mid);
+    q('z',toeForm,true,ceramic,width*(wide?1.01:.94),wide?.102:.068,nose*frontPanel,0,.031,mid+.015);
+  }
   p(PANEL,width*(heavy?.98:.70),slender?.043:.061,nose*.22,0,.031,front+nose*.13,0,slender);
   p(FRAME,width*.50,.034,.036,0,.032,front);
   s(light,width*.36,.024,.006,0,.032,front-.02);
