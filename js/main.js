@@ -429,7 +429,7 @@ const roomDetails=furnish(scene,(x,y,z)=>{
   if(towerDoorRange(x,z)&&creativeTowerLift?.isDoorwayVoxel(x,y,z))return B.STEEL;
   const id=(x>>4)+','+(z>>4);
   return (loadedChunks.get(id)??importedChunks.get(id))?.data?.[(x&15)+(z&15)*16+y*256]??0;
-},traceVoxels);
+},traceVoxels,cell=>creativeTowerLiftTerrain&&creativeTowerLift?.reservesBay(cell));
 scene.fog = new THREE.FogExp2(0x9bc7ef, 0.0019);
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 2600);
 

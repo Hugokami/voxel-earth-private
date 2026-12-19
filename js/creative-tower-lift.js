@@ -7,6 +7,15 @@ const CLOSE_EPS=.02;
 const CEILING=1.94,ROOF=2;
 const sampleXZ=[[-FOOT,-FOOT],[-FOOT,FOOT],[FOOT,-FOOT],[FOOT,FOOT],[0,0]];
 
+// The room fitter treats the closed shaft plane as a wall to prevent a second
+// automatic entry leaf; do not use that synthetic wall for a cabinet, framed
+// wall panel, or any other fitting in its authored passenger aisle.
+export function towerLiftBayReservation(definition){
+  const {shaft}=definition,floors=new Set(definition.stops.map(f=>f.y));
+  const nearZ=Math.floor(Math.min(shaft.minZ,...definition.stops.map(f=>f.exit.z)));
+  return ({x,y,z})=>x>=shaft.minX&&x<shaft.maxX&&z>=nearZ&&z<shaft.maxZ&&floors.has(y);
+}
+
 // Ignore the dynamic door for this structural check; it has an independent
 // mechanical interlock. Hall/threshold need real floor support, and only the
 // part over the shaft may be supported by the moving cabin itself.
@@ -77,6 +86,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   const roles={hud:ui.hud,action:ui.action,floors:ui.floors,panel:ui.panel,close:ui.close,
     list:ui.list,label:ui.label,status:ui.status};
   const geometry=makeTowerLiftGeometry(definition,scene);
+  const reservesBay=towerLiftBayReservation(definition);
   const doors=new Map();
   for(const f of definition.stops)for(let dy=0;dy<3;dy++)doors.set(f.y+dy,String(f.id));
   let machine,frame,near=false,lastLabel='',lastAction='',buttonFloor=null,buttonDoors=null;
@@ -229,7 +239,7 @@ export function createCreativeTowerLift({definition,scene,ui,actor,enabled,avail
   }
   function resetSession(){near=false;geometry.art.visible=false;hide();reset();}
 
-  return {action,tick,doorVoxel,isDoorwayVoxel:(x,y,z)=>doorLevel(x,y,z)!==undefined,
+  return {action,tick,doorVoxel,isDoorwayVoxel:(x,y,z)=>doorLevel(x,y,z)!==undefined,reservesBay,
     floorSupport,ceilingStop,cabinBlocks,resetSession,snapshot:()=>({...frame}),
     get activeNearby(){return near;},get riding(){return frame.riding;},get moving(){return frame.riding&&frame.phase==='moving';}};
 }

@@ -14,7 +14,7 @@ const themes={
   library:[0x866951,0x463a32,0x904e42,0xffdda6],
   depot:[0x697176,0x35424a,0xf0a636,0xe3f4ff]
 };
-export function furnish(scene,read,wallHit){
+export function furnish(scene,read,wallHit,reservesBay){
   const physics=interiorPhysics(scene,wallHit);
   const diffuse=new T.MeshStandardMaterial({roughness:.73});
   // Model-space noise travels with each piece. A fine directional grain
@@ -80,6 +80,7 @@ export function furnish(scene,read,wallHit){
     }
   }
   function bay(cell,wall){
+    if(reservesBay?.(cell))return;
     const {x,y,z,h,style,walls}=cell,{dx,dz,glass,clear}=wall;
     frame(x+.5-dx*.5,y,z+.5-dz*.5,dx,dz);
     const [,trim,accent,lamp]=themes[style];

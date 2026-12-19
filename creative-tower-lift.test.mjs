@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {B} from './js/world.js';
 import {METROPOLIS_TWIN_LIFT as definition,getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './js/metropolis-building-interiors.js';
-import {createCreativeTowerLift,towerLandingClear} from './js/creative-tower-lift.js';
+import {createCreativeTowerLift,towerLandingClear,towerLiftBayReservation} from './js/creative-tower-lift.js';
+import {furnish} from './js/room-details.js';
 
-const isSolid=(x,y,z)=>![B.AIR,B.WATER,B.OAK_LEAVES,B.SPRUCE_LEAVES].includes(
-  getMetropolisInteriorBlock(x,y,z,getMetropolisInteriorTerrain(x,z,true)));
+const real=(x,y,z)=>getMetropolisInteriorBlock(x,y,z,getMetropolisInteriorTerrain(x,z,true));
+const isSolid=(x,y,z)=>![B.AIR,B.WATER,B.OAK_LEAVES,B.SPRUCE_LEAVES].includes(real(x,y,z));
 const byId=id=>definition.stops.find(s=>String(s.id)===String(id));
 const threshold=definition.shaft.thresholdZ;
 
@@ -18,6 +19,32 @@ test('all 27 real authoring stops have continuous hall support and standing head
     const ruined=(x,y,z)=>x===20&&z===threshold&&y===floor.y-1?false:isSolid(x,y,z);
     assert.equal(towerLandingClear(definition,floor,ruined),false);
   }
+});
+
+test('live room fitter cannot turn the synthetic shaft wall into furniture blocking the call and exit',()=>{
+  const {shaft}=definition;
+  const cells=new Set(definition.stops.flatMap(f=>[f.y,f.y+1,f.y+2]));
+  const read=(x,y,z)=>x>=shaft.minX&&x<shaft.maxX&&z===threshold&&cells.has(y)?B.STEEL:real(x,y,z);
+  const reserves=towerLiftBayReservation(definition);
+  assert.equal(reserves({x:20,y:21,z:28}),true);
+  assert.equal(reserves({x:19,y:21,z:28}),false);
+  assert.equal(reserves({x:20,y:21,z:27}),false);
+  assert.equal(reserves({x:20,y:22,z:29}),false);
+  const stockScene=new THREE.Scene(),fixedScene=new THREE.Scene();
+  const stock=furnish(stockScene,read),fixed=furnish(fixedScene,read,null,reserves);
+  function populate(room,floor){
+    const hall={x:21,y:floor.y+.02,z:28};room.reset();
+    for(let i=0;i<12;i++)room.update(hall,null,true,.06);
+    room.physics.tick(hall,true,.04);
+    return (...args)=>room.physics.blocked(...args);
+  }
+  for(const floor of definition.stops){
+    if(['g','1','skybridge'].includes(floor.id))assert.equal(towerLandingClear(definition,floor,isSolid,populate(stock,floor)),false,'reproduces obstruction at '+floor.label);
+    const repaired=populate(fixed,floor);
+    assert.equal(towerLandingClear(definition,floor,isSolid,repaired),true,floor.label);
+    assert.equal(repaired(shaft.x,floor.y+.05,threshold+.5,.94,2.8),false,'real interlock clearance');
+  }
+  assert.ok(fixedScene.getObjectByName('Interior fittings').children.some(mesh=>mesh.count>0),'unreserved rooms remain furnished');
 });
 
 class Node {
