@@ -104,7 +104,7 @@ export async function proveSurvivalEntry({call,evaluate,wait,waitFor,press,shot,
   }
   await click('hotbar-more');await waitFor(open('craft-modal'));
   await chooseRecipe('CRAFTING TABLE');await selectSavedItem('CRAFTING TABLE');
-  await press('craft-close');
+  await press('craft-close');await waitFor('!'+open('craft-modal'));
   const tableAt=await evaluate(proof('pad()'));
   if(touch)await press('t-build');else await nativeCanvas('right');
   await waitFor(proof('snap('+JSON.stringify(tableAt)+').table===0'));
@@ -113,7 +113,7 @@ export async function proveSurvivalEntry({call,evaluate,wait,waitFor,press,shot,
   if(touch)await press('t-act');else await nativeCanvas('right');
   await waitFor(open('craft-modal')+'&&'+el('craft-grid-label')+'.textContent.includes("Workbench")');
   await chooseRecipe('Cut Sticks');await chooseRecipe('Sleeping Bag');await selectSavedItem('SLEEPING BAG');
-  await press('craft-close');
+  await press('craft-close');await waitFor('!'+open('craft-modal'));
   const bedAt=await evaluate(proof('pad()'));
   if(touch)await press('t-build');else await nativeCanvas('right');
   await waitFor(proof('snap('+JSON.stringify(bedAt)+').bed===0'));

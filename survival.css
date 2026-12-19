@@ -156,3 +156,10 @@ body.world-authoring #block-label{text-align:center}
 #world-library :is(#slot-play,#slot-new){min-height:44px;border-radius:7px;padding:0 14px}
 #world-library #slot-play:enabled{background:#8de1c7;color:#10232b;border:1px solid #a2f2d9;font-weight:700}
 #world-library #slot-new:enabled{background:#243c51;border:1px solid #58738a;color:#f6faff}
+
+/* Keep the Workshop exit accessible while the mobile receipt/bag scrolls. */
+body.world-authoring #craft-modal .craft-box>.inv-hdr{
+  position:sticky;top:0;z-index:4;margin:-16px -16px 12px;padding:10px 16px;
+  background:#111a23;border-bottom:1px solid #354a57;border-radius:9px 9px 0 0;
+}
+body.world-authoring #craft-close{min-height:44px}
