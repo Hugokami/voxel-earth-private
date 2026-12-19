@@ -1,6 +1,7 @@
 import { PISTON_DIRS, CHUNK, H, B, TILE, PAD, CELL, ATLAS_COLS, ATLAS_ROWS, getBlockTile } from './world.js';
 
 import {architecture,buildingMaterial} from './architecture.js';
+import {HOUSE_FROST_KIND} from './meridian-house-finish.js';
 import {landscape,colours,landTag} from './landscape-mesh.js';
 const SHADES = [1.00, 0.58, 0.84, 0.76, 0.88, 0.72];
 const DIRS = [
@@ -505,7 +506,7 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
           if(lodCoarse&&inside&&y+ny>=27)continue;
           const plain=Boolean(skin&&inside);
           if(skin&&!plain){
-            if(!isY&&skin!==2&&(field[lx+1+nx+(lz+1+nz)*18]>>8)>y+1)skin=6;
+            if(!isY&&skin!==2&&skin!==HOUSE_FROST_KIND&&(field[lx+1+nx+(lz+1+nz)*18]>>8)>y+1)skin=6;
             mask[u+v*uSize]=(1<<20)|(skin<<21)|(1<<19);
             continue;
           }

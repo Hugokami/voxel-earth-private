@@ -1,4 +1,5 @@
 import {B} from './world.js';
+import {HOUSE_FROST_KIND,HOUSE_FROST_TAG} from './meridian-house-finish.js';
 import {BR_FACADE_SILL_LIMIT,brFacadeBelt,brFacadeTag,brFacadeTrimTag,openFacadeColumn} from './br-facade.js';
 
 const fixed=new Uint8Array(256);
@@ -10,6 +11,7 @@ for(const id of [B.OAK_PLANK,B.BRICK,B.CONCRETE,B.LIMESTONE,B.SANDSTONE,B.STEEL,
 
 export function buildingMaterial(id,region){
   if(region==='mountain_offroad'&&[40,42,43,45,50,53,55,65].includes(id))return 0;
+  if(id===B.MERIDIAN_FROST)return HOUSE_FROST_KIND;
   if(!types[id])return 0;
   if(id===B.CURTAIN_GLASS||id===B.DARK_GLASS||id>=107&&id<=111)return 2;
   if(id===B.BRICK)return 3;
@@ -94,6 +96,9 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
     }
   }
   function wall(q,nx,nz,w,h,kind){
+    // Match the ordinary window contour, only replace its surface finish.
+    const frosted=kind===HOUSE_FROST_KIND;
+    if(frosted)kind=2;
     const [x,y,z]=q;
     const u0=nz*x-nx*z;
     const height=region==='oldvale'?3:region==='cheminecraft'?4:5;
@@ -153,7 +158,7 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
         const u=(u0+i)/(3*period);
         const lx=x-x0+nz*i+(nz-nx-1)/2,lz=z-z0-nx*i+(-nx-nz-1)/2;
         const dressed=facadeField&&!plain&&dressedAt(i,start);
-        quad(a,b,c,d,dressed?brFacadeTag(kind):tag,kind===5?.66:1,u,(y+start-1)/(height*3),u+1/(period*3),(y+j-1)/(height*3));
+        quad(a,b,c,d,frosted?HOUSE_FROST_TAG:dressed?brFacadeTag(kind):tag,kind===5?.66:1,u,(y+start-1)/(height*3),u+1/(period*3),(y+j-1)/(height*3));
         // A thin coping follows the roof contour, including single-bay ends.
         const above=get(lx,y+j,lz);
         if(j===h&&!above&&kind!==6&&w>=2&&h>=2){

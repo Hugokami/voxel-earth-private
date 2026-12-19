@@ -87,7 +87,7 @@ test('every room has real furniture and the Shop recess is a display, not a seco
   for(const x of [3,10]){
     assert.equal(meridianHouseVoxel(shop,x,1,0),B.SANDSTONE,'solid display plinth');
     assert.equal(meridianHouseVoxel(shop,x,2,0),B.AIR,'real inset in the front wall');
-    assert.equal(meridianHouseVoxel(shop,x,2,1),B.CURTAIN_GLASS,'stock solid window at actual back of bay');
+    assert.equal(meridianHouseVoxel(shop,x,2,1),B.MERIDIAN_FROST,'opaque house frost at actual back of bay');
     assert.equal(meridianHouseVoxel(shop,x,4,0),B.ROOF,'continuous terracotta awning');
   }
   assert.equal(meridianHouseVoxel(shop,6,5,0),B.SAND,'high sign band is clear of the street portal');

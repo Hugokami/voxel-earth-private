@@ -4,20 +4,20 @@ import {B} from './world.js';
 
 const byName=Object.freeze({
   rowhouse:{name:'Canal Rowhouse',width:9,depth:13,stories:2,wall:B.LIMESTONE,trim:B.COPPER,
-    roof:B.ROOF,window:B.DARK_GLASS,profile:'shed',items:[
+    roof:B.ROOF,window:B.MERIDIAN_FROST,profile:'shed',items:[
       [7,8,0,B.BOOKSHELF],[7,8,0,B.BOOKSHELF,2],[7,9,0,B.OAK_PLANK],[6,10,0,B.OAK_PLANK],
       [6,9,1,B.BED],[7,9,1,B.BIRCH_LOG],[7,10,1,B.BOOKSHELF]]},
   courtyard:{name:'Courtyard House',width:15,depth:15,stories:2,wall:B.SANDSTONE,trim:B.OAK_LOG,
-    roof:B.ROOF,window:B.DARK_GLASS,profile:'courtyard',items:[
+    roof:B.ROOF,window:B.MERIDIAN_FROST,profile:'courtyard',items:[
       [11,8,0,B.OAK_PLANK],[12,8,0,B.OAK_PLANK],[12,9,0,B.BIRCH_LOG],[11,11,0,B.OAK_PLANK],
       [11,10,1,B.BED],[12,10,1,B.BIRCH_LOG],[12,11,1,B.BOOKSHELF],[3,11,1,B.BOOKSHELF]]},
   corner:{name:'Corner Townhouse',width:13,depth:13,stories:3,wall:B.BRICK,trim:B.LIMESTONE,
-    roof:B.ROOF,window:B.CURTAIN_GLASS,profile:'corner',items:[
+    roof:B.ROOF,window:B.MERIDIAN_FROST,profile:'corner',items:[
       [9,8,0,B.OAK_PLANK],[10,8,0,B.OAK_PLANK],[10,9,0,B.OAK_PLANK],[9,10,0,B.BIRCH_LOG],
       [3,8,1,B.BOOKSHELF],[3,8,1,B.BOOKSHELF,2],[4,9,1,B.BIRCH_LOG],[9,10,1,B.OAK_PLANK],
       [8,10,2,B.BED],[9,10,2,B.BIRCH_LOG],[9,11,2,B.BOOKSHELF]]},
   shop:{name:'High Street Shop & Lofts',width:13,depth:15,stories:3,wall:B.COBBLE,trim:B.COPPER,
-    roof:B.STEEL,window:B.CURTAIN_GLASS,profile:'shop',items:[
+    roof:B.STEEL,window:B.MERIDIAN_FROST,profile:'shop',items:[
       [3,4,0,B.BOOKSHELF],[3,5,0,B.BOOKSHELF],[4,5,0,B.BIRCH_LOG],
       [9,4,0,B.OAK_PLANK],[10,4,0,B.OAK_PLANK],[10,5,0,B.BOOKSHELF],
       [8,10,1,B.BED],[9,10,1,B.BIRCH_LOG],[9,11,1,B.BOOKSHELF],

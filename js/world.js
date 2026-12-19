@@ -13,7 +13,7 @@ export const FLIGHT_CEILING = 512;
 export const WATER_Y = 16;
 
 export const B = {
-  BED:159, BEDROLL:160,
+  BED:159, BEDROLL:160, MERIDIAN_FROST:161,
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, COBBLE: 4, SAND: 5,
   SANDSTONE: 6, SNOW: 7, OAK_LOG: 8, OAK_LEAVES: 9, OAK_PLANK: 10,
   BRICK: 11, GLASS: 12, GLOWSTONE: 13, TNT: 14, DIAMOND_ORE: 15,
@@ -160,6 +160,7 @@ export const TILE = 16, PAD = 4, CELL = TILE + PAD * 2, ATLAS_COLS = 16, ATLAS_R
 export function getBlockTile(id, face) { if(id===B.SEED_CAPSULE)return 13;
   if(id===B.BED)return 91;
   if(id===B.BEDROLL)return 86;
+  if(id===B.MERIDIAN_FROST)return 66; // fallback atlas when not in the packed structural batch
   if(id===B.GROW_BED)return 32;
   if(id===B.TRANSIT)return 68;
   if(id===B.PINK)return 64;

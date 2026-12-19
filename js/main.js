@@ -704,7 +704,7 @@ function applyGreedyAtlasShader(mat, withNightWin) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec4 vTileRect;\nvarying vec2 vGreedyUv;${withNightWin ? '\nuniform sampler2D uDetail; uniform sampler2D uLandAtlas; uniform sampler2D uFacade; varying vec4 vLand;\nuniform float uNightGlow;\nuniform float uSnowCover;\nuniform float uWetness;\nvarying float vNightWin;\nvarying vec3 vWorldNorm;\nvarying vec3 vWorldPos;\n'+brFacadeShader : ''}`)
       .replace('#include <map_fragment>', withNightWin
-        ? `float brLitPane=0.;\n#ifdef USE_MAP\nif(vLand.w< -24.5){
+        ? `float brLitPane=0.;\n#ifdef USE_MAP\n${meridianHouseFrostFragment}else if(vLand.w< -24.5){
   vec2 finishUv=vec2(vWorldPos.x+vWorldPos.z,vWorldPos.y);
   float stoneGrain=texture2D(uDetail,finishUv*.15).r;
   vec3 stoneTint=vLand.w< -27.5?vec3(.63,.64,.57):vec3(.65,.48,.31);
@@ -800,7 +800,7 @@ if(vWorldNorm.y<-.8 && vLand.w< -15.5 && vLand.w> -20.5)totalEmissiveRadiance+=d
 totalEmissiveRadiance += diffuseColor.rgb * (vNightWin * uNightGlow * 1.15);`
         : `#ifdef USE_EMISSIVEMAP\nvec4 emissiveColor = textureGrad(emissiveMap, vTileRect.xy + fract(vGreedyUv) * vTileRect.zw, dFdx(vGreedyUv) * vTileRect.zw, dFdy(vGreedyUv) * vTileRect.zw);\ntotalEmissiveRadiance *= emissiveColor.rgb;\n#endif`);
   };
-  mat.customProgramCacheKey = () => withNightWin ? 'district_contours_v8' : 'greedy_lamp';
+  mat.customProgramCacheKey = () => withNightWin ? 'district_contours_v9' : 'greedy_lamp';
 }
 
 const voxelMat = new THREE.MeshStandardMaterial({ map: atlasMap, roughness: 0.88, metalness: 0.04, vertexColors: true });
@@ -824,6 +824,7 @@ function postAllWorkers(msg) {
 }
 
 import {edgeColumns} from './architecture.js';
+import {meridianHouseFrostFragment} from './meridian-house-finish.js';
 function readContour(key){
   return loadedChunks.get(key)?.data??importedChunks.get(key)?.data;
 }
