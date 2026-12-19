@@ -2,6 +2,8 @@ import {formats,cupRound} from './race-events.js';
 import {supportsSignatureRacing} from './race-pace.js';
 import {carSignature,TRACK_SIGNATURES} from './race-signatures.js';
 import {raceCourseSupportsFormat} from './cinder-racing.js';
+import {COURSE_HAZARD_CUP_KEY} from './race-course-hazards.js';
+import {OBSTACLE_FORMAT} from './race-obstacles.js';
 // Fit the actual X/Z gate positions into a common, north-up preview.
 function courseOutline(points){
   const ns='http://www.w3.org/2000/svg';
@@ -47,13 +49,14 @@ export function racePicker(tracks,cars,active,launch,previousRules='classic',{ca
   function refresh(){
     const format=mode.value;
     let cup=0;
-    try{cup=cupRound(JSON.parse(localStorage.getItem('ve_cup')));}catch{}
+    try{cup=cupRound(JSON.parse(localStorage.getItem(COURSE_HAZARD_CUP_KEY)));}catch{}
     const rules=selectedRules(),sig=rules==='signature';
     rulesLabel.style.display=supportsSignatureRacing(format)?'':'none';
     const profile=carSignature(cars[Number(car.value)]?.id);
     $('race-rules').textContent=sig
       ? profile.detail+'. '+profile.ability.name+': '+profile.ability.detail+'. Charge at clean gates. The diamond gate loads the course ability.'
-      : (format==='Championship'?'Round '+(cup+1)+' / 4 · ':'')+formats[format]+' Cross one amber lane to charge Pixel Blink, then jump forward instantly on clear pavement. Hold brake and steer to drift.';
+      : (format==='Championship'?'Round '+(cup+1)+' / 4 · ':'')+formats[format]+' Cross one amber lane to charge Pixel Blink, then jump forward on clear pavement. Hold brake and steer to drift.';
+    if(format!==OBSTACLE_FORMAT)$('race-rules').textContent+=' Follow the orange arrows around course obstacles.';
     list.replaceChildren();
     tracks.forEach((track,index)=>{
       if(!raceCourseSupportsFormat(track,format)||format==='Touge'&&track.id!=='ridge'||format==='Hyperloop'&&track.id!=='aurora'||format==='Championship'&&index!==cup)return;

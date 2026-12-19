@@ -17,11 +17,15 @@ import {extraTracks,setupRace,cupResult,ghostFrame} from './race-events.js';
 import { MOUNTAIN_TRACKS } from './custom-maps.js';
 import {progress} from './competition.js';
 import {gateFraction,validGhost,serviceTires,driftPoints} from './race-events.js';
-import {prepareCourse,sectorScore,advanceRival,applyRivalContactOffset,scoreRivalMotion} from './race-rivals.js';
+import {prepareCourse,sectorScore,advanceRival,applyRivalContactOffset,scoreRivalMotion,noteRivalHazard} from './race-rivals.js';
 import {stageRaceBody,resolveRaceContacts,pinRaceContactToGate} from './race-contact.js';
 import {createRaceRivalFleet} from './race-rival-art.js';
 import {OBSTACLE_FORMAT,OBSTACLE_SPEED_FACTOR,planObstacles,newObstacleRun,touchObstacle,obstacleClean,obstacleTime,obstacleBestKey} from './race-obstacles.js';
 import {buildObstacleArt} from './race-obstacle-art.js';
+import {planCourseHazards} from './race-course-hazard-sites.js';
+import {buildCourseHazardArt} from './race-course-hazard-art.js';
+import {COURSE_HAZARD_REVISION,COURSE_HAZARD_CUP_KEY,compileCourseHazards,hazardPositionsAt,
+  hazardRecordCourse,hazardCareerRevision,resolveCourseHazardMotion,courseHazardSpeed,noteCourseHazard} from './race-course-hazards.js';
 import * as THREE from 'three';
 
 // [x, z, elevationY] — built exclusively from Mountain Offroad terrain contours
@@ -99,7 +103,7 @@ export function createRacingController({
   const prepareRivals=(track,format)=>setupRace(track,format).grid>1?rivalFleet.prepare():Promise.resolve();
   let active = false;
   let rules='classic',signature=null,driveSpec=null,chassis=null;
-  let raceReceipt=null,obstacleRun=null;
+  let raceReceipt=null,obstacleRun=null,courseHazardRun=null;
   let track = RACE_TRACKS[0];
   let statePhase = 'idle'; // 'countdown' | 'racing' | 'finished'
   let countdown = 3.5;
@@ -118,8 +122,9 @@ export function createRacingController({
   }
   let bestLap = Infinity;
   let lapStart=0, lapSplits, splitLabel, lapClean, paceReference, lapKey, latestCoach;
+  const recordCourse=()=>hazardRecordCourse(raceRecordCourse(track),courseHazardRun?.sections);
   function preparePace(car){
-    lapKey=paceKey(raceRecordCourse(track),car.spec.id,event.format,playerLap,comparisonRules());
+    lapKey=paceKey(recordCourse(),car.spec.id,event.format,playerLap,comparisonRules());
     const record=lapKey?read(lapKey):null;
     paceReference=validSplits(record,track.points.length)?record:null;
   }
@@ -205,7 +210,7 @@ export function createRacingController({
     }
     if(!pixelBlinkAvailable(shift,car,wrongWay))return false;
     const plan=planPixelBlink({car,samples:splineSamples,nearest:nearestSplineSample,width:track.width||24,
-      gates,rivals:event.solo?[]:bots,obstacles:obstacleRun?.sections,
+      gates,rivals:event.solo?[]:bots,obstacles:obstacleRun?.sections,courseHazards:courseHazardRun?.sections,
       hazard:chassis?(x,z)=>volcanicHazardAt(x,z):undefined});
     if(!firePixelBlink(shift,car,wrongWay,plan)){
       showPrompt('SHIFT BLOCKED · CHARGE KEPT',.85);return false;
@@ -469,7 +474,6 @@ export function createRacingController({
     lapClean=true;lapSplits=[];splitLabel='';latestCoach=null;
     bestLap = Infinity;
     playerLap = 0;
-    preparePace(playerCar);
     playerCp = 1;
     previous=null;
     playerPlace = 8;
@@ -492,7 +496,16 @@ export function createRacingController({
     if(format===OBSTACLE_FORMAT){
       obstacleRun=newObstacleRun(planObstacles(track,splineSamples));
       buildObstacleArt(obstacleRun.sections,props,THREE);
+    }else{
+      const planned=planCourseHazards(track,splineSamples);
+      const sections=compileCourseHazards(hazardPositionsAt(planned,format==='Touge'?gates[9]:null));
+      if(sections.length){
+        courseHazardRun={sections,hits:0,last:null,reset:false};
+        course.hazards=sections;
+        buildCourseHazardArt(sections,props,THREE);
+      }
     }
+    preparePace(playerCar);
     clearMarketCue();
     lanternGates(gates,props,track.width);
     trail=pixelTrail(props);
@@ -500,7 +513,7 @@ export function createRacingController({
     courseFx=raceCourseFxProfile(track.id)?makeRaceCourseFx({scene,courseId:track.id,lowGraphics,reducedMotion:motionReduced}):null;
     path=(format==='Touge'?splineSamples.slice(0,gates[9].idx+1):splineSamples).map(s=>[s.pos.x,s.pos.z]);
     tape=[];ghost=null;
-    recordKey=obstacleRun?null:ghostRecordKey(raceRecordCourse(track),playerCar.spec.id,comparisonRules());
+    recordKey=obstacleRun?null:ghostRecordKey(recordCourse(),playerCar.spec.id,comparisonRules());
     replay=format==='Time Attack'&&recordKey?read(recordKey):null;
     if(!validGhost(replay))replay=null;
     if(format==='Time Attack'&&Array.isArray(replay)&&replay.length){
@@ -597,7 +610,7 @@ export function createRacingController({
 
   function clearTrack(){
     courseFx?.dispose();courseFx=null;
-    obstacleRun=null;
+    obstacleRun=null;courseHazardRun=null;
     const geometries=new Set(),materials=new Set();
     props.traverse(mesh=>{
       if(mesh.isInstancedMesh)mesh.dispose();
@@ -626,13 +639,24 @@ export function createRacingController({
     document.getElementById('race-result-modal')?.classList.remove('open');
   }
 
+  function hitCourseBarrier(car,hit){
+    const first=noteCourseHazard(courseHazardRun,hit,car.pos);
+    if(!hit)return;
+    lapClean=false;
+    car.speed=courseHazardSpeed(car.speed,first);
+    if(first){
+      if(contactCueLeft<=0){audio.playBump?.();contactCueLeft=.25;}
+      showPrompt('OBSTACLE HIT · STEER AROUND',.92);
+    }
+  }
+
   function applyTrackPhysics(car, dt, dx, dz, boosting) {
     if (!splineSamples.length) return;
     const fromX=car.pos.x,fromZ=car.pos.z,wasAir=car.airVy;
     car.pos.x += dx;
     car.pos.z += dz;
 
-    const s = nearestSplineSample(car.pos.x, car.pos.z, car._splineIdx ?? 0);
+    let s = nearestSplineSample(car.pos.x, car.pos.z, car._splineIdx ?? 0);
     if (!s) return;
     car._splineIdx = s.idx;
 
@@ -657,7 +681,19 @@ export function createRacingController({
     }
 
     // Jump ramps & vertical airtime physics
-    const road=projectedSample(splineSamples,s,car.pos.x,car.pos.z);
+    let road=projectedSample(splineSamples,s,car.pos.x,car.pos.z);
+    if(courseHazardRun&&statePhase==='racing'){
+      const from={x:fromX,y:car.pos.y,z:fromZ};
+      const to={x:car.pos.x,y:wasAir?Math.max(road.y+.06,car.pos.y+(wasAir-24*dt)*dt):road.y+.06,z:car.pos.z};
+      const hit=resolveCourseHazardMotion(courseHazardRun.sections,from,to);
+      if(hit){
+        car.pos.x=hit.x;car.pos.z=hit.z;
+        s=nearestSplineSample(hit.x,hit.z,s.idx);
+        car._splineIdx=s.idx;
+        road=projectedSample(splineSamples,s,hit.x,hit.z);
+      }
+      hitCourseBarrier(car,hit);
+    }
     const surfY=road.y+.06;
     car.roadPitch=(car.roadPitch||0)+(road.slope-(car.roadPitch||0))*(1-Math.exp(-14*dt));
     if (car.airVy !== 0 && Number.isFinite(car.airVy)) {
@@ -712,6 +748,7 @@ export function createRacingController({
     playerCar._splineIdx = s.idx;
     if(chassis){chassis.hot=false;chassis.clean=false;syncCinderUI();}
     if(obstacleRun)obstacleRun.reset=true;
+    if(courseHazardRun){courseHazardRun.reset=true;courseHazardRun.last=null;}
     lapClean=false;splitLabel=lavaRecovery?'LAVA RECOVERY':'RESET';
     showPrompt(lavaRecovery?'CAR RECOVERED AT LAST CHECKPOINT':'RESET TO TRACK CHECKPOINT',lavaRecovery?1.9:1.2);
   }
@@ -743,6 +780,7 @@ export function createRacingController({
       if(validGhost(tape)&&(!replay||elapsed<replay.at(-1)[0]))info+=write(recordKey,tape)?' · Personal best':' · Ghost save unavailable';
     }
     if(format==='Drift King')info+=' · '+Math.floor(event.drift)+' pts';
+    if(courseHazardRun)info+=courseHazardRun.hits?' · Obstacles hit: '+courseHazardRun.hits:' · Clear obstacles';
     let obstacleSummary=null;
     if(obstacleRun){
       const key=obstacleBestKey(track.id,playerCar.spec.id),prior=key?read(key):null;
@@ -757,16 +795,18 @@ export function createRacingController({
     if(format==='Championship'){
       const order=bots.slice().sort((a,b)=>(a.finishOrder??99)-(b.finishOrder??99)||b.score-a.score).map(b=>b.id);
       order.splice(playerPlace-1,0,0);
-      const result=cupResult(read('ve_cup'),trackIndex,order);
+      const cupKey=courseHazardRun?COURSE_HAZARD_CUP_KEY:'ve_cup';
+      const result=cupResult(read(cupKey),trackIndex,order);
       cup=result.won;
       const tablePlace=1+result.points.filter(p=>p>result.points[0]).length;
       info+=' · '+result.points[0]+' pts · #'+tablePlace+(cup?' · Champion':result.next?' · Round '+(result.next+1)+' next':' · Cup complete');
-      if(!write('ve_cup',result))info+=' · Save unavailable';
+      if(!write(cupKey,result))info+=' · Save unavailable';
     }
     audio.playNoteBlock?.(failed?2:19);
     const settlement={mode:'race',receipt:raceReceipt,finished:!failed,solo:event.solo,car:playerCar.name,rank:playerPlace,
       track:track.name,discipline:careerRaceDiscipline(format,comparisonRules()),time:elapsed,
-      complete:chassis?.clean!==false,recordRevision:chassis?track.mechanicsRevision:null,cup};
+      complete:chassis?.clean!==false&&(!courseHazardRun||!failed&&!courseHazardRun.hits&&!courseHazardRun.reset),
+      recordRevision:hazardCareerRevision(chassis?track.mechanicsRevision:null,courseHazardRun?.sections),cup};
     const prize=obstacleRun?0:matchCredits(settlement);
     const reward=obstacleRun?'Practice · No CR':prize?awardCredits?.(prize,settlement):'+0 CR';
     const modal = document.getElementById('race-result-modal');
@@ -826,6 +866,17 @@ export function createRacingController({
         const edge=rail(body.x,body.z),driveEdge=rail(body.driveX,body.driveZ);
         body.x-=edge*sample.right.x;body.z-=edge*sample.right.z;
         body.driveX-=driveEdge*sample.right.x;body.driveZ-=driveEdge*sample.right.z;
+        if(courseHazardRun){
+          // Traffic can shove, but cannot phase either driver through a barrier.
+          const origin=car.pos,sections=courseHazardRun.sections;
+          const position=resolveCourseHazardMotion(sections,origin,{x:body.x,y:body.y,z:body.z});
+          const driven=resolveCourseHazardMotion(sections,origin,{x:body.driveX,y:body.y,z:body.driveZ});
+          if(driven){body.driveX=driven.x;body.driveZ=driven.z;}
+          if(position){
+            body.x=position.x;body.z=position.z;
+            if(isPlayer)hitCourseBarrier(car,position);else noteRivalHazard(car,position);
+          }
+        }
         pinRaceContactToGate(body,gates[isPlayer?playerCp:car.cp]);
         if(!isPlayer)applyRivalContactOffset(car,course,body.x-car.pos.x,body.z-car.pos.z,width);
         car.pos.x=body.x;car.pos.z=body.z;
@@ -1091,6 +1142,9 @@ export function createRacingController({
     get rules(){return rules;},
     get cinder(){return active&&chassis?{hp:chassis.hp,hot:chassis.hot,recovered:chassis.recovered}:null;},
     get isVolcanic(){return active&&Boolean(chassis);},
+    get courseHazards(){return courseHazardRun?.sections??[];},
+    get hazardHits(){return courseHazardRun?.hits??0;},
+    get hazardRevision(){return courseHazardRun?COURSE_HAZARD_REVISION:null;},
     get driveSpec(){return active?driveSpec:null;},
     get signaturePower(){return active&&!wrongWay?signature?.active?.effect??null:null;},
     get signatureState(){return signature?{charge:signature.charge,uses:signature.uses,

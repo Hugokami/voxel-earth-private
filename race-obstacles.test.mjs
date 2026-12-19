@@ -9,6 +9,7 @@ import {ghostRecordKey,paceKey,supportsSignatureRacing} from './js/race-pace.js'
 import {createRacingController,RACE_TRACKS} from './js/racing-mode.js';
 import {OBSTACLE_FORMAT,OBSTACLE_SPEED_FACTOR,planObstacles,newObstacleRun,obstacleCrossing,touchObstacle,
   obstacleClean,obstacleTime,obstacleBestKey} from './js/race-obstacles.js';
+import {hazardRecordCourse} from './js/race-course-hazards.js';
 import {buildObstacleArt} from './js/race-obstacle-art.js';
 
 const points=circuitPoints(MARKET_TRACK,T).slice(0,-1),total=points.length;
@@ -191,7 +192,13 @@ test('actual controller isolates practice, clears art on exit, and only saves wh
   store.set(blinkGhost,baselines.get(blinkGhost));
   ctrl.startRace(marketIndex,car,'Time Attack');
   assert.equal(scene.getObjectByName('Obstacle Run cones'),undefined);
+  assert.equal(scene.getObjectByName('Personal best ghost'),undefined,'legacy Blink is unchanged but not comparable with obstacles');
+  assert.ok(scene.getObjectByName('Racing course hazards'));
+  const revised=ghostRecordKey(hazardRecordCourse(MARKET_TRACK.id,ctrl.courseHazards),car.spec.id,'blink');
+  ctrl.stopRace();
+  store.set(revised,baselines.get(blinkGhost));
+  ctrl.startRace(marketIndex,car,'Time Attack');
   assert.ok(scene.getObjectByName('Personal best ghost'));
-  tick(4);assert.equal(sweep(),40,'regular Market has no roadwork penalty');
+  assert.equal(store.get(blinkGhost),baselines.get(blinkGhost));
   ctrl.stopRace();
 });

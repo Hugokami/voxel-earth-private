@@ -2,6 +2,7 @@ import {earnShift,fireShift,SHIFT_TOP_SPEED} from './track-rewards.js';
 import {gateFraction,serviceTires} from './race-events.js';
 import {cinderRivalLane,tickCinderChassis,recoverCinderChassis} from './cinder-racing.js';
 import {earnSignature,fireSignature,tickSignature,beginSignatureLap,resetSignature} from './race-signatures.js';
+import {resolveCourseHazardMotion,courseHazardGuidance,courseHazardSpeed,noteCourseHazard} from './race-course-hazards.js';
 
 export function prepareCourse(samples){
   let length=0;
@@ -22,6 +23,11 @@ export function sectorScore(course,gates,car,lap,cp,index){
   if(cp===1&&d>course.length*.5)d-=course.length;
   if(cp===0&&d<course.length*.5)d+=course.length;
   return lap*course.length+Math.max(start-35,Math.min(end,d));
+}
+
+export function rivalClearTempo(bend){
+  const clear=Math.max(0,Math.min(1,(.135-bend)/.085));
+  return {speed:1+.055*clear,response:1.55+.19*clear};
 }
 
 export function advanceRival(b,course,gates,field,event,dt,playerScore,width,deferProgress=false){
@@ -53,7 +59,9 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
       if(forward<5)blocked=true;
     }
   }
-  if(!signature&&!blocked&&bend<.12&&!pit&&gap>-55)fireShift(shift,b);
+  const guidance=courseHazardGuidance(course,b,width);
+  if(guidance)lane=guidance.lane;
+  if(!signature&&!blocked&&!guidance&&bend<.12&&!pit&&gap>-55)fireShift(shift,b);
   if(b.chassis)lane=cinderRivalLane(here,lane);
   const response=5.5;
   b.lane+=Math.max(-dt*response,Math.min(dt*response,lane-b.lane));
@@ -61,7 +69,7 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   let target=b.topSpeed*catchup*(1-bend)*(1-b.wear*.2);
   if(event.format==='Hyperloop')target*=1.12;
   if(shift.time>0&&!blocked)target=Math.min(target*SHIFT_TOP_SPEED,b.topSpeed*SHIFT_TOP_SPEED);
-  if(signature&&!blocked&&!pit){
+  if(signature&&!blocked&&!pit&&!guidance){
     const ready=signature.trackReady?signature.course:signature.car;
     const e=ready.effect;
     const corner=e.grip||e.brake||e.slideDrag;
@@ -83,7 +91,14 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   }
   if(pit)target=16;
   if(blocked)target*=.75;
-  b.speed+=(target-b.speed)*(1-Math.exp(-(pit?5:1.55)*dt));
+  if(guidance)target=Math.min(target,guidance.cap);
+  // Slight road pace when clear only. Leave pit, tight bends, traffic,
+  // terrain hazards, special boosts and the prior gap policy unchanged.
+  const safe=!pit&&!blocked&&!guidance&&event.format!=='Hyperloop'&&shift.time<=0&&!signature?.active&&
+    !(b.chassis&&(b.chassis.hot||cinderRivalLane(here,0)>0));
+  const tempo=safe?rivalClearTempo(bend):null;
+  if(tempo)target*=tempo.speed;
+  b.speed+=(target-b.speed)*(1-Math.exp(-(pit?5:tempo?.response??1.55)*dt));
   const prev=(b.lastPosition??=b.pos.clone()).copy(b.pos);
   b.segment+=b.speed*dt;
   while(b.segment>=samples[b.splineIdx].length){
@@ -96,6 +111,14 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   b.air=Math.max(0,b.air+(b.airVy-=24*dt)*dt);
   if(!b.air)b.airVy=0;
   b.pos.y+=.08+b.air;
+  if(course.hazards?.length){
+    const hit=resolveCourseHazardMotion(course.hazards,prev,b.pos);
+    if(hit){
+      applyRivalContactOffset(b,course,hit.x-b.pos.x,hit.z-b.pos.z,width);
+      b.pos.set(hit.x,hit.y,hit.z);
+      noteRivalHazard(b,hit);
+    }else if(b.hazardState)noteCourseHazard(b.hazardState,null,b.pos);
+  }
   if(b.chassis&&tickCinderChassis(b.chassis,dt,prev.x,prev.z,b.pos.x,b.pos.z,!b.airVy)){
     recoverCinderChassis(b.chassis);
     const safe=samples[gates[(b.cp+gates.length-1)%gates.length].idx];
@@ -108,6 +131,13 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   }
   if(!deferProgress)scoreRivalMotion(b,course,gates,event,width,prev,b.pos);
   return true;
+}
+
+export function noteRivalHazard(rival,hit){
+  const state=rival.hazardState??={hits:0,last:null};
+  const first=noteCourseHazard(state,hit,rival.pos);
+  rival.hazardHits=state.hits;
+  rival.speed=courseHazardSpeed(rival.speed,first);
 }
 
 // Store the accepted path in the spline driver so the next sample does not undo contact.

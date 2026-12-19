@@ -1,6 +1,7 @@
 import {projectedSample} from './track-rewards.js';
 import {gateFraction} from './race-events.js';
 import {obstacleCrossing} from './race-obstacles.js';
+import {firstCourseHazard} from './race-course-hazards.js';
 
 export const PIXEL_BLINK_DISTANCE=9;
 export const PIXEL_BLINK_COOLDOWN=.68;
@@ -11,7 +12,7 @@ export function pixelBlinkAvailable(shift,car,blocked=false){
 }
 
 // A bounded half-metre sweep; all positions refer to the same road ribbon.
-export function planPixelBlink({car,samples,nearest,width,gates=[],rivals=[],obstacles=[],hazard=()=>false}){
+export function planPixelBlink({car,samples,nearest,width,gates=[],rivals=[],obstacles=[],courseHazards=[],hazard=()=>false}){
   const {x,y,z}=car.pos;
   const fx=-Math.sin(car.yaw),fz=-Math.cos(car.yaw);
   if(![x,y,z,fx,fz,width].every(Number.isFinite)||!samples.length)return null;
@@ -34,6 +35,7 @@ export function planPixelBlink({car,samples,nearest,width,gates=[],rivals=[],obs
     if(gates.some(g=>g&&Math.abs(ny-g.pos.y)<4.5&&
        (gateFraction(from,at,g,width)!==null||gateFraction(at,from,g,width)!==null)))break;
     if(obstacles.some(o=>Math.abs(ny-o.sample.pos.y)<2&&obstacleCrossing(o,x,z,nx,nz)))break;
+    if(firstCourseHazard(courseHazards,from,at,{strict:true}))break;
     if(hazard(nx,nz))break;
     // Conservative disk covers both native front/rear contact lobes.
     if(rivals.some(b=>b.pos&&Math.abs(ny-b.pos.y)<1.6&&Math.hypot(nx-b.pos.x,nz-b.pos.z)<4.4))break;
