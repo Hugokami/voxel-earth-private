@@ -4,6 +4,7 @@ import {BR_FACADE_SILL_LIMIT,brFacadeBelt,brFacadeTag,brFacadeTrimTag,openFacade
 
 const fixed=new Uint8Array(256);
 for(const id of [B.GRASS,B.DIRT,B.STONE,B.SNOW,B.SAND,B.ASPHALT,B.ROAD_WHITE,B.ROAD_YELLOW,B.SIDEWALK,B.CROSSWALK,B.BIKE_LANE,B.WATER,B.OAK_LEAVES,B.SPRUCE_LEAVES])fixed[id]=1;
+fixed[B.MERIDIAN_LINTEL]=1; // keep only Shop rear lintel corners on their voxel edge
 const types=new Uint8Array(256);
 for(const id of [B.OAK_PLANK,B.BRICK,B.CONCRETE,B.LIMESTONE,B.SANDSTONE,B.STEEL,
  B.COPPER,B.GOLD_BLK,B.DIAMOND_BLK,B.CURTAIN_GLASS,B.DARK_GLASS,B.MARBLE_TRIM,

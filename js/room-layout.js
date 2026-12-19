@@ -1,6 +1,6 @@
 import {B} from './world.js';
 
-const building=new Set([B.COBBLE,B.SANDSTONE,B.OAK_LOG,B.OAK_PLANK,B.BRICK,B.GLASS,B.GLOWSTONE,B.CONCRETE,B.ROOF,B.STEEL,B.COPPER,B.CURTAIN_GLASS,B.DARK_GLASS,B.MERIDIAN_FROST,B.LIMESTONE,B.MARBLE_TRIM,B.SIDEWALK,B.VENT_GRATE,B.SEA_LANTERN,B.NEON_CYAN,B.BIRCH_LOG,B.PRISMARINE,B.PINK,...Array.from({length:23},(_,i)=>39+i),107,108,109,110,111]);
+const building=new Set([B.COBBLE,B.MERIDIAN_LINTEL,B.SANDSTONE,B.OAK_LOG,B.OAK_PLANK,B.BRICK,B.GLASS,B.GLOWSTONE,B.CONCRETE,B.ROOF,B.STEEL,B.COPPER,B.CURTAIN_GLASS,B.DARK_GLASS,B.MERIDIAN_FROST,B.LIMESTONE,B.MARBLE_TRIM,B.SIDEWALK,B.VENT_GRATE,B.SEA_LANTERN,B.NEON_CYAN,B.BIRCH_LOG,B.PRISMARINE,B.PINK,...Array.from({length:23},(_,i)=>39+i),107,108,109,110,111]);
 const glazing=new Set([B.GLASS,B.DARK_GLASS,B.CURTAIN_GLASS,B.MERIDIAN_FROST,107,108,109,110,111]);
 const directions=[[0,1],[1,0],[0,-1],[-1,0]];
 
@@ -31,7 +31,7 @@ export function roomTile(x0,y,z0,read,map){
         &&!map?.interiorLootSpots?.some(([u,v,f])=>Math.abs(x-u)<=1&&Math.abs(z-v)<=1&&Math.floor(f)===y);
       walls.push({dx,dz,glass,clear});
     }
-    const style=h>=8||warehouse(map,x,y,z)?'depot':base===B.COBBLE||base===B.OAK_PLANK||map?.id==='oldvale'?'house':h>=6?'lobby':(y%2?'studio':'library');
+    const style=h>=8||warehouse(map,x,y,z)?'depot':base===B.COBBLE||base===B.MERIDIAN_LINTEL||base===B.OAK_PLANK||map?.id==='oldvale'?'house':h>=6?'lobby':(y%2?'studio':'library');
     cells.push({x,z,y,h,walls,style});
   }
   return cells;

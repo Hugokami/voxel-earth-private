@@ -115,6 +115,9 @@ export function meridianHouseVoxel(k,x,y,z){
     if(y===f.to-1)return B.AIR; // only the incoming flight's excess slab
   }
   if(onDoor(k,x,z,y))return B.AIR;
+  // The existing rear lintel needs an integer contour so the room face and
+  // underside meet. Keep the same six solid cobble cells and open aperture.
+  if(k.profile==='shop'&&z===k.depth-1&&y===4&&x>=4&&x<=9)return B.MERIDIAN_LINTEL;
   const front=shopFront(k,x,y,z);
   if(front!==null)return front;
   if(y>=k.stories*5)return y===cap?k.roof:B.STONE;
