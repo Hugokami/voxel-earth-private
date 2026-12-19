@@ -17,6 +17,13 @@ const models=[
     gripX:-.11,gripZ:.068,frontZ:-.4224,backZ:.270,muzzleY:.397,scaleY:.40,scaleX:.53,accent:0xf18845,legacyTip:[0,.032,-.4274]}
 ];
 const loader=new GLTFLoader(),paletteBase={White:0xa0b5c5,Black:0x192838,Grey:0x42576d};
+// Shape only the tall upper body of the rifle: the same visual is shown in
+// every view. Keep the lower hand contact zones and all fore/aft distances.
+const crownPivot=.030;
+function rifleCrown(z){
+  const u=(z+.07)/.5,t=Math.min(1,Math.abs(u));
+  return [.27-.17*t*t*(3-2*t),t<1?-.17*6*t*(1-t)*Math.sign(u)/.5:0];
+}
 const output={};
 for(const model of models){
   const raw=readFileSync(join(directory,model.file));
@@ -44,8 +51,16 @@ for(const model of models){
       position.fromBufferAttribute(vtx,offset).applyMatrix4(mesh.matrixWorld);
       normal.fromBufferAttribute(norm,offset).applyNormalMatrix(normalMatrix);
       const slope=position.x>model.gripX?frontSlope:rearSlope;
-      const x=position.z*model.scaleX,y=(position.y-model.muzzleY)*model.scaleY+.032,z=model.gripZ-(position.x-model.gripX)*slope;
-      normal.set(normal.z/model.scaleX,normal.y/model.scaleY,-normal.x/slope).normalize();
+      const x=position.z*model.scaleX,z=model.gripZ-(position.x-model.gripX)*slope;
+      let y=(position.y-model.muzzleY)*model.scaleY+.032;
+      normal.set(normal.z/model.scaleX,normal.y/model.scaleY,-normal.x/slope);
+      if(model.id==='m416'&&y>crownPivot){
+        const [gain,gradient]=rifleCrown(z),height=y-crownPivot;
+        y=crownPivot+gain*height;
+        normal.y/=gain;
+        normal.z-=gradient*height*normal.y;
+      }
+      normal.normalize();
       const q=[x,y,z].map(n=>Math.round(n*16384)).concat(normal.toArray().map(n=>Math.round(n*127)),colorSlot);
       const key=q.join();
       let v=vertexByData.get(key);
@@ -69,8 +84,9 @@ for(const model of models){
   for(let i=0;i<ordered.length;i++)vertices.writeUInt8(ordered[i][6],9*ordered.length+i);
   let previousIndex=0;
   indices.forEach((n,i)=>{faces.writeInt16LE(n-previousIndex,i*2);previousIndex=n;});
+  const capY=model.id==='m416'?crownPivot+(.032-crownPivot)*rifleCrown(model.frontZ)[0]:.032;
   output[model.id]={vertexCount:ordered.length,indexCount:indices.length,palette,
-    legacyTip:model.legacyTip,visualMuzzle:[0,.032,model.frontZ-.003],
+    legacyTip:model.legacyTip,visualMuzzle:[0,capY,model.frontZ-.003],
     packed:Buffer.concat([vertices,faces]).toString('base64')};
   console.log(model.id,{vertices:ordered.length,triangles:indices.length/3,bytes:vertices.length+faces.length});
 }
