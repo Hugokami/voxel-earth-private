@@ -49,7 +49,7 @@ const localAudits={
   'race-controls':['./race-touch-controls-proof.mjs','raceTouchControlsSource','proveRaceTouchControls'],
   'br-hud':['./br-hud-proof.mjs','brHudFixtureSource','proveBrHud'],
   outdoor:['./outdoor-visuals-proof.mjs','outdoorVisualsProofSource','proveOutdoorVisuals'],
-  survival:['./survival-entry-proof.mjs','survivalEntryProofSource','proveSurvivalEntry']
+  survival:['./survival-entry-proof.mjs','survivalEntryFixtureSource','proveSurvivalEntry']
 };
 let localAudit;
 if(localAuditKey){
