@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {Float16BufferAttribute} from './assets/three-r160/build/three.module.js';
+import {B,CHUNK} from './js/world.js';
 
 test('the experimental buffer upload is loopback opt-in and requires native typed arrays and WebGL 2',()=>{
   const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
@@ -30,7 +31,11 @@ test('real hot near mesh halves only its surface payload with bounded decode err
       self.onmessage({data:{type:'build',cx,cz,lodFar:false,lodCoarse:false,creativeOpen:true,...opts}});
       return replies.shift();
     };
-    const reference=build(1,1),trial=build(1,1,{compactMetroSurface:true});
+    const lift={creativeTowerLift:true};
+    const reference=build(1,1,lift),trial=build(1,1,{...lift,compactMetroSurface:true});
+    const shaftCell=(20-CHUNK)+(30-CHUNK)*CHUNK+25*256;
+    assert.equal(reference.data[shaftCell],B.AIR,'experiment exercises the actual opened shaft');
+    assert.notEqual(build(1,1).data[shaftCell],B.AIR,'the inert bare request remains sealed');
     assert.deepEqual(trial.data,reference.data);
     assert.equal(trial.geo.surfaceHalf,true);
     assert.ok(trial.geo.surface instanceof Uint16Array);
@@ -59,10 +64,15 @@ test('real hot near mesh halves only its surface payload with bounded decode err
     const outside=build(-2,-2,{compactMetroSurface:true});
     assert.equal(outside.geo.surfaceHalf,undefined);
     assert.ok(outside.geo.surface instanceof Float32Array);
+    const coarse=build(1,1,{...lift,lodFar:true,lodCoarse:true,compactMetroSurface:true});
+    const upgraded=build(1,1,{...lift,creativeOpenResident:true,imported:coarse.data.slice(),compactMetroSurface:true});
+    assert.deepEqual(upgraded.data,reference.data);
+    assert.deepEqual(upgraded.geo.surface,trial.geo.surface,'real near upgrades retain compact bits without changing collision');
+    assert.deepEqual(upgraded.geo.pos,trial.geo.pos);
     const notQuick=build(1,1,{creativeOpen:false,compactMetroSurface:true});
     assert.equal(notQuick.geo.surfaceHalf,undefined);
     globalThis.Float16Array=undefined;
-    const old=build(1,1,{compactMetroSurface:true});
+    const old=build(1,1,{...lift,compactMetroSurface:true});
     assert.equal(old.geo.surfaceHalf,undefined);
     assert.deepEqual(old.geo.surface,reference.geo.surface);
   }finally{globalThis.self=original;globalThis.Float16Array=native;}
