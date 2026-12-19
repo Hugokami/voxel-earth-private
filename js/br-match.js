@@ -1,6 +1,7 @@
 import {newEconomyReceipt,matchCredits,formatCredits} from './economy-rules.js';
 import {districtSigns} from './district-signs.js';
 import {lootRenderer} from './loot-renderer.js';
+import {makeBrPickupArt} from './br-pickup-art.js';
 import {ProfileGeometry} from './profile-geometry.js';
 import {FieldGrid,fieldReachDistance} from './field-grid.js';
 import {districts,islandSchedule,islandReplay} from './island-events.js';
@@ -187,8 +188,8 @@ export function createBattleRoyaleController({
   let planeProgress = 0;
   let dropStart = new THREE.Vector3(-430, 174, -280);
   let dropEnd = new THREE.Vector3(430, 174, 280);
-  const pickups=lootRenderer(scene);
-  const lootItems = [], grid = new FieldGrid(), models=new Map();
+  const pickups=lootRenderer(scene),pickupArt=makeBrPickupArt();
+  const lootItems = [], grid = new FieldGrid();
   const eye=new THREE.Vector3(), toward=new THREE.Vector3();
   let nearby=[],hudDelay=0,visibilityDelay=0;
   let projectiles = []; // rockets, thrown grenades, tank shells
@@ -334,23 +335,8 @@ export function createBattleRoyaleController({
   playerChute.visible = false;
   scene.add(playerChute);
 
-  const beamGeo = new THREE.CylinderGeometry(0.11, 0.22, 2.8, 8, 1, true);
-  const crateGeo = new THREE.CylinderGeometry(.42,.44,.46,12);
-  const packGeo = new THREE.CapsuleGeometry(.16,.21,3,8).rotateZ(Math.PI/2);
   const rocketGeo = new ProfileGeometry(0.20, 0.20, 0.62);
   const smokeGeo = new THREE.SphereGeometry(1, 10, 8);
-  const beamMats = {};
-  for (const [k, r] of Object.entries(RARITIES)) {
-    beamMats[k] = new THREE.MeshBasicMaterial({ color: r.hex, transparent: true, opacity: 0.48, depthWrite: false });
-  }
-  beamMats.deathbox = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.65, depthWrite: false });
-  const crateMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.45, roughness: 0.45 });
-  const supplyMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.4, roughness: 0.35, emissive: 0x7f1d1d, emissiveIntensity: 0.35 });
-  const deathMat = new THREE.MeshStandardMaterial({ color: 0x166534, metalness: 0.35, roughness: 0.5, emissive: 0x14532d, emissiveIntensity: 0.3 });
-
-  const vehMgr = createBRVehicleManager({ scene, carFleet, groundY, loadCarGLB, loadTankGLB });
-  const driverLights=createBrDriverLights(scene,vehicles.car);
-
   let _hmTimer = 0, _kbTimer = 0;
   function triggerHitmarker(isHead = false, isVeh = false) {
     const hm = document.getElementById('br-hitmarker');
@@ -379,68 +365,9 @@ export function createBattleRoyaleController({
     dmgFloats.push({ pos: worldPos.clone(), dmg, isHead, life: 0.85, vy: 1.6 });
   }
 
-  function spawnLootMesh(item, x, y, z) {
-    const key=[item.kind,item.rarity,item.tier,item.sub,item.medId,item.isDeathbox,item.isSupply,item.isCrate].join('/');
-    if(models.has(key)){
-      const copy=models.get(key).clone();
-      copy.position.set(x,y+.16,z);
-      scene.add(copy);return copy;
-    }
-    const g = new THREE.Group();
-    models.set(key,g);
-    g.position.set(x, y + 0.16, z);
-    const rKey = item.isDeathbox ? 'deathbox' : (item.rarity || (item.tier >= 3 ? 'mythic' : item.tier === 2 ? 'epic' : item.kind === 'attachment' ? 'rare' : 'common'));
-    const b = new THREE.Mesh(beamGeo, beamMats[rKey] || beamMats.common);
-    b.position.y = item.isSupply ? 1.4 : .48;
-    if(!item.isSupply)b.scale.set(.18,.19,.18);
-    g.add(b);
-    if(item.isDeathbox){
-      const shell=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.42,4,12),crateMat);
-      shell.rotation.z=Math.PI/2;shell.scale.z=1.18;shell.position.y=.09;g.add(shell);
-      for(const x of [-.22,.22]){
-        const strap=new THREE.Mesh(new THREE.TorusGeometry(.25,.032,6,16),deathMat);
-        strap.rotation.y=Math.PI/2;strap.position.set(x,.09,0);strap.scale.x=1.18;g.add(strap);
-      }
-    }else if (item.isCrate || item.isSupply) {
-      const mat=item.isSupply?supplyMat:crateMat;
-      g.add(new THREE.Mesh(crateGeo, mat));
-    } else if (item.kind === 'jetpack') {
-      const jpM = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.78, roughness: 0.25, emissive: 0x0ea5e9, emissiveIntensity: 0.22 });
-      const nozzleM = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-      for (const sx of [-0.14, 0.14]) {
-        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.56, 10), jpM);
-        tank.position.set(sx, 0.42, 0);
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 8), nozzleM);
-        cone.rotation.x = Math.PI; cone.position.set(sx, 0.08, 0);
-        g.add(tank, cone);
-      }
-      const bridge = new THREE.Mesh(new ProfileGeometry(0.36, 0.18, 0.16), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.3 }));
-      bridge.position.set(0, 0.45, 0);
-      g.add(bridge);
-    } else if (item.kind === 'weapon') {
-      const carry=new THREE.Mesh(new THREE.CapsuleGeometry(.144,.64,4,10),crateMat);
-      carry.rotation.z=Math.PI/2;g.add(carry);
-      const rim=new THREE.TorusGeometry(.145,.022,5,10);
-      for(const side of [-1,1]){
-        const strap=new THREE.Mesh(rim,beamMats[rKey]||beamMats.common);
-        strap.position.x=.26*side;strap.rotation.y=Math.PI/2;g.add(strap);
-      }
-    } else if (item.kind === 'med') {
-      const medM = new THREE.MeshStandardMaterial({ color: item.medId === 'energy_drink' ? 0x06b6d4 : 0xf8fafc, roughness: 0.4 });
-      const caseMesh=new THREE.Mesh(packGeo,medM);g.add(caseMesh);
-      const stripe=new THREE.MeshBasicMaterial({color:0xdb4141});
-      for(const angle of [0,Math.PI/2]){
-        const bar=new THREE.Mesh(new ProfileGeometry(.18,.052,.012),stripe);
-        bar.rotation.z=angle;bar.position.z=.163;g.add(bar);
-      }
-    } else if (item.kind === 'armor') {
-      const armM = new THREE.MeshStandardMaterial({ color: item.tier >= 3 ? 0xf97316 : (item.tier === 2 ? 0x3b82f6 : 0x64748b), metalness: 0.55, roughness: 0.35 });
-      g.add(new THREE.Mesh(item.sub === 'helmet' ? new THREE.SphereGeometry(0.28, 10, 8) : new ProfileGeometry(0.50, 0.44, 0.28), armM));
-    } else {
-      g.add(new THREE.Mesh(packGeo, crateMat));
-    }
-    scene.add(g);
-    return g;
+  function spawnLootMesh(item,x,y,z) {
+    const mesh=pickupArt.make(item,x,y,z);
+    scene.add(mesh);return mesh;
   }
 
   function spawnLootItem(item, x, z, yOverride = null, pack=null) {
@@ -548,6 +475,7 @@ export function createBattleRoyaleController({
       const it = lootItems.pop();
       it.mesh?.removeFromParent();
     }
+    pickupArt.clear();
   }
 
   function spawnDeathCrate(x, y, z, weaponId, tier) {

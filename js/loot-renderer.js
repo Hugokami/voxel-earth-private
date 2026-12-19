@@ -2,19 +2,20 @@ import * as T from 'three';
 
 // Static drops share geometry. Only rewrite a batch when membership changes.
 export function lootRenderer(scene){
-  const batches=new Map(),dirty=new Set();
+  const batches=new Map(),dirty=new Set(),tint=new T.Color();
   function register(item){
     item.mesh.updateMatrixWorld(true);
     item.parts=[];
     item.mesh.traverse(node=>{
       if(!node.isMesh)return;
-      const key=node.geometry.id+':'+node.material.id;
+      const color=node.userData.pickupTint;
+      const hasColor=Number.isInteger(color),key=node.geometry.id+':'+node.material.id+':'+hasColor;
       let batch=batches.get(key);
       if(!batch){
-        batch={geometry:node.geometry,material:node.material,items:[],mesh:null};
+        batch={geometry:node.geometry,material:node.material,hasColor,items:[],mesh:null};
         batches.set(key,batch);
       }
-      item.parts.push({batch,matrix:node.matrixWorld,index:-1});
+      item.parts.push({batch,color,matrix:node.matrixWorld,index:-1});
     });
   }
   function show(item,on){
@@ -35,7 +36,7 @@ export function lootRenderer(scene){
   }
   function flush(){
     for(const batch of dirty){
-      const {items,geometry,material}=batch;
+      const {items,geometry,material,hasColor}=batch;
       let mesh=batch.mesh;
       if(!items.length){if(mesh)mesh.visible=false;continue;}
       if(!mesh||mesh.instanceMatrix.count<items.length){
@@ -47,7 +48,15 @@ export function lootRenderer(scene){
         scene.add(mesh);
       }
       mesh.visible=true;mesh.count=items.length;
-      for(let i=0;i<items.length;i++)mesh.setMatrixAt(i,items[i].matrix);
+      for(let i=0;i<items.length;i++){
+        mesh.setMatrixAt(i,items[i].matrix);
+        if(hasColor)mesh.setColorAt(i,tint.setHex(items[i].color));
+      }
+      if(hasColor){
+        mesh.instanceColor.clearUpdateRanges();
+        mesh.instanceColor.addUpdateRange(0,3*items.length);
+        mesh.instanceColor.needsUpdate=true;
+      }
       mesh.instanceMatrix.clearUpdateRanges();
       mesh.instanceMatrix.addUpdateRange(0,16*items.length);
       mesh.instanceMatrix.needsUpdate=true;
