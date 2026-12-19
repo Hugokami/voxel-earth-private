@@ -36,6 +36,18 @@ export function garageVehicleOrbitDistance(frame,fov,aspect,pitch) {
   return distance+.17;
 }
 
+export function tightShowroomBounds(root,out) {
+  const vertex=new THREE.Vector3();
+  out.makeEmpty();root.updateWorldMatrix(true,true);
+  root.traverseVisible(node=>{
+    if(!node.isMesh||!node.geometry?.attributes.position)return;
+    if(!(Array.isArray(node.material)?node.material:[node.material]).some(mat=>mat?.visible&&mat.opacity>0))return;
+    for(let i=0;i<node.geometry.attributes.position.count;i++)
+      out.expandByPoint(node.getVertexPosition(i,vertex).applyMatrix4(node.matrixWorld));
+  });
+  return out;
+}
+
 function reflectionCardTexture(){
   const w=128,h=64,pixels=new Uint8Array(w*h*4);
   const cards=[
@@ -60,11 +72,11 @@ function reflectionCardTexture(){
   return texture;
 }
 
-function buildStudioFloor() {
+function buildStudioFloor(backdrop) {
   const material=new THREE.ShaderMaterial({
     uniforms:{
       subject:{value:new THREE.Vector2()},footprint:{value:new THREE.Vector2(.95,2.2)},grounding:{value:0},
-      stone:{value:new THREE.Color(0x55544e)},shade:{value:new THREE.Color(0x292c2d)}
+      stone:{value:new THREE.Color(0x55544e)},shade:{value:backdrop},backdrop:{value:backdrop}
     },
     vertexShader:`
       varying vec2 sweep;
@@ -76,7 +88,7 @@ function buildStudioFloor() {
       varying vec2 sweep;
       uniform vec2 subject,footprint;
       uniform float grounding;
-      uniform vec3 stone,shade;
+      uniform vec3 stone,shade,backdrop;
       void main(){
         vec2 f=vec2(sweep.x,-sweep.y);
         float pool=1.0-smoothstep(.04,1.0,length((f-vec2(-.7,.6))/vec2(10.8,8.6)));
@@ -86,6 +98,8 @@ function buildStudioFloor() {
         vec3 rgb=mix(shade,stone,pool)*(1.0-grounding*(.28*pad+.49*contact));
         gl_FragColor=vec4(rgb,1.0);
         #include <tonemapping_fragment>
+        // Scene.background is an unlit clear color, so blend after tone mapping but before sRGB output.
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,backdrop,smoothstep(9.0,26.0,length(f)));
         #include <colorspace_fragment>
       }`
   });
@@ -316,7 +330,7 @@ export function createGarageShowroom({
     rim.position.set(-4.4,3.0,3.8);
     garScene.add(key,rim);
 
-    studioFloor=buildStudioFloor();
+    studioFloor=buildStudioFloor(garScene.background);
     garStage=new THREE.Group();
     garScene.add(studioFloor,garStage);
 
@@ -622,13 +636,21 @@ export function createGarageShowroom({
     const model=garStage.children[0];
     if(model===frameModel&&garTab===frameTab&&vehicleFrame)return vehicleFrame;
     frameModel=model;frameTab=garTab;
-    studioBounds.makeEmpty();garStage.updateWorldMatrix(true,true);
-    garStage.traverseVisible(actor=>{
-      const geometry=actor.geometry;if(!actor.isMesh||!geometry)return;
-      if(!geometry.boundingBox)geometry.computeBoundingBox();
-      if(geometry.boundingBox&&!geometry.boundingBox.isEmpty())
-        studioBounds.union(studioMeshBounds.copy(geometry.boundingBox).applyMatrix4(actor.matrixWorld));
-    });
+    const offer=garTab==='car'&&garageCars[garIdx];
+    const base=offer&&(vehicleCatalog[offer.id]?.base??offer.id);
+    // One precise fit per loaded P1 selection. Its rotated accessory AABBs inflate
+    // the old camera box but do not represent rendered vertices, even in Gold.
+    if(base==='mclaren'&&carPreviewModel&&model===carPreviewModel)
+      tightShowroomBounds(garStage,studioBounds);
+    else {
+      studioBounds.makeEmpty();garStage.updateWorldMatrix(true,true);
+      garStage.traverseVisible(actor=>{
+        const geometry=actor.geometry;if(!actor.isMesh||!geometry)return;
+        if(!geometry.boundingBox)geometry.computeBoundingBox();
+        if(geometry.boundingBox&&!geometry.boundingBox.isEmpty())
+          studioBounds.union(studioMeshBounds.copy(geometry.boundingBox).applyMatrix4(actor.matrixWorld));
+      });
+    }
     if(studioBounds.isEmpty())studioBounds.set(new THREE.Vector3(-.95,0,-2.2),new THREE.Vector3(.95,1.2,2.2));
     vehicleFrame=garageVehicleFrame(studioBounds,garTab);
     const {subject,footprint,grounding}=studioFloor.material.uniforms;
