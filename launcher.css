@@ -388,7 +388,16 @@ body.mode-race #race-countdown{font:italic 800 clamp(48px,12vh,104px) BarlowRace
 #garage-modal #gar-shop :focus-visible{outline:2px solid #fff3cd;outline-offset:2px}
 #garage-modal:not(.challenge-picker) .gar-hud:has(#gar-shop:not(:empty)){scroll-padding-block-end:56px}
 @media (max-width:620px) and (orientation:portrait){
-  #garage-modal:not(.challenge-picker) .gar-body{grid-template-rows:clamp(88px,14dvh,120px) minmax(0,1fr)}
+  #garage-modal:not(.challenge-picker) .gar-top{display:grid;flex:none;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title close" "tabs tabs";gap:4px 8px;padding:max(5px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
+  #garage-modal:not(.challenge-picker) .gar-top>div:first-child{grid-area:title;min-width:0;overflow-wrap:anywhere}
+  #garage-modal:not(.challenge-picker) #gar-close{grid-area:close;min-width:56px;min-height:44px}
+  #garage-modal:not(.challenge-picker) .gar-tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0;gap:4px}
+  #garage-modal:not(.challenge-picker) .gar-tab{min-width:0;min-height:44px;padding:4px 2px;white-space:normal;overflow-wrap:anywhere}
+  #garage-modal:not(.challenge-picker) .gar-body{grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(88px,14dvh,120px) minmax(0,1fr)}
+  #garage-modal:not(.challenge-picker) :is(.gar-stage,.gar-hud,.gar-list,.gar-card>div,.gar-card>div>div:not(.gar-rank),.gar-hud>div:first-child>div:first-child){min-width:0}
+  #garage-modal:not(.challenge-picker) :is(.gar-card,#gar-title,#gar-loader-pct){overflow-wrap:anywhere}
+  #garage-modal:not(.challenge-picker) .gar-card{min-height:44px}
+  #garage-modal:not(.challenge-picker) .gar-load-track{max-width:90%}
   #garage-modal:not(.challenge-picker) .gar-canvas-wrap{min-height:clamp(125px,24dvh,190px)}
   #garage-modal:not(.challenge-picker) .gar-hud{justify-content:flex-start}
 }

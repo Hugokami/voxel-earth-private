@@ -34,3 +34,14 @@ test('generated shop art is decorative, with color fallbacks and the independent
   const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   assert.match(html,/<canvas id="garage-canvas"><\/canvas>/);
 });
+
+test('compact Garage reflows the entire header while retaining the tab and Close touch sizes',()=>{
+  const scope=css.indexOf('@media (max-width:620px) and (orientation:portrait)');
+  const portrait=css.slice(scope,css.indexOf('\n}',scope));
+  assert.match(portrait,/\.gar-top\{[^}]*grid-template-areas:"title close" "tabs tabs"/);
+  assert.match(portrait,/#gar-close\{grid-area:close;min-width:56px;min-height:44px/);
+  assert.match(portrait,/\.gar-tabs\{grid-area:tabs;display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(portrait,/\.gar-tab\{min-width:0;min-height:44px;[^}]*white-space:normal;overflow-wrap:anywhere/);
+  assert.match(portrait,/\.gar-body\{grid-template-columns:minmax\(0,1fr\)/);
+  assert.doesNotMatch(portrait,/overflow-x:\s*hidden|display:\s*none/);
+});
