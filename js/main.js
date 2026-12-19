@@ -152,6 +152,11 @@ const placedTNTs = new Set();
 const loadedChunks = new Map(); // "cx,cz" -> { cx, cz, data: Uint8Array, mesh, lampMesh }
 const pistonFacings = new Map();
 const importedChunks = new Map(); // "cx,cz" -> { height, data: Uint8Array }
+let activeCreativeApron=null,creativeOpenTerrain=false;
+import {createCreativeApron,creativeApronContains,creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './creative-expanded-terrain.js';
+function creativePackedSupport(x,z){
+  return creativeApronContains(activeCreativeApron,x,z)||importedChunks.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK));
+}
 
 const PACK_DEFS = {
   midtown: { url: 'assets/midtown.bin.gz', x0: 1024, x1: 1600, z0: 1024, z1: 1600, promise: null },
@@ -207,6 +212,10 @@ async function loadImportedPack(url) {
         }else await fitCircuit(decoded,activeCustomMap.circuit,THREE,()=>new Promise(done=>setTimeout(done,0)));
       }
     }
+    if(activeCustomMap?.packUrl===url&&activeCustomMap.creativeApron){
+      activeCreativeApron=createCreativeApron(activeCustomMap,decoded);
+      postAllWorkers({type:'creativeApron',apron:activeCreativeApron});
+    }
     for (const [key, chunk] of decoded) importedChunks.set(key, chunk);
     for (const key of decoded.keys()) {
       pendingMeshUploads.delete(key);
@@ -222,10 +231,15 @@ async function loadImportedPack(url) {
     return false;
   }
 }
-async function activateCustomWorldPack(mapCfg) {
+async function activateCustomWorldPack(mapCfg,{creativeMetropolis=null}={}) {
   roomDetails.reset();
+  const openTerrain=(!mapCfg&&!sandboxSession&&typeof creativeMetropolis?.terrain==='function'&&typeof creativeMetropolis?.block==='function');
+  if(openTerrain){getTerrainInfo=creativeMetropolis.terrain;computeBlockWithInfo=creativeMetropolis.block;}
+  else if(creativeOpenTerrain){getTerrainInfo=creativeTerrain;computeBlockWithInfo=creativeBlock;}
+  creativeOpenTerrain=openTerrain;
   if (!mapCfg) {
     activeCustomMap = null;
+    activeCreativeApron=null;
     importedChunks.clear();
     for (const key of [...loadedChunks.keys()]) disposeChunk(key);
     pendingMeshUploads.clear();
@@ -240,11 +254,13 @@ async function activateCustomWorldPack(mapCfg) {
       activeCustomMap.circuit?.id===mapCfg.circuit?.id && activeCustomMap.raceBed===mapCfg.raceBed &&
       activeCustomMap.brEntrywaysRevision===mapCfg.brEntrywaysRevision &&
       activeCustomMap.circuit?.mechanicsRevision===mapCfg.circuit?.mechanicsRevision &&
-      activeCustomMap.eastDistrict===mapCfg.eastDistrict && activeCustomMap.brFacade===mapCfg.brFacade && importedChunks.size > 0) {
-    await wuwaMinimap?.bakeFromImported(importedChunks, mapCfg);
+      activeCustomMap.eastDistrict===mapCfg.eastDistrict && activeCustomMap.brFacade===mapCfg.brFacade &&
+      activeCustomMap.creativeApron?.revision===mapCfg.creativeApron?.revision && importedChunks.size > 0) {
+    await wuwaMinimap?.bakeFromImported(importedChunks, mapCfg,activeCreativeApron);
     return true;
   }
   activeCustomMap = mapCfg;
+  activeCreativeApron=null;
   importedChunks.clear();
   for (const key of [...loadedChunks.keys()]) disposeChunk(key);
   pendingMeshUploads.clear();
@@ -258,7 +274,7 @@ async function activateCustomWorldPack(mapCfg) {
   });
   const ok = await loadImportedPack(mapCfg.packUrl);
   if (!ok) throw Error(`Failed to load world pack: ${mapCfg.packUrl}`);
-  await wuwaMinimap?.bakeFromImported(importedChunks, mapCfg);
+  await wuwaMinimap?.bakeFromImported(importedChunks, mapCfg,activeCreativeApron);
   lastCenterCX = Infinity;
   return true;
 }
@@ -310,6 +326,8 @@ function baseBlock(x,y,z,cx,cz,terrain){
     return imp.data[lx + lz * CHUNK + y * 256] ?? B.AIR;
   }
   if (activeCustomMap) {
+    const apron=activeCreativeApron&&creativeApronColumn(activeCreativeApron,x,z);
+    if(apron)return creativeApronVoxel(apron,y);
     const by = activeCustomMap.borderY ?? 18, bb = activeCustomMap.borderBlock ?? B.GRASS, wy = activeCustomMap.waterY ?? 20;
     return y < by - 1 ? B.STONE : (y === by - 1 ? bb : (wy > by && y <= wy ? B.WATER : B.AIR));
   }
@@ -336,6 +354,8 @@ function getFloorUnder(x, z, refY) {
     return WATER_Y;
   }
   const imported = importedChunks.get(cx + ',' + cz);
+  const apron=activeCreativeApron&&creativeApronColumn(activeCreativeApron,xi,zi);
+  if(apron&&!modifiedBlocks.size&&refY>=0)return Math.min(apron.height,Math.floor(refY)+3);
   const terrain = (imported || activeCustomMap) ? null : getTerrainInfo(xi, zi);
   const height = modifiedBlocks.size ? H : imported?.height ?? (activeCustomMap ? Math.max((activeCustomMap.maxY || 80) + 8, 32) : (terrain.inCity ? CITY_HEIGHT : GENERATED_HEIGHT));
   const startY = Math.min(height - 1, Math.floor(refY) + 2);
@@ -772,7 +792,7 @@ function requestChunkBuild(cx, cz, lodFar, lodCoarse = false) {
   const imported = (resident?.data ?? importedChunks.get(key)?.data)?.slice();
   const worker = chunkWorkers.reduce((a, b) => b.pending.size < a.pending.size ? b : a);
   worker.pending.add(key);
-  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
+  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
     imported ? [imported.buffer] : []);
 }
 
@@ -908,7 +928,7 @@ function applyBuiltChunk(cx, cz, local, g, lodFar = false, lodCoarse = false) {
     scene.add(paneMesh);
   }
   loadedChunks.set(key, { cx, cz, data: local, mesh, lampMesh, paneMesh, lodFar, lodCoarse });
-  if(!activeCustomMap||!importedChunks.has(key)||modifiedBlocks.size)roomDetails.changed(cx,cz);
+  if(!activeCustomMap||(!importedChunks.has(key)&&!creativeApronContains(activeCreativeApron,cx*CHUNK,cz*CHUNK))||modifiedBlocks.size)roomDetails.changed(cx,cz);
   stalePackChunks.delete(key);
 }
 
@@ -922,7 +942,7 @@ function buildChunkNow(cx, cz, lodFar = false, lodCoarse = false) {
     if (!info) { info = getTerrainInfo(x, z); columns.set(ck, info); }
     return info;
   }
-  const imp = importedChunks.get(key);
+  const imp = importedChunks.get(key)??generateCreativeApronChunk(activeCreativeApron,cx,cz);
   let genH = GENERATED_HEIGHT;
   if (!imp && activeCustomMap) {
     genH = Math.max((activeCustomMap.borderY ?? 18) + 4, (activeCustomMap.waterY ?? 20) + 2, 24);
@@ -984,11 +1004,16 @@ function buildChunkNow(cx, cz, lodFar = false, lodCoarse = false) {
     for (const [index, id] of lowerEdits) local[index] = id;
   }
 
+  const apronNeighbors=new Map();
   function getNeighbor(wx, y, wz) {
     const ncx = Math.floor(wx / CHUNK), ncz = Math.floor(wz / CHUNK);
     const nch = loadedChunks.get(`${ncx},${ncz}`)??importedChunks.get(`${ncx},${ncz}`);
     if (nch && nch.data) return nch.data[(wx - ncx * CHUNK) + (wz - ncz * CHUNK) * CHUNK + y * 256] ?? B.AIR;
-    return B.AIR;
+    if(!activeCreativeApron)return B.AIR;
+    const columnKey=wx+','+wz;
+    if(!apronNeighbors.has(columnKey))apronNeighbors.set(columnKey,creativeApronColumn(activeCreativeApron,wx,wz));
+    const apron=apronNeighbors.get(columnKey);
+    return apron?creativeApronVoxel(apron,y):B.AIR;
   }
   const g = buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar, lodCoarse, pistonFacings,activeCustomMap?.id,contourBorder(cx,cz,readContour),brFacadeDetail());
   applyBuiltChunk(cx, cz, local, g, lodFar, lodCoarse);

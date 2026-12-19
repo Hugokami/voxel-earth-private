@@ -5,16 +5,22 @@ import {
 import { buildChunkGeometry } from './mesher.js';
 import {ruralTerrain,ruralBlock,configureRural,selectRealm} from './rural-world.js';
 import {terrainFor} from './world-presets.js';
+import {creativeApronColumn,creativeApronVoxel,generateCreativeApronChunk} from './creative-expanded-terrain.js';
 
 
 const facings = new Map();
 const editsByChunk = new Map();
-let customMapBorder = null;
+let customMapBorder = null,creativeApron=null;
 
 self.onmessage = (e) => {
   const msg = e.data;
   if (msg.type === 'customMap') {
     customMapBorder = msg.active ? { borderY: msg.borderY ?? 18, borderBlock: msg.borderBlock ?? B.GRASS, waterY: msg.waterY ?? 20 } : null;
+    creativeApron=null;
+    return;
+  }
+  if(msg.type==='creativeApron'){
+    if(customMapBorder)creativeApron=msg.apron;
     return;
   }
   if (msg.type === 'facings') {
@@ -66,7 +72,7 @@ self.onmessage = (e) => {
       return info;
     }
 
-    const imp = msg.imported;
+    const imp = msg.imported??generateCreativeApronChunk(creativeApron,cx,cz)?.data;
     let genH = GENERATED_HEIGHT;
     if (!imp && customMapBorder) {
       genH = Math.max(customMapBorder.borderY + 4, (customMapBorder.waterY || 0) + 2, 24);
@@ -138,6 +144,13 @@ self.onmessage = (e) => {
     function edge(x,y,z){
       const index=x-x0+1+18*(z-z0+1);
       if(edges[index])return edges[index][y]??B.AIR;
+      const apron=creativeApron&&creativeApronColumn(creativeApron,x,z);
+      if(apron){
+        const col=new Uint8Array(Math.max(apron.height,apron.waterY+1));
+        for(let k=0;k<col.length;k++)col[k]=creativeApronVoxel(apron,k);
+        edges[index]=col;
+        return col[y]??B.AIR;
+      }
       if(customMapBorder||imp)return B.AIR;
       const info=columnAt(x,z),height=info.inCity?CITY_HEIGHT:GENERATED_HEIGHT;
       const col=new Uint8Array(height);

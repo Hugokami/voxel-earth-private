@@ -2,6 +2,7 @@ import {districts} from './island-events.js';
 import { MAP_HALF, WATER_Y } from './world.js';
 import { RARE_SPAWNS } from './br-vehicles.js';
 import {brRingGuide,syncBrRingGuide} from './br-ring-guide.js';
+import {creativeApronColumn} from './creative-expanded-terrain.js';
 
 export const ISLAND_POIS = [
   { name: 'DOWNTOWN CITY', x: 24, z: 24, c: '#38bdf8' },
@@ -102,7 +103,7 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
     if (fullModal?.classList.contains('open')) renderFullMap();
   }
 
-  async function bakeFromImported(importedChunks, mapCfg) {
+  async function bakeFromImported(importedChunks,mapCfg,apron=null) {
     if (!mapCfg || !importedChunks?.size) return;
     activeHalf = Math.max(256, mapCfg.halfX || MAP_HALF, mapCfg.halfZ || MAP_HALF, mapCfg.eastDistrict?.maxX??0);
     activePois = Array.isArray(mapCfg.pois) && mapCfg.pois.length ? mapCfg.pois : ISLAND_POIS;
@@ -137,7 +138,10 @@ export function createWuWaMinimap({ getTerrainInfo, getBr, getRacing, vehicles, 
             }
           }
         } else if(!mapCfg.eastDistrict){
-          r = 64; g = 118; b = 62;
+          const edge=apron&&creativeApronColumn(apron,wx,wz);
+          if(edge?.waterY>0&&edge.height<=edge.waterY){r=24;g=74;b=112;}
+          else if(edge){[r,g,b]=BLOCK_RGB[edge.top]||[64,118,62];}
+          else{r=64;g=118;b=62;}
         }
         const off = (py * bakeSize + px) * 4;
         pxData[off] = r; pxData[off + 1] = g; pxData[off + 2] = b; pxData[off + 3] = 255;
