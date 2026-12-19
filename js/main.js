@@ -1702,29 +1702,12 @@ import {contourBorder} from './landscape-mesh.js';
 import {performer} from './performer.js';
 import {buildCyberViewHand} from './cyber-robot.js';
 import {buildCreativeViewGlove} from './creative-view-gloves.js';
+import {createWearableJetpack} from './jetpack-art.js';
 function buildTacticalOperator(){
   const rig=performer(0,true),{torso}=rig;
   const heldBlock=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),new THREE.MeshStandardMaterial());
   heldBlock.visible=false;rig.elbowR.add(heldBlock);
-  const cyl=(r,t,h,n,m,x,y,z)=>{
-    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,t,h,n),m);
-    mesh.position.set(x,y,z);return mesh;
-  };
-  const jetpack = new THREE.Group();
-  const jpMetal = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.78, roughness: 0.24 });
-  const jpTrim = new THREE.MeshStandardMaterial({ color: 0xe5a93c, metalness: 0.55, roughness: 0.35 });
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0x5bc0eb, transparent: true, opacity: 0.92 });
-  const jetFlames = [];
-  for (const sx of [-0.13, 0.13]) {
-    const can = cyl(0.075, 0.085, 0.44, 12, jpMetal, sx, 0.02, 0.20);
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.40, 8), flameMat);
-    fl.rotation.x = Math.PI; fl.position.set(sx, -0.36, 0.20); fl.visible = false;
-    jetpack.add(can, fl);
-    jetFlames.push(fl);
-  }
-  jetpack.position.set(0,.24,.085);
-  jetpack.add(cyl(.135,.135,.09,12,jpTrim,0,.04,.16));
-  jetpack.visible = false;
+  const {jetpack,jetFlames}=createWearableJetpack();
   torso.add(jetpack);
 
   return {...rig,heldBlock,jetpack,jetFlames};

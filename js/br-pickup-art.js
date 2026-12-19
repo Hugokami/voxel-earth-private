@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildDetailedWeaponMesh,BR_WEAPONS,RARITIES} from './gunplay-models.js';
+import {createJetpackPickupGeometry} from './jetpack-art.js';
 
 const pale=0xe6e8dd,dark=0x27333a,steel=0x546a75,linen=0xb4aaa0;
 const red=0x9f3a32,lightRed=0xd65b4b;
@@ -73,15 +74,6 @@ const bodyRecipes={
     p('cylinder',0,.224,0,.240,.067,.240,0xb7a07b);
     p('box',0,.267,0,.177,.036,.198,steel);
     p('box',0,.166,.131,.164,.054,.024,0xe1b060);
-  },
-  jetpack(p){
-    p('bevel',0,.232,-.027,.315,.425,.253,steel);
-    for(const x of [-.174,.174]){
-      p('bevel',x,.235,.057,.188,.445,.221,0xc5c4b4);
-      p('box',x,.098,.154,.143,.083,.075,0x636d70);
-      p('box',x,.344,.160,.105,.075,.021,0x468892);
-    }
-    p('bevel',0,.318,.131,.171,.124,.124,0xb28a50);
   },
   deathbox(p){
     p('bevel',0,.184,0,.888,.357,.568,0x4e5d55);
@@ -161,6 +153,10 @@ export function makeBrPickupArt(){
   };
   function bodyFor(kind){
     if(bodies.has(kind))return bodies.get(kind);
+    if(kind==='jetpack'){
+      const geo=createJetpackPickupGeometry();
+      resources.add(geo);bodies.set(kind,geo);return geo;
+    }
     const pieces=[],transform=new T.Matrix4(),c=new T.Color();
     bodyRecipes[kind]((shape,x,y,z,w,h,d,hex)=>{
       // Normalize indexing before merge; all bodies have a single material.
