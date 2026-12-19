@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import * as rules from './js/arena-rules.js';
-import {createCarArenaMap,carArenaCanDrive} from './js/car-arena-map.js';
+import {createCarArenaMap,carArenaCanDrive,carArenaOuterPose,CAR_ARENA_OUTER_LENGTH} from './js/car-arena-map.js';
 import {createCarArenaController,arenaDriveSpec,arenaMotion} from './js/car-arena-mode.js';
 
 const map=createCarArenaMap();
@@ -317,4 +317,44 @@ test('advanced loadout includes readable mixed rivals, live charge UI, and clear
   assert.equal(ctrl.start(car,'scatter'),true);
   assert.equal(ctrl.match.effects.length,0);
   assert.equal(ctrl.player.kit,'scatter');
+});
+
+test('road movement through both Momentum gates briefly boosts driving without changing combat',()=>{
+  const {scene,ctrl,car,updates}=fixture({...map,aiNodes:[]});
+  assert.equal(ctrl.start(car,'scatter'),true);
+  rules.stepArena(ctrl.match,2);
+  for(const a of ctrl.rivals)Object.assign(a,{active:false,health:0,respawn:90});
+  const gate=scene.getObjectByName('Arena Momentum gates');
+  assert.ok(gate?.isInstancedMesh&&gate.count===18);
+  assert.equal(gate.material.toneMapped,false);
+  const east=50+Math.PI*10+15,west=east+CAR_ARENA_OUTER_LENGTH/2;
+  const start=carArenaOuterPose(east-3);
+  placePlayer(ctrl,car,start.x,start.z,start.yaw);
+  ctrl.tick(.04);
+  const readScale=()=>ctrl.momentumScale;
+  const before=ctrl.player;
+  assert.equal(readScale(),1);
+  let armed=false,boosted=false;
+  for(let d=east-1.8;d<west+3;d+=1.2){
+    const q=carArenaOuterPose(d);
+    car.yaw=q.yaw;
+    assert.equal(ctrl.movePlayer(q.x-ctrl.player.x,q.z-ctrl.player.z),true,'actual authored curve and freight lane');
+    ctrl.tick(.05);
+    const cue=updates.at(-1).momentumText;
+    if(cue==='Next: West gate'){armed=true;assert.equal(readScale(),1);}
+    if(cue==='Momentum'){boosted=true;assert.ok(readScale()>1&&readScale()<=1.1);}
+  }
+  assert.ok(armed&&boosted,'both physical gates reward a real driving route');
+  assert.equal(before.health,100);
+  assert.equal(before.score,0);
+  assert.equal(before.powerCooldown,0);
+  assert.equal(ctrl.match.effects.length,0);
+  assert.equal(readScale()>1,true);
+  const remaining=readScale();ctrl.setPaused(true);step(ctrl,.8);
+  assert.equal(readScale(),1);
+  ctrl.setPaused(false);assert.equal(readScale(),remaining);
+  step(ctrl,1);assert.equal(readScale(),1);
+  ctrl.start(car,'pulse');assert.equal(readScale(),1);
+  assert.equal(updates.at(-1).momentumText??null,null);
+  ctrl.stop();assert.equal(scene.getObjectByName('Arena Momentum gates'),undefined);
 });

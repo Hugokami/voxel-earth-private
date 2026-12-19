@@ -336,3 +336,19 @@ test('expanded stock choices select native radio values, display charge state, a
   ui.showHud();
   assert.equal(e['action-name'].textContent,'Scatter Burst');
 });
+
+test('Momentum directions yield to combat warnings, hit feedback and spawn shield',()=>{
+  const {ui,elements:e}=setup();
+  ui.openPicker({cars:[{name:'Roadster'}],activeCar:0});
+  ui.showHud();
+  ui.update({momentumText:'Next: West gate',hp:96,actionReady:true});
+  assert.equal(e.status.textContent,'Next: West gate');
+  ui.update({momentumText:'Momentum',threatWarning:true,hp:96});
+  assert.equal(e.status.textContent,'');
+  assert.equal(e.warning.textContent,'Rival preparing to fire');
+  ui.update({momentumText:'Momentum',hp:88,feedback:{kind:'incoming',direction:'rear',amount:8}});
+  assert.equal(e.status.textContent,'');
+  assert.match(e.feedback.textContent,/behind/);
+  ui.update({momentumText:'Momentum',hp:100,shielded:true});
+  assert.equal(e.status.textContent,'Spawn shield');
+});

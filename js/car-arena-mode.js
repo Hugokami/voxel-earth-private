@@ -5,6 +5,8 @@ import { createArenaPickupArt } from './car-arena-pickup-art.js';
 import { arenaForwardCue, createArenaClarity } from './car-arena-clarity.js';
 
 import {ARENA_SELECTABLE_KITS,ARENA_KIT_PRESENTATION,arenaKitSelectable} from './arena-loadouts.js';
+import {createArenaMomentumGates} from './car-arena-momentum.js';
+import {createArenaMomentumArt} from './car-arena-momentum-art.js';
 
 const CORE_RIVAL_KITS=['pulse','foam'];
 const WIDTH=1.65, PLAYER_REPLY_WINDOW=.65;
@@ -96,6 +98,7 @@ export function createCarArenaController({
   let match=null,car=null,drivers=[],fx=null,clarity=null,paused=false,completed=false,tune=null,playerRevision=-1,group=null;
   let feedback=null,feedbackLeft=0,pads=null,padArt=null,pickupBits=0,padNotice=null,playerReply=0;
   const fireInputs=new Set();
+  let momentum=null,momentumArt=null,momentumCue=null;
   const nav=new Map(map.aiNodes.map(n=>[n.id,n]));
   const nodes=[...nav.values()];
   const me=()=>match?.actors.find(actor=>actor.id==='player');
@@ -119,7 +122,7 @@ export function createCarArenaController({
     clarity?.show(cue,threats);
     const actionText=actionReady?'Ready':p.shield>0?'Shielded':charging?'Charging shot':p.powerCooldown>0?Math.ceil(p.powerCooldown)+'s cooldown':'Charging';
     onUpdate({hp:p.health,maxHp:p.maxHealth,points:p.score,leaderPoints,secondsLeft:Math.max(0,match.duration-match.elapsed),
-      actionReady,actionText,charging,cooldownSeconds:p.powerCooldown,respawnSeconds:p.respawn,shielded:p.shield>0,guardSeconds:p.guard??0,chargePrimed:p.chargePrimed,feedback,threatWarning:threats.length>0});
+      actionReady,actionText,charging,cooldownSeconds:p.powerCooldown,respawnSeconds:p.respawn,shielded:p.shield>0,guardSeconds:p.guard??0,chargePrimed:p.chargePrimed,feedback,momentumText:actionable?momentumCue?.text:null,threatWarning:threats.length>0});
   }
   function syncCar(force=false){
     const p=me();
@@ -159,11 +162,13 @@ export function createCarArenaController({
     clarity=createArenaClarity(group,map.driveY);
     pads=createArenaPickups();pickupBits=availablePads();
     padArt=createArenaPickupArt({pads,driveY:map.driveY});group.add(padArt.group);
+    momentum=createArenaMomentumGates();momentumArt=createArenaMomentumArt(group,map.driveY);
     syncCar(true);refresh();
     return true;
   }
   function stop(){
-    fx?.dispose();padArt?.dispose();clarity?.dispose();
+    fx?.dispose();padArt?.dispose();clarity?.dispose();momentumArt?.dispose();momentum?.reset();
+    momentum=momentumArt=momentumCue=null;
     if(group){
       group.removeFromParent();
       for(const d of drivers)releaseRival(d.mesh);
@@ -275,7 +280,7 @@ export function createCarArenaController({
       a.yaw+=clamp(bend,-2.5*dt,2.5*dt);
       const avoidance=d.evade!==null?.85:1;
       const pace=(engage?Math.min(9,gap*.68):17.3+d.idx*.59)*
-        (1-Math.min(.69,Math.abs(bend)*.48))*(a.slow>0?.72:1)*avoidance;
+        (1-Math.min(.69,Math.abs(bend)*.48))*(a.slow>0?.72:1)*avoidance*(momentum?.boostScale(a.id)??1);
       d.speed+=(pace-d.speed)*(1-Math.exp(-4.6*dt));
       const stride=d.speed*dt;
       if(move(a,-Math.sin(a.yaw)*stride,-Math.cos(a.yaw)*stride).blocked){
@@ -314,7 +319,12 @@ export function createCarArenaController({
       tickRival(d,dt);
     }
     processEvents();
-    if(match.phase==='active')tickPickups(dt);
+    if(match.phase==='active'){
+      tickPickups(dt);
+      momentum.step(match.actors,dt);
+      momentumCue=momentum.cue('player',{reducedMotion:true});
+      momentumArt.sync(momentumCue?.gateId??null);
+    }
     fx.syncFlights(match.effects,map.driveY);
     fx.tick(dt);
     refresh();finishIfNeeded();
@@ -334,6 +344,7 @@ export function createCarArenaController({
     get active(){return !!match;},get paused(){return paused;},get ended(){return match?.phase==='finished';},
     get locked(){return locked();},get match(){return match;},get map(){return map;},get player(){return me();},
     get rivals(){return drivers.map(d=>d.actor);},get pickups(){return pads;},get driveSpec(){return tune;},
-    get gripLimit(){return me()?.slow>0 ? .73 : 1;}
+    get gripLimit(){return me()?.slow>0 ? .73 : 1;},
+    get momentumScale(){return locked()?1:momentum?.boostScale('player')??1;}
   };
 }

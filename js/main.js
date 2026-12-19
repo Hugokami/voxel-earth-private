@@ -4353,6 +4353,7 @@ function updateCar(dt) {
   const backingOut=phaseDrive&&phantomPhase.state.mode==='returning';
   if(backingOut)c.speed=c.steer=0;
   const cs=(race?racingCtrl.driveSpec:arena?carArena.driveSpec:null)||c.spec||CAR_FLEET[0];
+  const arenaMomentum=arena?carArena.momentumScale:1;
   const power=race?racingCtrl.signaturePower:null;
   const brMap=brMatch?.active?activeCustomMap:null;
   const brSupport=brMap?(x,z,y)=>brCarSupport(brMap,x,z,y,brPackedFloor):null;
@@ -4385,12 +4386,13 @@ function updateCar(dt) {
     const braking=race&&accel*c.speed<0;
     const throttle=race&&handbrake&&!raceSlide?Math.min(accel,0):accel;
     const burst=power&&accel>0&&!handbrake?(power.accel??0)+((c.roadPitch??0)<-.015?(power.downhill??0):0):0;
-    c.speed+=((boosting?cs.nitroBoost:throttle*cs.accel*(braking?2.3*(power?.brake??1):1))+burst)*dt;
+    const forwardMomentum=throttle>0&&c.speed>=0&&!handbrake?arenaMomentum:1;
+    c.speed+=((boosting?cs.nitroBoost:throttle*cs.accel*forwardMomentum*(braking?2.3*(power?.brake??1):1))+burst)*dt;
     const drag=race?raceCoastDrag(handbrake,raceSlide,boosting)*(raceSlide?(power?.slideDrag??1):Math.abs(accel)<.15?(power?.coast??1):1):boosting?.72:handbrake?1.55:.95;
     c.speed*=Math.exp(-drag*dt);
   }
   if(stop && Math.abs(c.speed)<.25)c.speed=0;
-  c.speed=Math.max(arena?-9:-16,Math.min(cs.topSpeed*(arena?carArena.gripLimit:racingCtrl?.speedLimit||1),c.speed));
+  c.speed=Math.max(arena?-9:-16,Math.min(cs.topSpeed*(arena?carArena.gripLimit*arenaMomentum:racingCtrl?.speedLimit||1),c.speed));
   c.travelYaw ??= c.yaw;
 
   c.steer += (Math.max(-1,Math.min(1,steerIn)) * (0.49-0.13*Math.min(1,Math.abs(c.speed)/40)) - c.steer) * (1 - Math.exp(-12 * dt));

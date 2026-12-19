@@ -165,7 +165,7 @@ export function createCarArenaUi({
       phase('hud');
       text(actionName,KITS[kit]);
     },
-    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,charging,cooldownSeconds,guardSeconds,chargePrimed,feedback,threatWarning}){
+    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,charging,cooldownSeconds,guardSeconds,chargePrimed,feedback,momentumText,threatWarning}){
       const max=Math.max(1,nonnegative(maxHp,100));
       const health=Math.min(max,nonnegative(hp));
       const time=nonnegative(secondsLeft);
@@ -177,7 +177,8 @@ export function createCarArenaUi({
       if(meter.value!==health)meter.value=health;
       text(score,nonnegative(points));text(timer,clockText(time));attr(timer,'data-low',time<=10);
       visible(leaderPanel,lead);if(lead)text(leader,leaderPoints);
-      text(status,respawning?'Respawning':shielded?'Spawn shield':'');
+      const momentum=!feedback&&!threatWarning&&!hud.hidden&&typeof momentumText==='string'?momentumText:'';
+      text(status,respawning?'Respawning':shielded?'Spawn shield':momentum);
       ready=Boolean(actionReady)&&!respawning&&!shielded&&!charging;
       attr(action,'aria-disabled',!ready);
       const cooldown=Number.isFinite(cooldownSeconds)&&cooldownSeconds>0?Math.ceil(cooldownSeconds*10)/10:0;
