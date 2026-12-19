@@ -138,3 +138,17 @@ test('BR-only integration exposes labelled actions and supports both browser and
   assert.match(controller,/phase = 'ended';\s*backpack\.reset\(\);/);
   assert.match(controller,/phase = 'idle';\s*backpack\.reset\(\);/);
 });
+
+test('Bag is a dedicated BR input, outside the weapon shelf, with a mirrored movement-side rail',()=>{
+  const page=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('./tactical-ui.css',import.meta.url),'utf8');
+  const hud=page.slice(page.indexOf('<div id="br-hud">'),page.indexOf('<div id="race-hud">'));
+  const start=hud.indexOf('<button type="button" id="br-pack-toggle"');
+  assert.ok(start>0&&start<hud.indexOf('<section id="br-pack-panel"')&&start<hud.indexOf('<div class="br-bottom">'));
+  assert.equal((page.match(/id="br-pack-toggle"/g)||[]).length,1);
+  assert.match(css,/#br-hud>#br-pack-toggle\{[^}]*pointer-events:auto/);
+  assert.match(css,/body\.mode-br\.pref-left #br-hud>#br-pack-toggle\{left:auto;right:var\(--hud-right/);
+  assert.match(css,/@media\(pointer:coarse\) and \(orientation:landscape\)\{\s*body\.mode-br #br-hud>#br-pack-toggle\{bottom:calc\(var\(--br-touch-floor/);
+  assert.match(css,/body\.mode-br\.pref-left #br-hud\{--br-pack-left:var\(--br-pack-actions\);--br-pack-right:var\(--br-pack-movement\)\}/);
+  assert.match(css,/max-height:min\(540px,max\(0px,calc\(100dvh - var\(--br-pack-top\) - var\(--br-pack-clear-bottom\)\)\)\)/);
+});
