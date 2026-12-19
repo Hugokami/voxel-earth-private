@@ -342,7 +342,9 @@ export function createCreativeSandboxController({
   function setDockOpen(open) {
     dockOpen = Boolean(open);
     document.getElementById('sandbox-dock')?.classList.toggle('open', dockOpen);
-    document.getElementById('sandbox-toggle-btn').setAttribute('aria-expanded',String(dockOpen));
+    for (const id of ['sandbox-toggle-btn','sb-loadout']) {
+      document.getElementById(id).setAttribute('aria-expanded',String(dockOpen));
+    }
     if (dockOpen && document.pointerLockElement) document.exitPointerLock();
     if (dockOpen) releaseControls?.();
   }
@@ -515,7 +517,11 @@ export function createCreativeSandboxController({
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       activeTab = btn.dataset.sbtab;
-      dockEl.querySelectorAll('[data-sbtab]').forEach(t => t.classList.toggle('active', t === btn));
+      dockEl.querySelectorAll('[data-sbtab]').forEach(t => {
+        const selected = t === btn;
+        t.classList.toggle('active',selected);
+        t.setAttribute('aria-pressed',String(selected));
+      });
       renderDock();
     });
   });
