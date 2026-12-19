@@ -137,6 +137,59 @@ body.mode-creative #sb-loadout {
 body.mode-creative #sb-loadout .creative-gear-copy {flex: 1}
 body.mode-creative #sb-loadout b {color: var(--creative-ice); font: 700 18px/1 Arial,sans-serif}
 
+/* The pack is distinct from free Flight. On phones its hold action uses the
+   mutually exclusive descent slot; the existing Jump and Fire don't move. */
+body.mode-creative #sb-jetpack-toggle {
+  position: absolute;
+  top: calc(var(--creative-top) + 51px);
+  left: var(--creative-left);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 125px;
+  padding: 4px 8px;
+  border: 1px solid var(--creative-line);
+  border-radius: 9px;
+  background: var(--creative-field);
+  color: var(--creative-ink);
+  text-align: start;
+  text-shadow: var(--creative-shadow);
+}
+body.mode-creative #sb-jetpack-toggle[hidden] {display: none}
+body.mode-creative #sb-jetpack-toggle[aria-pressed=true] {border-color: #c0e8cc84}
+body.mode-creative #sb-jetpack-toggle svg {width: 19px; height: 19px; color: var(--creative-ice)}
+body.mode-creative #sb-jetpack-toggle span {display: grid; gap: 2px; flex: 1}
+body.mode-creative #sb-jetpack-toggle strong {font: 750 12px/1 var(--hud-face)}
+body.mode-creative #sb-jetpack-note {white-space: nowrap; color: var(--creative-muted); font: 650 10px/1 var(--hud-face)}
+body.mode-creative .creative-jetpack-key {
+  padding: 3px 4px;
+  border: 1px solid var(--creative-line);
+  border-radius: 4px;
+  color: var(--creative-ice);
+  font: 750 10px/1 var(--hud-face);
+}
+body.mode-creative:has(#sb-jetpack-toggle:not([hidden])) #sb-bots-count:not([hidden]) {top: calc(100% + 53px)}
+@media (pointer: coarse), (max-width: 860px) and (any-pointer: coarse) {
+  body.mode-creative .creative-jetpack-key {display: none}
+  body.mode-creative.sb-jet-ready:not(.in-vehicle):not(.sb-airborne) #touch-actions #t-jetpack {
+    display: inline-flex!important;
+    right: calc(var(--thumb) * 1.15);
+    bottom: 0;
+    flex-direction: column;
+    gap: 2px;
+    border-color: #c0e8cc84!important;
+    color: var(--creative-ice)!important;
+  }
+  body.mode-creative #touch-actions #t-jetpack svg {width: 43%!important; height: 43%!important}
+  body.mode-creative:not(.in-vehicle) #touch-actions #t-jetpack .t-lbl {
+    display: block;
+    font: 800 9px/1 var(--hud-face);
+    pointer-events: none;
+  }
+  body.mode-creative.pref-left #touch-actions #t-jetpack .t-lbl {scale: -1 1}
+}
+
 /* Put live travel prompts on the same anchored rail. When both become visible
    the existing actions stack instead of covering one another. */
 body.mode-creative:has(#prompt-banner.show) {--creative-travel-top: calc(var(--creative-top) + 106px)}
@@ -342,6 +395,10 @@ body.world-authoring:not(.rural-world) #hotbar-more {background: #15151565; colo
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  body.mode-creative:has(#sb-jetpack-toggle:not([hidden])) #sb-bots-count:not([hidden]) {top: 51px}
+  body.mode-creative #sb-jetpack-toggle {top: calc(var(--creative-top) + 99px)}
+  body.mode-creative:has(#prompt-banner.show) #sb-jetpack-toggle,
+  body.mode-creative:has(.creative-travel > :not([hidden])) #sb-jetpack-toggle {display: none}
   body.mode-creative #prompt-banner {top: calc(var(--creative-top) + 101px)!important}
   body.mode-creative:has(#prompt-banner.show) {--creative-travel-top: calc(var(--creative-top) + 156px)}
 }

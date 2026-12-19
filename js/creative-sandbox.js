@@ -7,6 +7,7 @@ import { BR_WEAPONS, buildHeavyTankMesh } from './gunplay-models.js';
 import {buildLicensedDisplayWeapon} from './licensed-weapon-art.js';
 import { createBRBotSystem } from './br-bots.js';
 import {createCreativeBotGround} from './creative-bot-ground.js';
+import {createCreativeJetpack} from './creative-jetpack.js';
 
 const WEAPON_IDS = [
   'm416', 'akm', 'scar_l', 'vector', 'mp5', 'm249',
@@ -19,7 +20,7 @@ export function createCreativeSandboxController({
   interior,groundY, raycastDir, explodeAt, spawnParticle, enterMode,
   showPrompt, getAimRay, tracerOrigin, visualTracerOrigin=tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
   setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = [],
-  metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true, botGround=null
+  metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true,canUseJetpack=()=>true, botGround=null
 }) {
   let active = false;
   let activeMap = null;
@@ -32,7 +33,7 @@ export function createCreativeSandboxController({
   let sandboxTank = null;
   let botKills = 0;
 
-  const jetpack = { equipped: true, active: false, fuel: 100, maxFuel: 100, regenDelay: 0 };
+  const jet=createCreativeJetpack(),jetpack=jet.state;
   const tracers = [], linePool=[], lineShape=new Extrusion(.018,.018,1);
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.92 });
   const projectiles = [];
@@ -347,9 +348,33 @@ export function createCreativeSandboxController({
     }
     if (dockOpen && document.pointerLockElement) document.exitPointerLock();
     if (dockOpen) releaseControls?.();
+    updateJetpackHud();
   }
 
   const flightButton=document.getElementById('sb-fly-badge');
+  const jetButton=document.getElementById('sb-jetpack-toggle');
+  const jetNote=document.getElementById('sb-jetpack-note');
+  const jetOnFoot=()=>active&&state.mode==='foot'&&canUseJetpack();
+  const jetReady=(onFoot=jetOnFoot())=>onFoot&&!state.flyMode&&!state.swimming&&!dockOpen;
+  let lastJetHud=-1;
+  function updateJetpackHud() {
+    const accessible=jetOnFoot(),ready=jetReady(accessible),equipped=jetpack.equipped;
+    if(!ready)jet.suspend();
+    const tag=(accessible?1:0)|(ready?2:0)|(equipped?4:0)|(state.flyMode?8:0);
+    if(lastJetHud===tag)return;
+    lastJetHud=tag;
+    document.body.classList.toggle('sb-jet-ready',ready&&equipped);
+    jetButton.hidden=!accessible;
+    jetButton.setAttribute('aria-pressed',String(equipped));
+    jetNote.textContent=!equipped?'Stowed':state.flyMode?'Free Flight on':'Unlimited';
+  }
+  function toggleJetpack() {
+    if(!jetOnFoot())return false;
+    jet.toggle();
+    updateJetpackHud();
+    return true;
+  }
+  jetButton.onclick=toggleJetpack;
   const compass=document.getElementById('sb-compass');
   const compassLabels=['N','NE','E','SE','S','SW','W','NW'];
   let lastHeading=-1,lastFlight;
@@ -366,6 +391,7 @@ export function createCreativeSandboxController({
       flightButton.setAttribute('aria-pressed',String(state.flyMode));
       document.body.classList.toggle('sb-airborne',state.flyMode);
     }
+    updateJetpackHud();
   }
   flightButton.onclick=()=>{if(active&&state.mode==='foot'){state.flyMode=!state.flyMode;updateInstruments();}};
   document.getElementById('sb-loadout').onclick=()=>{
@@ -470,6 +496,9 @@ export function createCreativeSandboxController({
           syncHud();
           renderDock();
         }),
+        makeBtn(jetpack.equipped?'Stow jetpack (unlimited)':'Equip jetpack (unlimited)',jetpack.equipped,()=>{
+          if(toggleJetpack())renderDock();
+        }),
         makeBtn(`VIEW: ${state.camFirstPerson ? '1ST PERSON' : '3RD PERSON'} (V)`, !state.camFirstPerson, () => {
           state.camFirstPerson = !state.camFirstPerson;
           renderDock();
@@ -536,8 +565,7 @@ export function createCreativeSandboxController({
     botKills = 0;
     botSys.clear();
     setScopedUI(false);
-    jetpack.fuel = 100;
-    jetpack.active = false;
+    jet.reset();
     state.flyMode = false;
     document.body.classList.add('mode-creative');
     window._lastSandboxWKey = '';
@@ -552,7 +580,8 @@ export function createCreativeSandboxController({
     setScopedUI(false);
     setDockOpen(false);
     lastFlight=undefined;
-    document.body.classList.remove('mode-creative','sb-airborne','sb-nearby');
+    document.body.classList.remove('mode-creative','sb-airborne','sb-nearby','sb-jet-ready');
+    updateJetpackHud();
     botSys.clear();
     if (sandboxTank) {
       sandboxTank.mesh?.removeFromParent();
@@ -567,7 +596,6 @@ export function createCreativeSandboxController({
     updateInstruments();
     fireCd = Math.max(0, fireCd - dt);
     recoil = Math.max(0, recoil - dt * 1.9);
-    jetpack.fuel = 100; // Unlimited jetpack thrust in Creative Sandbox
 
     for (let i = tracers.length - 1; i >= 0; i--) {
       tracers[i].life -= dt;
@@ -620,6 +648,8 @@ export function createCreativeSandboxController({
     get recoil() { return recoil; },
     get weaponId() { return weaponId; },
     get jetpack() { return jetpack; },
+    suspendJetpack: jet.suspend,
+    thrustJetpack: (held,allowed) => jet.thrust(held,allowed&&jetReady()),
     get bots() { return botSys.bots; },
     get botKills() { return botKills; },
     start,

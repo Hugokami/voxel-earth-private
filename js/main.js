@@ -3884,6 +3884,9 @@ function updateFoot(dt) {
     triggerPlayerHit(0, 0, 'MAGMA HEAT');
   }
   const onLadder = getBlock(Math.floor(state.px), Math.floor(state.py + 0.4), Math.floor(state.pz)) === B.LADDER;
+  const creativeJet=!brMatch?.active&&creativeSandbox?.active&&jp===creativeSandbox.jetpack;
+  if(creativeJet)creativeSandbox.thrustJetpack(keys.KeyQ||touchState.jetpack,
+    !swimming&&!inWater&&!onLadder&&state.py<(activeCustomMap?.maxY??90)+38);
   if (state.flyMode) state.vy = ((keys.Space || touchState.up ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight || touchState.down ? 1 : 0)) * 13.5;
   else if(swimming){
     state.vy=Math.min(8,Math.max(-2,(sea-.38-state.py)*9));
@@ -3897,7 +3900,13 @@ function updateFoot(dt) {
   else {
     state.vy -= (activeRealm?.id==='void'?12:26) * dt;
     if ((keys.Space || touchState.up) && state.onGround) { state.vy = getBlock(state.px,state.py-.1,state.pz)===B.SLIME?14:8.6; state.onGround = false; }
-    if (jp?.equipped) {
+    if (creativeJet) {
+      if(jp.active){
+        state.vy=Math.min(10.5,Math.max(state.vy+42*dt,4.5));
+        state.onGround=false;
+        if(Math.random()<.6)spawnParticle(state.px,state.py+.85,state.pz,(Math.random()-.5)*2.2,-3.5,(Math.random()-.5)*2.2,.35,.35);
+      }else if(jp.equipped&&state.vy<-9.5)state.vy=-9.5;
+    } else if (jp?.equipped) {
       const dedicatedJet=Boolean(keys.KeyQ||touchState.jetpack);
       const wantJet=(dedicatedJet||(!state.onGround&&(keys.Space||touchState.up)))&&jp.fuel>1;
       const ceilY = (activeCustomMap?.maxY ?? 90) + 38;
@@ -4871,6 +4880,7 @@ window.addEventListener('keyup', (e) => {
 
 function releaseControls() {
   carArena?.setFireHeld(false);
+  if(creativeSandbox?.active)creativeSandbox.suspendJetpack();
   if(monitoringCreativeStuck)creativeStuckCue.cancelAttempt();
   brVehicleEntry?.clear();
   for (const k of Object.keys(keys)) keys[k] = false;
@@ -4881,7 +4891,7 @@ function releaseControls() {
   dragging = false;clearBrMousePress();
 }
 window.addEventListener('blur', releaseControls);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(brMatch?.active||carArena?.active))releaseControls();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(brMatch?.active||carArena?.active||creativeSandbox?.active))releaseControls();});
 window.addEventListener('pointercancel', e => { if (e.pointerId === touchState.lookId) { touchState.lookId = null; touchState.screenDestroying = false; touchState.screenHoldTimer = 0; touchState.screenDragDist = 0; } });
 let dragging = false, dragDist = 0, lastMX = 0, lastMY = 0;
 let brMousePending=false,brMouseFired=false,brMouseTimer=0;
@@ -8121,6 +8131,7 @@ creativeSandbox = createCreativeSandboxController({
   openGarage: (tab = 'car') => garageShowroom.open(tab),
   metroRailEnabled,warpToMetroStation,
   canSpawnVehicles:()=>!(riding?.train&&metroRailEnabled())&&!(creativeTowerLiftTerrain&&creativeTowerLift?.riding),
+  canUseJetpack:()=>!riding&&!creativeTowerLift?.riding&&!document.hidden&&!document.body.classList.contains('menu-open'),
   setTimeOfDay: (v) => { state.timeOfDay = v; },
   setWeatherMode: (mode) => { climate.mode = mode; showPrompt(`WEATHER: ${mode.toUpperCase()}`, 1.4); },
   onWarpPoint: (x, z, label) => {

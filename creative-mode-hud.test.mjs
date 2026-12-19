@@ -17,7 +17,10 @@ test('Creative visuals ship after shared rules but do not select other modes or 
   assert.ok(ruleLines.length>20);
   for(const rule of ruleLines)
     assert.match(rule,/^body\.(?:mode-creative\b|world-authoring:not\(\.rural-world\))/);
-  assert.doesNotMatch(source,/#touch-actions|#minimap|#t-\w+|backdrop-filter:\s*blur/);
+  // New Creative-only Jetpack intentionally reuses the pre-existing hold
+  // button, without selecting other shared movement or map controls.
+  for(const rule of ruleLines.filter(r=>r.includes('#touch-actions')))assert.match(rule,/#t-jetpack\b/);
+  assert.doesNotMatch(source.replace(/#t-jetpack\b/g,''),/#minimap|#t-\w+|backdrop-filter:\s*blur/);
   assert.match(source,/--creative-control:\s*44px/);
 });
 
@@ -52,7 +55,7 @@ test('Creative tools and transport retain the native control IDs and empty hidde
 test('opening the Creative drawer reports both triggers expanded and preserves control release',()=>{
   const [start,end]=['  function setDockOpen(open) {','  const flightButton='];
   const opening=sandbox.slice(sandbox.indexOf(start),sandbox.indexOf(end));
-  let releases=0,exits=0,openClass=false;
+  let releases=0,exits=0,syncs=0,openClass=false;
   const states=new Map(),document={
     pointerLockElement:{},
     exitPointerLock(){exits++;this.pointerLockElement=null;},
@@ -60,7 +63,7 @@ test('opening the Creative drawer reports both triggers expanded and preserves c
       ?{classList:{toggle(name,value){assert.equal(name,'open');openClass=value;}}}
       :{setAttribute(name,value){assert.equal(name,'aria-expanded');states.set(id,value);}};}
   };
-  const scope={dockOpen:false,document,releaseControls(){releases++;}};
+  const scope={dockOpen:false,document,releaseControls(){releases++;},updateJetpackHud(){syncs++;}};
   runInNewContext(opening+'\nsetDockOpen(true);',scope);
   assert.equal(releases,1);
   assert.equal(exits,1);
@@ -69,6 +72,7 @@ test('opening the Creative drawer reports both triggers expanded and preserves c
   runInNewContext('setDockOpen(false);',scope);
   assert.equal(releases,1);
   assert.equal(openClass,false);
+  assert.equal(syncs,2);
   assert.deepEqual([...states],[['sandbox-toggle-btn','false'],['sb-loadout','false']]);
 });
 
