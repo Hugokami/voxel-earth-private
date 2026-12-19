@@ -171,7 +171,7 @@ const RELIEF={
   shard:[[1,.91,.54],[1,.8,.46],[-.07,.01,.13]],
   collar:[[.64,1,.85],[.59,1,.83],[.06,-.02,-.07]]
 };
-function fieldLoft(axis,motif,segmented){
+function fieldLoft(axis,motif,segmented,rise=0,lean=0){
   const [width,depth,sweep]=RELIEF[motif];
   const geometry=(segmented==='faceted'?fieldChiseled[axis]:segmented?fieldSection[axis]:fieldBox).clone();
   const points=geometry.attributes.position;
@@ -179,7 +179,7 @@ function fieldLoft(axis,motif,segmented){
     const y=points.getY(i),z=points.getZ(i);
     const along=axis==='y'?y:z,across=axis==='y'?z:y;
     const ring=Math.round((along+.5)*2),relief=across*depth[ring]+sweep[ring];
-    if(axis==='y')points.setXYZ(i,points.getX(i)*width[ring],along,relief);
+    if(axis==='y')points.setXYZ(i,points.getX(i)*width[ring],along+(ring===2?rise:0),relief+(ring===2?lean:0));
     else points.setXYZ(i,points.getX(i)*width[ring],relief,along);
   }
   geometry.computeVertexNormals();
@@ -257,7 +257,8 @@ function fieldModel(group){
   return {
     solid:(...part)=>add(shell,'solid',...part),
     beveled:(...part)=>add(shell,'beveled',...part),
-    sculpt:(axis,motif,segmented,paint,w,h,d,x,y,z,tilt=0)=>add(shell,'solid',paint,w,h,d,x,y,z,tilt,false,[axis,motif,segmented]),
+    sculpt:(axis,motif,segmented,paint,w,h,d,x,y,z,tilt=0,join=0)=>add(shell,'solid',paint,w,h,d,x,y,z,tilt,false,
+      [axis,motif,segmented,join/h,join?-join*Math.tan(tilt)/d:0]),
     paint:(hex,w,h,d,x,y,z,tilt=0,mark=0)=>add(shell,'paint',hex,w,h,d,x,y,z,tilt,false,null,LONG_FIELD_MARKS[mark]),
     hull:(art,w,h,d,x,y,z,swept=false)=>add(shell,'hull',0,w,h,d,x,y,z,0,swept,null,art),
     signal:(...part)=>add(signals,'signal',...part),
@@ -400,7 +401,9 @@ export function buildDetailedWeaponMesh(weaponId, attachments = {}) {
 
   const baseHeight=heavy?.115:.129, lower=tallCell?baseHeight+.05:baseHeight;
   const cellWidth=heavy?.122:compact?.062:.054;
-  q('y',mainForm,true,dark,cellWidth,lower,heavy?.112:.077,0,-.055-lower*.5,-.093,.11);
+  // Raise only the hidden upper edge so the decorative lower fin actually
+  // meets the sculpted shell; its visible foot and all anchors stay put.
+  q('y',mainForm,true,dark,cellWidth,lower,heavy?.112:.077,0,-.055-lower*.5,-.093,.11,art ? .047 : 0);
   q('z','collar',false,ceramic,cellWidth*1.04,.027,heavy?.118:.083,0,-.055-lower,-.087,.11);
   if(heavy||tallCell)s(light,.007,.030,.050,cellWidth*.53,-.068-lower*.5,-.095);
 

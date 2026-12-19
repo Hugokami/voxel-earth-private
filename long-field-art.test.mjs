@@ -80,3 +80,19 @@ test('the visible side contour stays joined across the old decorative casing gap
     }
   }
 });
+
+test('standard and extended field props keep the lower ornament visibly joined on both sides',()=>{
+  // This grid sampled the alpha gap visible in the stock Armory AWP shot.
+  for(const id of Object.keys(LONG_FIELD_ART))for(const options of [{},full]){
+    const model=buildDetailedWeaponMesh(id,options),shell=model.children[0];
+    model.updateMatrixWorld(true);
+    for(const side of [-1,1]){
+      const toward=new Vector3(-side,0,0);
+      for(const z of [-.099,-.094,-.089,-.084,-.079])
+        for(let y=-.064;y<-.028;y+=.004){
+          const eye=new Vector3(side*.20,y,z);
+          assert.ok(new Raycaster(eye,toward).intersectObject(shell).length,[id,side,y,z].join());
+        }
+    }
+  }
+});
