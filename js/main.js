@@ -1980,9 +1980,20 @@ async function equipCarSpec(idx, paintHex = null,allowSoloTune=true,readOnly=fal
   if(state.mode==='car')updateModeUI();
   return true;
 }
+function safeGarageCreativeFoot(allowLanding=false){
+  if(state.mode!=='foot'||state.flyMode||riding||creativeSandbox?.jetpack?.active||
+    creativeTowerLiftTerrain&&creativeTowerLift?.riding||getBlock(state.px,state.py+.12,state.pz)===B.WATER)return false;
+  if(state.onGround)return true;
+  if(!allowLanding||state.vy>0.05)return false;
+  const floor=getFloorUnder(state.px,state.pz,state.py);
+  return Number.isFinite(floor)&&state.py>=floor-.05&&state.py-floor<=.35&&
+    isSolid(state.px,floor-.10,state.pz)&&getBlock(state.px,floor+.1,state.pz)!==B.WATER;
+}
 async function equipCreativeTrial(index,{stockOnly=false}={}){
   const offer=CREATIVE_CAR_FLEET[index];
-  const canFit=()=>canTestDriveCars()&&(!stockOnly||state.mode==='foot');
+  const originX=state.px,originY=state.py,originZ=state.pz;
+  const canFit=()=>canTestDriveCars()&&(!stockOnly||safeGarageCreativeFoot(true)&&
+    Math.hypot(state.px-originX,state.pz-originZ)<=1.8&&Math.abs(state.py-originY)<=.75);
   if(!Number.isInteger(index)||!offer||!canFit())return false;
   const fit=++carFitSerial,generation=creativeFitGeneration,c=vehicles.car;
   const current=()=>fit===carFitSerial&&generation===creativeFitGeneration&&!c.brVisual&&canFit();
@@ -5749,12 +5760,7 @@ function getGarageCreativeTrialRoute(id,allowLanding=false){
   const transitioning=state.loading||garageTrialMapPending||garageTrialSeatPending||crossing||brLaunchGate.pending||
     brMatch?.active||racingCtrl?.active||raceLaunching||carArena?.active||arenaLaunching||challenges.active||driftRun.active||
     document.getElementById('intro-overlay')?.classList.contains('is-loading');
-  const foot=state.mode==='foot'&&!state.flyMode&&!riding&&!(creativeTowerLiftTerrain&&creativeTowerLift?.riding)&&
-    canTestDriveCars()&&typeof creativeSandbox?.spawnAndEnterVehicle==='function';
-  const floor=foot&&allowLanding?getFloorUnder(state.px,state.pz,state.py):null;
-  const landing=allowLanding&&Number.isFinite(floor)&&state.py>=floor-.05&&state.py-floor<=.35&&
-    isSolid(state.px,floor-.10,state.pz)&&getBlock(state.px,floor+.1,state.pz)!==B.WATER;
-  const creativeFoot=foot&&(state.onGround||landing)&&getBlock(state.px,state.py+.12,state.pz)!==B.WATER;
+  const creativeFoot=canTestDriveCars()&&typeof creativeSandbox?.spawnAndEnterVehicle==='function'&&safeGarageCreativeFoot(allowLanding);
   return garageCreativeTrialRoute(CREATIVE_CAR_FLEET,id,savedCarOwnership(),
     {started:state.started,savedSession:sandboxSession||ruralWorld,creativeFoot,transitioning});
 }

@@ -14,7 +14,7 @@ function span(first,after){
   return source.slice(a,b);
 }
 function runtime(){
-  const state={started:true,loading:false,mode:'foot',gameMode:'creative'};
+  const state={started:true,loading:false,mode:'foot',gameMode:'creative',onGround:true,flyMode:false,px:0,py:21,pz:0,vy:0};
   const kit={fleet:{car:'porsche911'},vehicleSelected:'porsche911',vehiclesOwned:['porsche911'],
     tunes:{porsche911:2,phantom:3,eclipse:3},
     vehicleAppearance:{version:1,owned:['cobalt','gold','ivory'],equipped:{paint:'cobalt',rims:'gold',stripe:'ivory'}}};
@@ -23,7 +23,8 @@ function runtime(){
   const bridge=createContext({state,vehicles:{car:actor},PHANTOM_SPEC,creativeCarOffers,creativeCarSpec,vehicleCatalog,
     canSelectFleetVehicle,ownsVehicle,soloVehicleSpec,fleetVehicleLabel,savedCarOwnership:()=>kit,
     activeCarIdx:1,savedKit:()=>{writes.push('save');return kit;},
-    creativeSandbox:{active:true},savedWorldPlaying:()=>false,sandboxSession:false,ruralWorld:false,activeCustomMap:null,
+    creativeSandbox:{active:true,jetpack:{active:false}},savedWorldPlaying:()=>false,sandboxSession:false,ruralWorld:false,activeCustomMap:null,
+    riding:null,creativeTowerLiftTerrain:false,creativeTowerLift:null,getBlock:()=>0,isSolid:()=>true,getFloorUnder:()=>21,B:{WATER:7},
     brLaunchGate:{pending:false},brMatch:null,racingCtrl:null,raceLaunching:false,
     carArena:null,arenaLaunching:false,challenges:{active:false},driftRun:{active:false},
     phantomPhase:{busy:false,interrupt(){}},getSavedPaintHex:()=>0x123456,batchConceptBody(){},
@@ -133,4 +134,27 @@ test('Garage-only stock fitting ignores existing paint, rims, stripes and tuning
   assert.equal(await pending,false,'leaving the on-foot context cancels a late model fit');
   assert.equal(actor.spec.id,'porsche911');
   assert.equal(actor.modelNode.paint,0xcc1818);
+});
+
+test('a pending Garage trial cannot install a model after boarding, flight, takeoff or a move away',async()=>{
+  for(const [name,interrupt] of [
+    ['train',h=>{h.bridge.riding={train:true};}],
+    ['lift',h=>{h.bridge.creativeTowerLiftTerrain=true;h.bridge.creativeTowerLift={riding:true};}],
+    ['Creative flight',h=>{h.state.flyMode=true;}],
+    ['jetpack',h=>{h.bridge.creativeSandbox.jetpack.active=true;}],
+    ['jump off the ground',h=>{h.state.onGround=false;h.state.vy=4;}],
+    ['walking away',h=>{h.state.px=4;}],
+    ['Racing starts loading',h=>{h.bridge.raceLaunching=true;}]
+  ]){
+    const h=runtime(),before=JSON.stringify(h.kit);
+    const pending=h.run('equipCreativeTrial(4,{stockOnly:true})');
+    assert.equal(h.requests.length,1,name);
+    interrupt(h);
+    h.requests[0].resolve();
+    assert.equal(await pending,false,name);
+    assert.equal(h.actor.modelNode,undefined,name);
+    assert.equal(h.run('creativeTrialOffer'),null,name);
+    assert.equal(JSON.stringify(h.kit),before,name);
+    assert.deepEqual(h.writes,[],name);
+  }
 });

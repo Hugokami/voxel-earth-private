@@ -46,6 +46,7 @@ function harness(){
     racingCtrl:{active:false,stopRace(){stops.push('race');}},raceLaunching:false,carArena:null,arenaLaunching:false,
     challenges:{active:false},driftRun:{active:false},creativeSandbox:sandbox,
     getFloorUnder:()=>21,getBlock:()=>0,isSolid:()=>true,B:{WATER:7},
+    safeGarageCreativeFoot:()=>state.mode==='foot'&&state.onGround&&!state.flyMode&&!ctx.riding,
     canTestDriveCars:()=>state.started&&!state.loading&&state.gameMode==='creative'&&(sandbox.active||ctx.sandboxSession),
     location:{assign(){throw Error('A Garage test must not replace or reload a current world');}},
     document:{getElementById:id=>nodes.get(id),createElement:node,body:node()},
