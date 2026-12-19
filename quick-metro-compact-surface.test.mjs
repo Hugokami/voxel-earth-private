@@ -5,17 +5,26 @@ import {runInNewContext} from 'node:vm';
 import {Float16BufferAttribute} from './assets/three-r160/build/three.module.js';
 import {B,CHUNK} from './js/world.js';
 
-test('the experimental buffer upload is loopback opt-in and requires native typed arrays and WebGL 2',()=>{
+test('production uses the verified native WebGL2 path by default and only localhost may opt out',()=>{
   const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
   const guard=main.match(/const compactMetroUpload=[^;]*;/)?.[0];
   assert.ok(guard);
-  const evaluate=(hostname,search,isWebGL2,Float16=value=>value)=>runInNewContext(guard+'\ncompactMetroUpload;',
-    {location:{hostname},worldUrl:{searchParams:new URLSearchParams(search)},renderer:{capabilities:{isWebGL2}},Float16Array:Float16});
-  assert.equal(evaluate('127.0.0.1','metro-compact-surface=1',true),true);
-  assert.equal(evaluate('voxel-earth.vercel.app','metro-compact-surface=1',true),false);
-  assert.equal(evaluate('127.0.0.1','',true),false);
-  assert.equal(evaluate('127.0.0.1','metro-compact-surface=1',false),false);
-  assert.equal(evaluate('127.0.0.1','metro-compact-surface=1',true,null),false);
+  function evaluate({hostname='voxel-earth.vercel.app',search='',isWebGL2=true,
+    native=Float16Array,revision='160',attribute=Float16BufferAttribute,half=0x140b}={}){
+    return runInNewContext(guard+'\ncompactMetroUpload;',
+      {location:{hostname},worldUrl:{searchParams:new URLSearchParams(search)},
+        renderer:{capabilities:{isWebGL2},getContext:()=>({HALF_FLOAT:half})},
+        THREE:{REVISION:revision,Float16BufferAttribute:attribute},Float16Array:native});
+  }
+  assert.equal(evaluate(),true);
+  assert.equal(evaluate({search:'metro-compact-surface=0'}),true,'external URLs cannot override the capability gate');
+  assert.equal(evaluate({hostname:'127.0.0.1',search:'metro-compact-surface=0'}),false);
+  assert.equal(evaluate({hostname:'127.0.0.1'}),true);
+  for(const missing of [{isWebGL2:false},{native:null},{revision:'161'},{attribute:null},{half:null}]){
+    assert.equal(evaluate(missing),false);
+    assert.equal(evaluate({...missing,hostname:'127.0.0.1',search:'metro-compact-surface=1'}),false);
+  }
+  assert.match(main,/compactMetroSurface:creativeOpenTerrain&&compactMetroUpload/);
   assert.match(main,/new THREE\.Float16BufferAttribute\(g\.surface,4\)/);
   const vendor=readFileSync(new URL('./assets/three-r160/build/three.module.js',import.meta.url),'utf8');
   assert.match(vendor,/attribute\.isFloat16BufferAttribute[\s\S]{0,125}if \( isWebGL2 \)[\s\S]{0,85}type = gl\.HALF_FLOAT;/);
@@ -71,6 +80,14 @@ test('real hot near mesh halves only its surface payload with bounded decode err
     assert.deepEqual(upgraded.geo.pos,trial.geo.pos);
     const notQuick=build(1,1,{creativeOpen:false,compactMetroSurface:true});
     assert.equal(notQuick.geo.surfaceHalf,undefined);
+    const named=build(1,1,{...lift,compactMetroSurface:true,template:'Metropolis',seed:33,options:{interiors:1}});
+    assert.ok(named.geo.surface instanceof Float32Array);
+    assert.equal(named.geo.surfaceHalf,undefined);
+    self.onmessage({data:{type:'customMap',active:true}});
+    const packed=build(1,1,{compactMetroSurface:true,imported:new Uint8Array(256*24)});
+    assert.ok(packed.geo.surface instanceof Float32Array);
+    assert.equal(packed.geo.surfaceHalf,undefined);
+    self.onmessage({data:{type:'customMap',active:false}});
     globalThis.Float16Array=undefined;
     const old=build(1,1,{...lift,compactMetroSurface:true});
     assert.equal(old.geo.surfaceHalf,undefined);

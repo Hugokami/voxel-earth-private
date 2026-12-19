@@ -825,9 +825,12 @@ function readContour(key){
   return loadedChunks.get(key)?.data??importedChunks.get(key)?.data;
 }
 const brFacadeDetail=()=>activeCustomMap?.brFacade?(graphics.level===0?1:2):0;
-// Performance experiment only, with the default production path unchanged.
-const compactMetroUpload=location.hostname==='127.0.0.1'&&worldUrl.searchParams.get('metro-compact-surface')==='1'&&
-  renderer.capabilities.isWebGL2&&typeof Float16Array==='function';
+// Only use the verified r160 WebGL 2 binding, with the native half-float
+// typed array. The local kill switch is solely for matched QA, not saved.
+const compactMetroUpload=renderer.capabilities.isWebGL2===true&&THREE.REVISION==='160'&&
+  typeof THREE.Float16BufferAttribute==='function'&&typeof Float16Array==='function'&&
+  renderer.getContext().HALF_FLOAT===0x140b&&
+  !(location.hostname==='127.0.0.1'&&worldUrl.searchParams.get('metro-compact-surface')==='0');
 function requestChunkBuild(cx, cz, lodFar, lodCoarse = false) {
   const key = `${cx},${cz}`;
   const resident = stalePackChunks.has(key) ? null : loadedChunks.get(key);
