@@ -8,8 +8,8 @@ import {courseTheme,courseScenery} from './race-course-scenery.js';
 import {checkpoint,lanternGates,pixelTrail,marketSet} from './race-art.js';
 import {makeRaceCourseFx,raceCourseFxProfile} from './race-course-fx.js';
 import {MARKET_TRACK,marketShiftLane,marketLine,sectorName} from './market-racing.js';
-import {VOLCANIC_TRACK,volcanicTunnelAt,volcanicHazardAt} from './volcanic-racing-world.js';
-import {isCinderTrack,raceCourseSupportsFormat,raceRecordCourse,cinderShiftLane,createCinderChassis,tickCinderChassis,recoverCinderChassis} from './cinder-racing.js';
+import {VOLCANIC_TRACK,volcanicTunnelAt} from './volcanic-racing-world.js';
+import {isCinderTrack,raceCourseSupportsFormat,raceRecordCourse,cinderShiftLane,createCinderTraction,tickCinderTraction,cinderTireExposure} from './cinder-racing.js';
 import {addCinderRouteArt} from './cinder-race-art.js';
 import {paceKey,finishSplits,validSplits,biggestSectorLoss,ghostRecordKey,supportsSignatureRacing,careerRaceDiscipline} from './race-pace.js';
 import {createSignatureState,signatureDriveSpec,earnSignature,signatureAvailable,fireSignature,tickSignature,beginSignatureLap,resetSignature} from './race-signatures.js';
@@ -102,7 +102,7 @@ export function createRacingController({
   const rivalFleet=createRaceRivalFleet({load:loadRivalModel,isLow:lowRivalGraphics});
   const prepareRivals=(track,format)=>setupRace(track,format).grid>1?rivalFleet.prepare():Promise.resolve();
   let active = false;
-  let rules='classic',signature=null,driveSpec=null,chassis=null;
+  let rules='classic',signature=null,driveSpec=null,lava=null;
   let raceReceipt=null,obstacleRun=null,courseHazardRun=null;
   let track = RACE_TRACKS[0];
   let statePhase = 'idle'; // 'countdown' | 'racing' | 'finished'
@@ -211,7 +211,7 @@ export function createRacingController({
     if(!pixelBlinkAvailable(shift,car,wrongWay))return false;
     const plan=planPixelBlink({car,samples:splineSamples,nearest:nearestSplineSample,width:track.width||24,
       gates,rivals:event.solo?[]:bots,obstacles:obstacleRun?.sections,courseHazards:courseHazardRun?.sections,
-      hazard:chassis?(x,z)=>volcanicHazardAt(x,z):undefined});
+      hazard:lava?(x,z)=>cinderTireExposure(x,z,x,z,car.yaw)>0:undefined});
     if(!firePixelBlink(shift,car,wrongWay,plan)){
       showPrompt('SHIFT BLOCKED · CHARGE KEPT',.85);return false;
     }
@@ -457,7 +457,7 @@ export function createRacingController({
     const selected=RACE_TRACKS[trackIdx % RACE_TRACKS.length]||RACE_TRACKS[0];
     if(!raceCourseSupportsFormat(selected,format))return false;
     active=true;track=selected;
-    chassis=isCinderTrack(track)?createCinderChassis():null;
+    lava=isCinderTrack(track)?createCinderTraction():null;
     trackIndex=trackIdx;
     event=setupRace(track,format);
     raceReceipt=format===OBSTACLE_FORMAT?null:newEconomyReceipt();
@@ -488,11 +488,11 @@ export function createRacingController({
     gates=track.points.map(([x,z,y],i)=>{
       const lane=market?marketShiftLane(i):shiftLane(i,format==='Touge'?10:track.points.length,track.width,trackIdx);
       return {...nearestSplineSample(x,z),pos:new THREE.Vector3(x,y,z),
-        shiftLane:chassis?cinderShiftLane(i,lane):lane,signatureLane:signature?.course.gate===i};
+        shiftLane:lava?cinderShiftLane(i,lane):lane,signatureLane:signature?.course.gate===i};
     });
     marketLayout=market?marketLine(gates):null;
     if(marketLayout)marketSet(splineSamples,gates,props,track.width,marketLayout);
-    if(chassis)addCinderRouteArt(splineSamples,props,track.width);
+    if(lava)addCinderRouteArt(splineSamples,props,track.width);
     if(format===OBSTACLE_FORMAT){
       obstacleRun=newObstacleRun(planObstacles(track,splineSamples));
       buildObstacleArt(obstacleRun.sections,props,THREE);
@@ -590,7 +590,7 @@ export function createRacingController({
         lane:side*3,segment:0,wear:0,shift:{charge:0,time:0,uses:0},
         spec:{topSpeed:baseTop,nitroCap:driveSpec?.nitroCap??1},nitro:1,air:0,airVy:0,
         signature:signature?createSignatureState(track.id,playerCar.spec.id):null,
-        chassis:chassis?createCinderChassis():null,
+        lava:lava?createCinderTraction():null,
         splineIdx: bS.idx,
         lap: 0,
         cp: 1,
@@ -625,7 +625,7 @@ export function createRacingController({
   function stopRace() {
     active = false;
     statePhase = 'idle';
-    rules='classic';signature=driveSpec=chassis=null;
+    rules='classic';signature=driveSpec=lava=null;
     const goal=document.getElementById('race-goal');if(goal)delete goal.dataset.heat;
     marketLayout=null;
     clearMarketCue();
@@ -707,15 +707,13 @@ export function createRacingController({
       car.pos.y=surfY;
     }
 
-    if(chassis&&statePhase==='racing'){
-      const wasHot=chassis.hot;
-      if(tickCinderChassis(chassis,dt,fromX,fromZ,car.pos.x,car.pos.z,!car.airVy&&!wasAir)){
-        recoverCinderChassis(chassis);
-        resetToCheckpoint(car,true);
-        syncUI(car);
-        return;
+    if(lava&&statePhase==='racing'){
+      const wasHot=lava.hot;
+      tickCinderTraction(lava,car,dt,fromX,fromZ,!car.airVy&&!wasAir);
+      if(wasHot!==lava.hot){
+        if(lava.hot&&Math.abs(car.speed)>13.5)showPrompt('LAVA · SLOWDOWN',.8);
+        syncCinderUI();
       }
-      if(wasHot!==chassis.hot)syncCinderUI();
     }
     if(obstacleRun&&statePhase==='racing'&&
       touchObstacle(obstacleRun,fromX,fromZ,car.pos.x,car.pos.y,car.pos.z,!car.airVy&&!wasAir)){
@@ -728,7 +726,7 @@ export function createRacingController({
     }
   }
 
-  function resetToCheckpoint(playerCar,lavaRecovery=false) {
+  function resetToCheckpoint(playerCar) {
     if (!active || statePhase!=='racing' || !splineSamples.length) return;
     const pts = track.points;
     previous=null;
@@ -746,11 +744,11 @@ export function createRacingController({
     trail?.(playerCar,0);blinkArt?.update(0);shiftHUD();
     courseFx?.update({readabilityZone:true});
     playerCar._splineIdx = s.idx;
-    if(chassis){chassis.hot=false;chassis.clean=false;syncCinderUI();}
+    if(lava){lava.hot=false;lava.clean=false;lava.yaw=null;syncCinderUI();}
     if(obstacleRun)obstacleRun.reset=true;
     if(courseHazardRun){courseHazardRun.reset=true;courseHazardRun.last=null;}
-    lapClean=false;splitLabel=lavaRecovery?'LAVA RECOVERY':'RESET';
-    showPrompt(lavaRecovery?'CAR RECOVERED AT LAST CHECKPOINT':'RESET TO TRACK CHECKPOINT',lavaRecovery?1.9:1.2);
+    lapClean=false;splitLabel='RESET';
+    showPrompt('RESET TO TRACK CHECKPOINT',1.2);
   }
 
   function finishRace(playerCar,failed=false,cleanFinish=false) {
@@ -768,7 +766,6 @@ export function createRacingController({
     if(event.solo)playerPlace=failed?0:1;
 
     let info=track.name;
-    if(chassis?.recovered)info+=' · '+chassis.recovered+(chassis.recovered===1?' recovery':' recoveries');
     if(signature?.uses)info+=' · '+signature.uses+(signature.uses===1?' ability':' abilities');
     if(shift.uses)info+=' · '+shift.uses+(shift.uses===1?' Pixel Blink':' Pixel Blinks');
     if(format==='Checkpoint Rush')info+=' · '+Math.max(0,event.remaining).toFixed(1)+'s left';
@@ -805,8 +802,8 @@ export function createRacingController({
     audio.playNoteBlock?.(failed?2:19);
     const settlement={mode:'race',receipt:raceReceipt,finished:!failed,solo:event.solo,car:playerCar.name,rank:playerPlace,
       track:track.name,discipline:careerRaceDiscipline(format,comparisonRules()),time:elapsed,
-      complete:chassis?.clean!==false&&(!courseHazardRun||!failed&&!courseHazardRun.hits&&!courseHazardRun.reset),
-      recordRevision:hazardCareerRevision(chassis?track.mechanicsRevision:null,courseHazardRun?.sections),cup};
+      complete:lava?.clean!==false&&(!courseHazardRun||!failed&&!courseHazardRun.hits&&!courseHazardRun.reset),
+      recordRevision:hazardCareerRevision(lava?track.mechanicsRevision:null,courseHazardRun?.sections),cup};
     const prize=obstacleRun?0:matchCredits(settlement);
     const reward=obstacleRun?'Practice · No CR':prize?awardCredits?.(prize,settlement):'+0 CR';
     const modal = document.getElementById('race-result-modal');
@@ -1021,8 +1018,7 @@ export function createRacingController({
     if(courseFx){
       const idx=playerCar._splineIdx??0,crest=signature?gates[signature.course.gate].idx:null;
       const readabilityZone=Boolean((marketLayout&&idx>=marketLayout.brake&&idx<=marketLayout.last+3)||
-        (crest!=null&&Math.abs(idx-crest)<=4)||(chassis&&(volcanicTunnelAt(playerCar.pos.x,playerCar.pos.z)||
-          volcanicHazardAt(playerCar.pos.x,playerCar.pos.z))));
+        (crest!=null&&Math.abs(idx-crest)<=4)||(lava&&(lava.hot||volcanicTunnelAt(playerCar.pos.x,playerCar.pos.z))));
       courseFx.update({position:playerCar.pos,yaw:playerCar.travelYaw??playerCar.yaw,speed:playerCar.speed,
         drift:playerCar.raceSlide,shift:!!burst,braking:playerCar.braking,readabilityZone,dt});
     }
@@ -1080,10 +1076,9 @@ export function createRacingController({
   function syncCinderUI(){
     const label=document.getElementById('race-goal');
     if(!label)return;
-    if(chassis){
-      label.dataset.heat=chassis.hot?'hot':'dry';
-      const hp=Math.ceil(chassis.hp)+' HP';
-      const text=chassis.hot?'LAVA · '+hp:raceGoal+' · CAR '+hp;
+    if(lava){
+      label.dataset.heat=lava.hot?'hot':'dry';
+      const text=lava.hot?'LAVA · SLOWDOWN':raceGoal;
       if(label.textContent!==text)label.textContent=text;
     }else{
       if(label.dataset.heat)delete label.dataset.heat;
@@ -1140,8 +1135,8 @@ export function createRacingController({
     get locked(){return active&&statePhase!=='racing';},
     get grip(){return active?1-event.wear*.5:1;},
     get rules(){return rules;},
-    get cinder(){return active&&chassis?{hp:chassis.hp,hot:chassis.hot,recovered:chassis.recovered}:null;},
-    get isVolcanic(){return active&&Boolean(chassis);},
+    get cinder(){return active&&lava?{hot:lava.hot}:null;},
+    get isVolcanic(){return active&&Boolean(lava);},
     get courseHazards(){return courseHazardRun?.sections??[];},
     get hazardHits(){return courseHazardRun?.hits??0;},
     get hazardRevision(){return courseHazardRun?COURSE_HAZARD_REVISION:null;},

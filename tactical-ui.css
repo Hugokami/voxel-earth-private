@@ -1308,6 +1308,7 @@ body.mode-creative #sandbox-dock {
 #race-hud .race-top-right{background:linear-gradient(110deg,#071323ed,#142941e8)!important;border-radius:10px!important;border:1px solid #ffffff45!important;font:italic 800 clamp(14px,1.45vw,23px)/1.2 BarlowRace,sans-serif;backdrop-filter:none}
 #race-hud #race-pos-val{font-size:1.32em;color:#ffcf57}
 #race-hud #race-goal{color:#83efd8}
+#race-hud #race-goal[data-heat=hot]{color:#ffbd80}
 #race-hud #race-speed{font:italic 800 clamp(32px,6vh,66px)/1 BarlowRace,sans-serif!important}
 #race-hud #race-dial{background:radial-gradient(circle,#081728f5 63%,transparent 64%),conic-gradient(from 210deg,#6beaff var(--arc,0deg),#20394a var(--arc,0deg) 300deg,transparent 300deg)!important;border:0!important;border-radius:50%!important;box-shadow:none!important;backdrop-filter:none}
 @media(max-height:520px){#race-hud .race-top-right{gap:7px!important;font-size:13px;padding:5px 8px!important}#race-hud #race-dial{width:76px;box-sizing:border-box}}

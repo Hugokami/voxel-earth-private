@@ -12,7 +12,7 @@ import {raceCourseFxProfile} from './js/race-course-fx.js';
 import {
   raceWorldFor,raceWorldMatches,raceCourseSupportsFormat,raceRecordCourse,
   cinderChaseFraction,cinderShiftLane,cinderRivalLane,cinderContactFraction,
-  createCinderChassis,tickCinderChassis,recoverCinderChassis
+  createCinderTraction,tickCinderTraction,cinderTireExposure,CINDER_LAVA_SPEED
 } from './js/cinder-racing.js';
 
 test('only authored Cinder switches world and record revision, preserving legacy identity',()=>{
@@ -27,7 +27,7 @@ test('only authored Cinder switches world and record revision, preserving legacy
   assert.equal(raceWorldMatches({...live,circuit:{...TRACK,mechanicsRevision:'wrong'}},WORLD,TRACK),false);
   assert.equal(raceWorldMatches({...RACING_WORLD,circuit:MARKET_TRACK},WORLD,TRACK),false);
   const key=raceRecordCourse(TRACK);
-  assert.equal(key,'caldera_coast@lava-1');
+  assert.equal(key,'caldera_coast@lava-2');
   for(const format of ['Grand Prix','Time Attack','Championship','CheckPoint Rush','Hyperloop','Touge','Drift King','Endurance','Elimination']){
     assert.equal(raceCourseSupportsFormat(TRACK,format),['Grand Prix','Time Attack'].includes(format));
     for(const tr of [...MOUNTAIN_TRACKS,MARKET_TRACK]){
@@ -42,29 +42,45 @@ test('only authored Cinder switches world and record revision, preserving legacy
   assert.ok(records.every(Boolean));
 });
 
-test('the lava hit stays proportional at different frame rates, including swept contact',()=>{
-  for(const rate of [30,60,120]){
-    const car=createCinderChassis();
-    for(let i=0;i<rate;i++)assert.equal(tickCinderChassis(car,1/rate,162,1,162,1,true),false);
-    assert.ok(Math.abs(car.hp-88)<1e-10);
-    assert.equal(car.hot,true);
-    tickCinderChassis(car,.05,162,1,162,1,false);
-    assert.equal(car.hot,false);
-    assert.ok(Math.abs(car.hp-88)<1e-10);
-  }
+test('car tires touch the rendered stripe even while the body center is dry',()=>{
   assert.equal(cinderContactFraction(158,0,164,0),.5);
   assert.equal(cinderContactFraction(166,0,166,0),0);
   assert.equal(cinderContactFraction(162,22,162,22),0);
-  assert.equal(cinderContactFraction(153,1,153,21),0);
-  const chassis=createCinderChassis();
-  tickCinderChassis(chassis,4,162,0,162,0,true);
-  assert.equal(chassis.hp,99.04,'a delayed frame cannot take multiple seconds of health');
-  for(let i=0;i<104&&!tickCinderChassis(chassis,.08,162,0,162,0,true);i++){}
-  assert.equal(chassis.hp,0);
-  assert.equal(recoverCinderChassis(chassis),true);
-  assert.deepEqual([chassis.hp,chassis.hot,chassis.recovered],[55,false,1]);
-  assert.equal(recoverCinderChassis(chassis),false);
-  assert.equal(createCinderChassis().hp,100);
+  assert.equal(cinderContactFraction(160.45,0,160.45,0),0);
+  assert.equal(cinderTireExposure(160.45,0,160.45,0,Math.PI),1);
+  assert.equal(cinderTireExposure(160.05,0,160.05,0,Math.PI),0);
+  assert.equal(cinderTireExposure(160.5,-22,160.5,-22,Math.PI),0);
+  assert.equal(cinderTireExposure(160.5,-19.45,160.5,-19.45,Math.PI),1);
+  assert.equal(cinderTireExposure(153,1,153,21,Math.PI),0);
+  assert.equal(cinderTireExposure(156,23,156,30,Math.PI),0);
+  assert.equal(cinderTireExposure(162.5,-60,162.5,60,Math.PI),41/120);
+});
+
+test('severe drag alone is frame-stable, lifts off dry and cannot trap a stationary or reversing car',()=>{
+  const speeds=[];
+  for(const rate of [30,60,120]){
+    const traction=createCinderTraction(),car={speed:50,yaw:Math.PI,pos:{x:160.45,z:2},hp:380};
+    for(let i=0;i<rate/2;i++)assert.equal(tickCinderTraction(traction,car,1/rate,car.pos.x,2,true),true);
+    assert.ok(car.speed>CINDER_LAVA_SPEED&&car.speed<12.2);
+    speeds.push(car.speed);
+    assert.equal(car.hp,380);
+    car.pos.x=153;car.speed=35;
+    assert.equal(tickCinderTraction(traction,car,.05,153,2,true),false);
+    assert.equal(car.speed,35);
+    car.pos.x=163;car.speed=26;
+    assert.equal(tickCinderTraction(traction,car,.05,163,2,false),false);
+    assert.equal(car.speed,26);
+    car.speed=0;
+    assert.equal(tickCinderTraction(traction,car,.05,163,2,true),true);
+    assert.equal(car.speed,0);
+    car.speed=-9;
+    assert.equal(tickCinderTraction(traction,car,.05,163,2,true),true);
+    assert.equal(car.speed,-9);
+    car.speed=-28;
+    assert.equal(tickCinderTraction(traction,car,9,163,2,true),true);
+    assert.ok(car.speed<-17&&car.speed>-20,'a delayed frame must not apply multiple seconds of drag');
+  }
+  assert.ok(speeds.every(s=>Math.abs(s-speeds[0])<1e-10));
 });
 
 test('Cinder paint follows the live deck, keeps the dry lane and marks the real exit',()=>{

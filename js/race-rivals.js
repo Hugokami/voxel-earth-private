@@ -1,7 +1,7 @@
 import {earnShift,fireShift,SHIFT_TOP_SPEED} from './track-rewards.js';
 import {gateFraction,serviceTires} from './race-events.js';
-import {cinderRivalLane,tickCinderChassis,recoverCinderChassis} from './cinder-racing.js';
-import {earnSignature,fireSignature,tickSignature,beginSignatureLap,resetSignature} from './race-signatures.js';
+import {cinderRivalLane,tickCinderTraction} from './cinder-racing.js';
+import {earnSignature,fireSignature,tickSignature,beginSignatureLap} from './race-signatures.js';
 import {resolveCourseHazardMotion,courseHazardGuidance,courseHazardSpeed,noteCourseHazard} from './race-course-hazards.js';
 
 export function prepareCourse(samples){
@@ -63,7 +63,7 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   const guidance=courseHazardGuidance(course,b,width);
   if(guidance)lane=guidance.lane;
   if(!signature&&!blocked&&!guidance&&bend<.12&&!pit&&gap>-55)fireShift(shift,b);
-  if(b.chassis)lane=cinderRivalLane(here,lane);
+  if(b.lava)lane=cinderRivalLane(here,lane);
   const response=5.5;
   b.lane+=Math.max(-dt*response,Math.min(dt*response,lane-b.lane));
   b.lane=Math.max(2-width/2,Math.min(width/2-2,b.lane));
@@ -96,7 +96,7 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
   // Slight road pace when clear only. Leave pit, tight bends, traffic,
   // terrain hazards, special boosts and the prior gap policy unchanged.
   const safe=!pit&&!trafficAhead&&!guidance&&event.format!=='Hyperloop'&&shift.time<=0&&!signature?.active&&
-    !(b.chassis&&(b.chassis.hot||cinderRivalLane(here,0)>0));
+    !(b.lava&&(b.lava.hot||cinderRivalLane(here,0)>0));
   const tempo=safe?rivalClearTempo(bend):null;
   if(tempo)target*=tempo.speed;
   b.speed+=(target-b.speed)*(1-Math.exp(-(pit?5:tempo?.response??1.55)*dt));
@@ -120,16 +120,7 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width,def
       noteRivalHazard(b,hit);
     }else if(b.hazardState)noteCourseHazard(b.hazardState,null,b.pos);
   }
-  if(b.chassis&&tickCinderChassis(b.chassis,dt,prev.x,prev.z,b.pos.x,b.pos.z,!b.airVy)){
-    recoverCinderChassis(b.chassis);
-    const safe=samples[gates[(b.cp+gates.length-1)%gates.length].idx];
-    b.splineIdx=safe.idx;b.segment=b.lane=b.speed=b.air=b.airVy=0;
-    b.pos.copy(safe.pos);b.pos.y+=.08;
-    b.yaw=safe.yaw;b.mesh.rotation.set(0,b.yaw,0);
-    shift.charge=shift.time=0;if(signature)resetSignature(signature);
-    b.score=sectorScore(course,gates,b,b.lap,b.cp,b.splineIdx);
-    return false;
-  }
+  if(b.lava)tickCinderTraction(b.lava,b,dt,prev.x,prev.z,!b.airVy);
   if(!deferProgress)scoreRivalMotion(b,course,gates,event,width,prev,b.pos);
   return true;
 }

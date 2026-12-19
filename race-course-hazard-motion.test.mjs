@@ -13,7 +13,7 @@ import {circuitPoints} from './js/circuit-bed.js';
 import {MOUNTAIN_TRACKS} from './js/custom-maps.js';
 import {MARKET_TRACK} from './js/market-racing.js';
 import {VOLCANIC_TRACK} from './js/volcanic-racing-world.js';
-import {raceRecordCourse,createCinderChassis} from './js/cinder-racing.js';
+import {raceRecordCourse,createCinderTraction} from './js/cinder-racing.js';
 import {paceKey,ghostRecordKey} from './js/race-pace.js';
 import {createRacingController,RACE_TRACKS} from './js/racing-mode.js';
 import {obstacleBestKey} from './js/race-obstacles.js';
@@ -67,10 +67,10 @@ test('Pixel Blink cannot skip the same ordinary-race solid, and can still Blink 
   assert.equal(planPixelBlink({car,samples,nearest,width:22,courseHazards:[hard]}).distance,9);
 });
 
-test('regular layout records split from legacy Blink and Signature; Cinder and Market practice keep the existing versions',()=>{
+test('regular layout records split from legacy Blink and Signature; Cinder has its authored mechanics revision and Market keeps the old practice version',()=>{
   const legacy=raceRecordCourse(VOLCANIC_TRACK),newCourse=hazardRecordCourse(legacy,[hard]);
   assert.notEqual(newCourse,legacy);
-  assert.match(newCourse,/caldera_coast@lava-1@road-hazards-1/);
+  assert.equal(newCourse,'caldera_coast@'+VOLCANIC_TRACK.mechanicsRevision+'@'+COURSE_HAZARD_REVISION);
   assert.equal(hazardRecordCourse(legacy,[]),legacy);
   assert.equal(hazardCareerRevision('lava-1',[hard]),'lava-1 / '+COURSE_HAZARD_REVISION);
   assert.equal(hazardCareerRevision('lava-1',[]),'lava-1');
@@ -102,7 +102,7 @@ function model(track){
 function driver(s,lane=0,speed=44,cinder=false){
   return {id:1,speed,topSpeed:55,pos:s.pos.clone().addScaledVector(s.right,lane).add(vec(0,.08,0)),
     yaw:s.yaw,mesh:{rotation:{set(){}}},lane,laneOffset:lane,segment:0,wear:0,shift:{charge:0,time:0,uses:0},
-    signature:null,chassis:cinder?createCinderChassis():null,air:0,airVy:0,cp:1,lap:0,splineIdx:s.idx};
+    signature:null,lava:cinder?createCinderTraction():null,air:0,airVy:0,cp:1,lap:0,splineIdx:s.idx};
 }
 
 test('clean seeded rivals choose real bypasses on all eight authored circuits, including early Touge',()=>{
@@ -138,6 +138,28 @@ test('late rival inside occupied lane cannot phase through, loses the same speed
     advanceRival(b,course,gates,[],{format:'Grand Prix'},.032,b.score??0,MARKET_TRACK.width,true);
   assert.ok(b.splineIdx>=h.index+3,'bot can use the physical bypass without resetting position');
   assert.equal(b.hazardHits,1,'continuous collision does not artificially stack hit penalties');
+});
+
+test('Cinder rivals lose speed on the same lava and rejoin the dry line without resetting',()=>{
+  const {course,gates}=model(VOLCANIC_TRACK);
+  const sample=course.samples.find(s=>s.pos.x>155&&s.pos.z>-14&&s.pos.z<-11);
+  assert.ok(sample);
+  const dry=driver(sample,3,44,true),wet=driver(sample,-7,44,true);
+  wet.hp=dry.hp=380;
+  const target={format:'Grand Prix'},width=VOLCANIC_TRACK.width;
+  let peakDragLoss=0,everHot=false,escaped=false;
+  for(let i=0;i<65;i++){
+    advanceRival(dry,course,gates,[],target,.032,dry.score??0,width,true);
+    advanceRival(wet,course,gates,[],target,.032,wet.score??0,width,true);
+    assert.equal(dry.lava.hot,false,'normal Cinder bypass must stay dry');
+    assert.equal(wet.hp,380);
+    if(i===4)assert.ok(wet.lava.hot&&wet.speed<20&&dry.speed>38);
+    if(wet.lava.hot){everHot=true;peakDragLoss=Math.max(peakDragLoss,dry.speed-wet.speed);}
+    else if(everHot)escaped=true;
+    assert.ok(wet.splineIdx>=sample.idx,'no reset or artificial reverse progress');
+    assert.equal(wet.cp,1,'heat does not change the pending checkpoint');
+  }
+  assert.ok(everHot&&escaped&&peakDragLoss>22&&wet.speed>23,{everHot,escaped,peakDragLoss,speed:wet.speed});
 });
 
 test('the modest clear-pace change fades before sharp corners and preserves their base response',()=>{

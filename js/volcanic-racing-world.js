@@ -41,7 +41,7 @@ export const VOLCANIC_RACING_WORLD=Object.freeze({
 export const VOLCANIC_TRACK=Object.freeze({
   id:'caldera_coast',worldId:VOLCANIC_RACING_WORLD.id,name:'CINDER COAST CIRCUIT',
   desc:'Race along the surf, leave room for the lava runoff, and take the old basalt tunnel.',
-  laps:2,night:false,width:20,railColor:0xf2a55c,mechanicsRevision:'lava-1',
+  laps:2,night:false,width:20,railColor:0xf2a55c,mechanicsRevision:'lava-2',
   points:[
     [-121,-104,28.8],[-76,-138,27.2],[-10,-148,26.8],[58,-138,28.0],
     [112,-111,32.3],[147,-74,37.0],[156,-40,41.5],[156,-27,43.06],[156,-15,44.5],
