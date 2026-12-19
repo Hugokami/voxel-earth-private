@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {ARENA_POWER_KITS} from './arena-loadouts.js';
 
 // Render-only arcade light. Rules own every accepted action, position and hit.
 export const ARENA_COMBAT_FX_BUDGET=Object.freeze({ribbons:36,motes:18,cues:8,flights:12});
@@ -7,6 +8,8 @@ const art=Object.freeze({
   pulse:{core:0xa6faff,shell:0x32d9ed,tail:0x22799e},
   foam:{core:0xffc5ef,shell:0xd85cde,tail:0x8b3c9e},
   arc:{core:0xffdf92,shell:0xffab4b,tail:0xae592c},
+  scatter:{core:0xe2ffc2,shell:0x81e76d,tail:0x3e8d51},
+  lance:{core:0xfff4bc,shell:0xffcf67,tail:0xbb6625},
 });
 const hitColor=0xff6569,hitShell=0xd62844,confirmedColor=0xffdb8c,neutral=0x8bb5bc;
 const finite=(value)=>typeof value==='number'&&Number.isFinite(value);
@@ -43,7 +46,7 @@ export function createArenaCombatEffects({group,lowGraphics=false,reducedMotion=
   const motes=batch(group,new T.OctahedronGeometry(.5,0),budget.motes,'Arena bright motes');
   const drawObject=new T.Object3D(),color=new T.Color();
   const slots=Array.from({length:budget.cues},()=>({ttl:0,span:0,x:0,y:0,z:0,yaw:0,kit:'pulse',role:'launch'}));
-  const soundGate={launch:0,incoming:0,confirmed:0,blocked:0};
+  const soundGate={charge:0,launch:0,incoming:0,confirmed:0,blocked:0};
   let flights=empty,groundY=0,next=0,disposed=false,liveFlights=0,visibleCues=0;
 
   function put(target,x,y,z,sx,sy,sz,yaw,tint,tilt=0){
@@ -96,7 +99,9 @@ export function createArenaCombatEffects({group,lowGraphics=false,reducedMotion=
   function paintEvent(event,y,player={}){
     if(disposed||!at(event)||!Object.hasOwn(art,event.kit)||!finite(y))return;
     const own=typeof player.playerId==='string'&&event.actorId===player.playerId;
-    if(event.type==='launch'){
+    if(event.type==='charge'){
+      if(own)sound('charge',event.kit);
+    }else if(event.type==='launch'){
       queue('launch',event,y,.23);
       if(own)sound('launch',event.kit);
     }else if(event.type==='blocked'){
@@ -126,7 +131,17 @@ export function createArenaCombatEffects({group,lowGraphics=false,reducedMotion=
 
   function flightCore(shot,quiet){
     const y=groundY,look=finite(shot.yaw)?shot.yaw:0,p=art[shot.kit];
-    if(shot.kit==='arc')return;
+    if(shot.chargeLeft>0){
+      // A steady directional marker stays present in Low and Reduce Motion.
+      // It is a telegraph attached to the car, never a damaging projectile.
+      const dx=-Math.sin(look),dz=-Math.cos(look);
+      const progress=quiet?0:1-clamp(shot.chargeLeft/shot.chargeTotal,0,1);
+      put(motes,shot.x+dx*1.9,y+1.18,shot.z+dz*1.9,
+        .55+progress*.27,.45,.55+progress*.27,look,p.core);
+      put(ribbons,shot.x+dx*2.61,y+.87,shot.z+dz*2.61,.16,.115,1.54,look,p.shell);
+      return;
+    }
+    if(ARENA_POWER_KITS[shot.kit].shape==='fan')return;
     const isFoam=shot.kit==='foam';
     const size=isFoam?1.08:1.16;
     put(motes,shot.x,y+(isFoam?1.07:.98),shot.z,size,size*.78,size,look,p.core,quiet?0:.23);
@@ -136,11 +151,12 @@ export function createArenaCombatEffects({group,lowGraphics=false,reducedMotion=
 
   function flightAccent(shot,quiet){
     const yaw=finite(shot.yaw)?shot.yaw:0,p=art[shot.kit],y=groundY;
-    if(shot.kit==='arc'){
+    if(shot.chargeLeft>0)return;
+    if(ARENA_POWER_KITS[shot.kit].shape==='fan'){
       const radius=finite(shot.radius)?clamp(shot.radius,0,50):0;
       if(radius<.08)return;
       const half=Math.acos(clamp(finite(shot.minDot)?shot.minDot:.36,0,1));
-      const count=quiet?5:7;
+      const count=shot.kit==='scatter'?quiet?3:5:quiet?5:7;
       for(let i=0;i<count;i++){
         const angle=yaw+(2*i/(count-1)-1)*half;
         put(ribbons,shot.x-Math.sin(angle)*radius,y+.36,shot.z-Math.cos(angle)*radius,
@@ -152,7 +168,7 @@ export function createArenaCombatEffects({group,lowGraphics=false,reducedMotion=
     const span=clamp(Math.hypot(shot.x-shot.sourceX,shot.z-shot.sourceZ),0,quiet?1.8:3.3);
     if(span<.2)return;
     const dx=Math.sin(yaw),dz=Math.cos(yaw),isFoam=shot.kit==='foam';
-    const width=isFoam?.31:.19;
+    const width=isFoam?.31:shot.kit==='lance'?.14:.19;
     put(ribbons,shot.x+dx*span*.49,y+.83,shot.z+dz*span*.49,width,.19,span,yaw,p.tail);
     if(!quiet&&span>.75){
       const sx=Math.cos(yaw),sz=-Math.sin(yaw);

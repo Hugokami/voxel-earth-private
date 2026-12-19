@@ -1,5 +1,5 @@
 import {ARENA_PICKUP_KINDS} from './car-arena-pickups.js';
-const KITS=Object.freeze({pulse:'Pulse',foam:'Foam'});
+import {ARENA_KIT_LABELS as KITS} from './arena-loadouts.js';
 const HIT_DIRECTIONS=Object.freeze({left:'left',right:'right',front:'ahead',rear:'behind'});
 // The earlier Power-only mode used ve_car_arena_v1 and incomparable scores.
 export const CAR_ARENA_RECORD_KEY='ve_car_arena_arcade_v1';
@@ -165,7 +165,7 @@ export function createCarArenaUi({
       phase('hud');
       text(actionName,KITS[kit]);
     },
-    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,cooldownSeconds,guardSeconds,chargePrimed,feedback,threatWarning}){
+    update({hp,maxHp,points,secondsLeft,actionReady,leaderPoints,respawnSeconds,shielded,charging,cooldownSeconds,guardSeconds,chargePrimed,feedback,threatWarning}){
       const max=Math.max(1,nonnegative(maxHp,100));
       const health=Math.min(max,nonnegative(hp));
       const time=nonnegative(secondsLeft);
@@ -178,10 +178,10 @@ export function createCarArenaUi({
       text(score,nonnegative(points));text(timer,clockText(time));attr(timer,'data-low',time<=10);
       visible(leaderPanel,lead);if(lead)text(leader,leaderPoints);
       text(status,respawning?'Respawning':shielded?'Spawn shield':'');
-      ready=Boolean(actionReady)&&!respawning&&!shielded;
+      ready=Boolean(actionReady)&&!respawning&&!shielded&&!charging;
       attr(action,'aria-disabled',!ready);
       const cooldown=Number.isFinite(cooldownSeconds)&&cooldownSeconds>0?Math.ceil(cooldownSeconds*10)/10:0;
-      text(actionState,respawning?'Respawning':shielded?'Shielded':ready?(chargePrimed?'Charge primed':'Ready'):cooldown?'Reload '+cooldown.toFixed(1)+' s':'Waiting');
+      text(actionState,respawning?'Respawning':shielded?'Shielded':charging?'Charging shot':ready?(chargePrimed?'Charge primed':'Ready'):cooldown?'Reload '+cooldown.toFixed(1)+' s':'Waiting');
       showGuard(hud.hidden||respawning?0:guardSeconds);
       showFeedback(hud.hidden?null:feedback);
       text(warning,!hud.hidden&&!respawning&&!shielded&&threatWarning?'Rival preparing to fire':'');

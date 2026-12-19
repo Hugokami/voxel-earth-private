@@ -290,3 +290,31 @@ test('touching full Repair explains why it stays and ready Quick Charge primes',
   assert.equal(updates.at(-1).chargePrimed,true);
   ctrl.stop();
 });
+
+test('advanced loadout includes readable mixed rivals, live charge UI, and clears charge on Rematch',()=>{
+  const {scene,ctrl,car,updates}=fixture({...map,aiNodes:[]});
+  assert.equal(ctrl.start(car,'lance'),true);
+  assert.deepEqual(ctrl.rivals.map(rival=>rival.kit),['pulse','foam','scatter','lance','pulse']);
+  rules.stepArena(ctrl.match,3);
+  for(const a of ctrl.rivals)a.powerCooldown=20;
+  placePlayer(ctrl,car,-14,0,-Math.PI/2);
+  const rival=ctrl.rivals[0];Object.assign(rival,{x:2,z:0,yaw:Math.PI/2,shield:0,health:94});
+  assert.equal(ctrl.fire(),true);
+  assert.equal(updates.at(-1).charging,true);
+  assert.equal(updates.at(-1).actionReady,false);
+  step(ctrl,.31);
+  assert.equal(rival.health,94);
+  assert.equal(scene.getObjectByName('Arena power trails').visible,true);
+  ctrl.setPaused(true);
+  const left=ctrl.match.effects[0].chargeLeft;
+  step(ctrl,.25);
+  assert.equal(ctrl.match.effects[0].chargeLeft,left);
+  ctrl.setPaused(false);
+  step(ctrl,.66);
+  assert.equal(rival.health,50);
+  assert.equal(updates.at(-1).charging,false);
+  assert.equal(updates.at(-1).feedback.kind,'confirmed');
+  assert.equal(ctrl.start(car,'scatter'),true);
+  assert.equal(ctrl.match.effects.length,0);
+  assert.equal(ctrl.player.kit,'scatter');
+});

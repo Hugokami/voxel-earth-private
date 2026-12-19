@@ -5895,9 +5895,10 @@ function leaveCarArena(){
   if(document.pointerLockElement)document.exitPointerLock();
   location.assign(location.pathname);
 }
+import {arenaKitSelectable} from './arena-loadouts.js';
 async function launchCarArena(setup){
   const {carIndex}=setup??{},kit=setup?.kit==='arc'?'pulse':setup?.kit;
-  if(arenaLaunching||state.loading||!Number.isInteger(carIndex)||!CAR_FLEET[carIndex]||!visibleFleetCar(CAR_FLEET[carIndex])||!['pulse','foam'].includes(kit))return false;
+  if(arenaLaunching||state.loading||!Number.isInteger(carIndex)||!CAR_FLEET[carIndex]||!visibleFleetCar(CAR_FLEET[carIndex])||!arenaKitSelectable(kit))return false;
   arenaLaunching=true;
   const wasArena=carArena?.active;
   releaseControls();
@@ -5921,7 +5922,8 @@ async function launchCarArena(setup){
         lowGraphics:()=>graphics.particles==='Low',createRival:makeArenaRival,releaseRival:releaseArenaRival,
         playSound:({kind,kit})=>{
           if(kind==='blocked')audio.playRedstoneClick?.();
-          else audio.playNoteBlock?.(kind==='incoming'?-7:kind==='confirmed'?14:kit==='foam'?1:8);
+          else audio.playNoteBlock?.(kind==='incoming'?-7:kind==='confirmed'?14:kind==='charge'?-3:
+            kit==='foam'?1:kit==='scatter'?4:kit==='lance'?11:8);
         },
         onUpdate:info=>carArenaUi.update(info),
         onPlayerDown:releaseControls,onPlayerSpawn:p=>{state.orbitYaw=p.yaw;},

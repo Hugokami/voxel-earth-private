@@ -1,5 +1,7 @@
 // Fictional arcade bumper rules. Controller owns movement/visuals; this module
 // owns bounded round time, score, effects, and safe slot recycling. No wallet.
+import {ARENA_POWER_KITS} from './arena-loadouts.js';
+export {ARENA_POWER_KITS};
 export const ARENA_MAX_HEALTH=100;
 export const ARENA_TARGET_SCORE=6;
 export const ARENA_DURATION=180;
@@ -14,16 +16,6 @@ export const ARENA_SLOT_SPACING=9;
 export const ARENA_MAX_EFFECTS=18;
 const EVENT_LIMIT=96, STEP=.05, CAR_RADIUS=1.35, CAR_END_SPACING=1.05,CAR_END_RADIUS=1.05;
 
-const kit=(name,description,range,minDot,radius,speed,energy,cooldown,push=0,slow=0,maxTargets=1)=>Object.freeze({
-  name,description,range,minDot,radius,speed,energy,cooldown,push,slow,maxTargets
-});
-// Pure visual game pieces, not real equipment. Default matches offer Pulse
-// and Foam; the earlier Arc kit remains compatible with existing kit IDs.
-export const ARENA_POWER_KITS=Object.freeze({
-  pulse:kit('Pulse','Quick narrow light packets that nudge a car on contact.',16,.86,.54,29,25,.95,1),
-  foam:kit('Foam','A broader short packet briefly slows a car on contact.',10.5,.65,1.25,15,30,1.55,0,.85),
-  arc:kit('Arc','A slower fan of light reaches up to two different cars ahead.',8.2,.36,0,13,36,2.2,0,0,2),
-});
 const EPSILON=1e-8;
 const safeSq=ARENA_SPAWN_CLEARANCE**2;
 const slotSpacingSq=ARENA_SLOT_SPACING**2;
@@ -256,9 +248,19 @@ function advanceEffects(match,step,blocked,expiring){
       note(match,effect,'expire');
       match.effects.splice(i,1);continue;
     }
+    if(effect.chargeLeft>0){
+      // A visible charge moves and turns with its owner. It cannot touch
+      // another car until the actual launch event locks the current heading.
+      if(!pose(owner)){note(match,effect,'expire');match.effects.splice(i,1);continue;}
+      effect.x=effect.sourceX=owner.x;effect.z=effect.sourceZ=owner.z;effect.yaw=owner.yaw;
+      effect.dx=-Math.sin(effect.yaw);effect.dz=-Math.cos(effect.yaw);
+      effect.chargeLeft=dec(effect.chargeLeft,step);
+      if(effect.chargeLeft===0)note(match,effect,'launch');
+      i++;continue;
+    }
     const distance=Math.min(effect.remaining,step*power.speed);
     const allowWall=blocked??effect.blocked;
-    const keep=effect.kit==='arc'?expandFan(match,effect,power,distance,allowWall,expiring):
+    const keep=power.shape==='fan'?expandFan(match,effect,power,distance,allowWall,expiring):
       movePacket(match,effect,power,distance,allowWall,expiring);
     if(match.phase!=='active')break;
     effect.remaining=Math.max(0,effect.remaining-distance);
@@ -278,6 +280,9 @@ export function stepArena(match,dt,{blocked}={}){
     while(remaining>EPSILON&&match.phase==='active'){
       let step=match.effects.length?Math.min(remaining,STEP):remaining;
       for(const actor of match.actors)if(!actor.active&&actor.respawn>0)step=Math.min(step,actor.respawn);
+      // Cut a substep at a charge boundary. Any remaining time advances
+      // the launched bolt at its real time; protection expiry stays exact.
+      for(const effect of match.effects)if(effect.chargeLeft>0)step=Math.min(step,effect.chargeLeft);
       remaining=dec(remaining,step);
       match.elapsed+=step;
       const expiring=tickTimers(match,step);
@@ -300,22 +305,23 @@ export function useArenaShot(match,actorId,{blocked}={}){
   if(match.phase!=='active'||match.resolving||match.effects.length>=ARENA_MAX_EFFECTS||
      !actor?.active||actor.shield>0||actor.powerCooldown>0||!pose(actor))return null;
   const power=ARENA_POWER_KITS[actor.kit];
-  if(!power)return null;
+  if(!power||power.windUp>0&&match.effects.some(effect=>effect.actorId===actorId&&effect.chargeLeft>0))return null;
   actor.powerCooldown=actor.chargePrimed?Math.max(ARENA_MIN_RELOAD,power.cooldown-ARENA_CHARGE_CUT):power.cooldown;
   actor.chargePrimed=false;
   const {x,z,yaw}=actor;
   const effect={id:match.effectSequence++,actorId,kit:actor.kit,x,z,yaw,sourceX:x,sourceZ:z,
     radius:power.radius,minDot:power.minDot,dx:-Math.sin(yaw),dz:-Math.cos(yaw),revision:actor.spawnRevision,
-    remaining:power.range,blocked,seen:new Set(),scores:0};
+    remaining:power.range,chargeLeft:power.windUp,chargeTotal:power.windUp,
+    blocked,seen:power.shape==='fan'?new Set():null,scores:0};
   match.effects.push(effect);
-  note(match,effect,'launch');
-  return {actorId,kit:actor.kit,x,z,yaw,effectId:effect.id,hits:[]};
+  note(match,effect,effect.chargeLeft>0?'charge':'launch');
+  return {actorId,kit:actor.kit,x,z,yaw,effectId:effect.id,hits:[],...(effect.chargeLeft>0?{charging:true}:null)};
 }
 export const useArenaPower=useArenaShot;
 
 export function snapshotArena(match){
   return {phase:match.phase,winner:match.winner,resultReason:match.resultReason,
     elapsed:match.elapsed,duration:match.duration,targetScore:match.targetScore,
-    actors:match.actors.map(actor=>({...actor})),effects:match.effects.map(({id,actorId,kit,x,z,yaw,sourceX,sourceZ,radius,minDot})=>
-      ({id,actorId,kit,x,z,yaw,sourceX,sourceZ,radius,minDot}))};
+    actors:match.actors.map(actor=>({...actor})),effects:match.effects.map(({id,actorId,kit,x,z,yaw,sourceX,sourceZ,radius,minDot,chargeLeft,chargeTotal})=>
+      ({id,actorId,kit,x,z,yaw,sourceX,sourceZ,radius,minDot,...(chargeLeft>0?{chargeLeft,chargeTotal}:null)}))};
 }

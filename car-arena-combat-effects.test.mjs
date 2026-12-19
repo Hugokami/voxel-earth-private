@@ -127,3 +127,34 @@ test('pool stays within two batches during bursts and clears/disposes without to
   assert.deepEqual(group.children,[rival]);
   assert.equal(fx.inspect().disposed,true);
 });
+
+test('new arena loadouts show a pooled close fan and clear directional charge even with reduced motion',()=>{
+  const group=new T.Group(),sounds=[];
+  let reduced=false;
+  const fx=createArenaCombatEffects({group,reducedMotion:()=>reduced,playSound:event=>sounds.push(event)});
+  const scatter={id:1,actorId:'rival',kit:'scatter',x:-2,z:4,sourceX:-2,sourceZ:4,yaw:0,radius:4,minDot:.69};
+  const charge={id:2,actorId:'player',kit:'lance',x:10,z:20,sourceX:10,sourceZ:20,yaw:0,chargeLeft:.30,chargeTotal:.42,radius:.39};
+  fx.paintEvent({...charge,x:10,z:20,type:'charge'},5,{playerId:'player'});
+  assert.deepEqual(sounds,[{kind:'charge',kit:'lance'}]);
+  fx.syncFlights([scatter,charge],5);fx.tick(.02);
+  const normal=fx.inspect();
+  assert.equal(normal.flights,2);
+  assert.equal(normal.motes,1);
+  assert.equal(normal.ribbons,6);
+  reduced=true;fx.tick(.02);
+  assert.equal(fx.inspect().flights,2);
+  assert.equal(fx.inspect().motes,1);
+  assert.equal(fx.inspect().ribbons,4);
+  const motes=group.getObjectByName('Arena bright motes');
+  const matrix=new T.Matrix4(),loc=new T.Vector3();
+  motes.getMatrixAt(0,matrix);loc.setFromMatrixPosition(matrix);
+  assert.ok(Math.abs(loc.z-18.1)<.0001,'telegraph moves visibly ahead of the car');
+  const bolt={...charge,chargeLeft:0,x:10,z:12};
+  fx.paintEvent({...bolt,type:'launch'},5,{playerId:'player'});
+  assert.deepEqual(sounds.at(-1),{kind:'launch',kit:'lance'});
+  fx.syncFlights([bolt],5);fx.tick(.02);
+  motes.getMatrixAt(0,matrix);loc.setFromMatrixPosition(matrix);
+  assert.ok(Math.abs(loc.z-12)<.0001,'launched visual follows authoritative flight');
+  assert.equal(group.children.length,2,'no additional runtime draw batches');
+  fx.dispose();assert.equal(group.children.length,0);
+});

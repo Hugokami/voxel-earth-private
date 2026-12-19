@@ -411,3 +411,95 @@ test('primed Quick Charge is spent on one legal launch and clears on disable',()
   stepArena(m,ARENA_RESPAWN_SECONDS);
   assert.equal(p.chargePrimed,false);
 });
+
+function expanded(kit){
+  return ready({roster:[{id:'player',kit},...roster.slice(1)]});
+}
+test('Scatter is a short visible front wave with a weaker second hit and no covered or rear hit',()=>{
+  const m=expanded('scatter');
+  at(m,'player',0,0);
+  at(m,'one',0,-3);
+  at(m,'two',2.2,-4.6);
+  at(m,'three',-2.1,-5);
+  at(m,'four',0,4);
+  at(m,'five',0,-9);
+  const blocked=(a,b)=>a.x>=0&&b.x<0;
+  const shot=useArenaShot(m,'player',{blocked});
+  assert.equal(actor(m,'one').health,100);
+  assert.equal(drainArenaEvents(m)[0].type,'launch');
+  stepArena(m,.05);assert.ok(m.effects[0].radius>0);
+  stepArena(m,.6);
+  const output=hits(m);
+  assert.deepEqual(output.map(e=>[e.targetId,e.energy]),[['one',34],['two',17]]);
+  assert.ok(output.every(e=>e.effectId===shot.effectId));
+  assert.equal(actor(m,'three').health,100);
+  assert.equal(actor(m,'four').health,100);
+  assert.equal(actor(m,'five').health,100);
+  assert.equal(useArenaShot(m,'player'),null);
+  const behind=expanded('scatter');
+  at(behind,'player',0,0);at(behind,'one',-1,-3);
+  useArenaShot(behind,'player',{blocked});stepArena(behind,.6);
+  assert.equal(hits(behind).length,0,'no hidden hit through cover even as only target');
+});
+
+test('Arc Lance follows the moving car through its warning, exports one launch, then locks direction',()=>{
+  const m=expanded('lance');
+  at(m,'player',0,0);
+  at(m,'one',0,-18);at(m,'two',-18,1,Math.PI/2);
+  const shot=useArenaShot(m,'player');
+  assert.equal(shot.charging,true);
+  assert.deepEqual(drainArenaEvents(m).map(e=>e.type),['charge']);
+  assert.equal(useArenaShot(m,'player'),null);
+  stepArena(m,.18);
+  at(m,'player',2,1,Math.PI/2);stepArena(m,.23);
+  const pre=snapshotArena(m).effects[0];
+  assert.ok(pre.chargeLeft>0);
+  assert.equal(pre.sourceX,2);
+  assert.equal(pre.sourceZ,1);
+  assert.equal(drainArenaEvents(m).length,0);
+  assert.equal(actor(m,'one').health,100);
+  assert.equal(actor(m,'two').health,100);
+  stepArena(m,.01);
+  const [launch]=drainArenaEvents(m);
+  assert.equal(launch.type,'launch');
+  assert.equal(launch.effectId,shot.effectId);
+  assert.equal(launch.yaw,Math.PI/2);
+  assert.equal(launch.x,2);
+  assert.equal(snapshotArena(m).effects[0]?.chargeLeft,undefined,'charge telemetry ends at launch, not impact');
+  at(m,'player',2,2,0);stepArena(m,.7);
+  assert.deepEqual(hits(m).map(e=>[e.targetId,e.energy]),[['two',44]]);
+  assert.equal(actor(m,'one').health,100);
+});
+
+test('Arc Lance cannot fire after losing its car; a wall absorbs it; charge cannot stack',()=>{
+  const wall=expanded('lance');at(wall,'player',0,0);at(wall,'one',0,-12);
+  useArenaShot(wall,'player');
+  stepArena(wall,.91,{blocked:(a,b)=>a.z>=-3&&b.z<=-3});
+  assert.deepEqual(drainArenaEvents(wall).map(e=>e.type),['charge','launch','blocked']);
+  assert.equal(actor(wall,'one').health,100);
+  const m=expanded('lance');at(m,'player',0,0);at(m,'one',0,-5);
+  useArenaShot(m,'player');
+  actor(m,'player').powerCooldown=0;
+  assert.equal(useArenaShot(m,'player'),null,'a fresh cooldown cannot overlap a queued launch');
+  assert.equal(disableArenaVehicle(m,'player'),true);
+  stepArena(m,.8);
+  assert.deepEqual(drainArenaEvents(m).map(e=>e.type),['charge','expire']);
+  assert.equal(actor(m,'one').health,100);
+});
+
+test('Arc Lance protection windows follow exact contact from the charge boundary at either update partition',()=>{
+  const power=ARENA_POWER_KITS.lance;
+  const contact=power.windUp+(4-1.35-power.radius)/power.speed;
+  for(const protection of ['shield','guard'])for(const offset of [-.004,.004]){
+    function simulate(parts){
+      const m=expanded('lance');at(m,'player',0,0);at(m,'one',0,-4,Math.PI/2);
+      actor(m,'one')[protection]=contact+offset;
+      useArenaShot(m,'player');
+      for(const span of parts)stepArena(m,span);
+      return {health:actor(m,'one').health,events:drainArenaEvents(m).map(e=>[e.type,e.reason,e.energy])};
+    }
+    const once=simulate([.53]),split=simulate([.36,.061,.062,.047]);
+    assert.deepEqual(once,split);
+    assert.equal(once.health,offset<0?56:protection==='shield'?100:69);
+  }
+});

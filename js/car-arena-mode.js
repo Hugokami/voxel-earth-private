@@ -4,8 +4,9 @@ import { ARENA_PICKUP_RADIUS, applyArenaPickup, createArenaPickups, stepArenaPic
 import { createArenaPickupArt } from './car-arena-pickup-art.js';
 import { arenaForwardCue, createArenaClarity } from './car-arena-clarity.js';
 
-const KIT=['pulse','foam'];
-const COLOR={pulse:0x56d8ff,foam:0xf689ce};
+import {ARENA_SELECTABLE_KITS,ARENA_KIT_PRESENTATION,arenaKitSelectable} from './arena-loadouts.js';
+
+const CORE_RIVAL_KITS=['pulse','foam'];
 const WIDTH=1.65, PLAYER_REPLY_WINDOW=.65;
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const turn=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -58,7 +59,7 @@ function arenaOpponent(actor,actors,blocked){
 function incomingFlight(actor,flights,blocked){
   // Visible nearby flight only. Enemies also keep their existing road clearance and steering limits.
   for(const f of flights){
-    if(f.actorId===actor.id||!Number.isFinite(f.yaw))continue;
+    if(f.actorId===actor.id||f.chargeLeft>0||!Number.isFinite(f.yaw))continue;
     const dx=actor.x-f.x,dz=actor.z-f.z;
     const x=-Math.sin(f.yaw),z=-Math.cos(f.yaw),ahead=dx*x+dz*z,side=dx*z-dz*x;
     if(ahead>=0&&ahead<=9&&Math.abs(side)<Math.max(2.5,f.radius??0)&&!blocked(f,actor))
@@ -78,7 +79,7 @@ function chooseNext(nav,actor,driver,opponent){
     const bearing=heading(actor,n),bend=Math.abs(turn(bearing,actor.yaw));
     const distanceToRival=opponent?distance(n,opponent):0;
     const spacing=opponent?(driver.retreat>0?Math.max(0,19-distanceToRival)*.11:
-      Math.abs(distanceToRival-(actor.kit==='pulse'?13:10))*.055):0;
+      Math.abs(distanceToRival-ARENA_KIT_PRESENTATION[actor.kit].rivalRange)*.055):0;
     const spread=((Number(n.id)||0)*13+driver.idx*23+driver.legs*17)%11*.036;
     return bend*.63+spacing+spread;
   };
@@ -110,13 +111,15 @@ export function createCarArenaController({
     if(!match)return;
     const p=me(),leaderPoints=Math.max(0,...match.actors.filter(a=>a!==p).map(a=>a.score));
     const actionable=!locked()&&p.shield<=0;
-    const actionReady=actionable&&p.powerCooldown<=0&&match.effects.length<rules.ARENA_MAX_EFFECTS;
-    const threats=actionable?drivers.filter(d=>d.actor.active&&d.windup>0&&d.focus===p).map(d=>d.actor):[];
+    const charging=actionable&&p.kit==='lance'&&match.effects.some(shot=>shot.actorId===p.id&&shot.chargeLeft>0);
+    const actionReady=actionable&&!charging&&p.powerCooldown<=0&&match.effects.length<rules.ARENA_MAX_EFFECTS;
+    const threats=actionable?drivers.filter(d=>d.actor.active&&d.focus===p&&(d.windup>0||
+      d.actor.kit==='lance'&&match.effects.some(shot=>shot.actorId===d.actor.id&&shot.chargeLeft>0))).map(d=>d.actor):[];
     const cue=actionReady?arenaForwardCue(p,car.yaw,rules.ARENA_POWER_KITS[p.kit].range,map.powerBlocked):null;
     clarity?.show(cue,threats);
-    const actionText=actionReady?'Ready':p.shield>0?'Shielded':p.powerCooldown>0?Math.ceil(p.powerCooldown)+'s cooldown':'Charging';
+    const actionText=actionReady?'Ready':p.shield>0?'Shielded':charging?'Charging shot':p.powerCooldown>0?Math.ceil(p.powerCooldown)+'s cooldown':'Charging';
     onUpdate({hp:p.health,maxHp:p.maxHealth,points:p.score,leaderPoints,secondsLeft:Math.max(0,match.duration-match.elapsed),
-      actionReady,actionText,cooldownSeconds:p.powerCooldown,respawnSeconds:p.respawn,shielded:p.shield>0,guardSeconds:p.guard??0,chargePrimed:p.chargePrimed,feedback,threatWarning:threats.length>0});
+      actionReady,actionText,charging,cooldownSeconds:p.powerCooldown,respawnSeconds:p.respawn,shielded:p.shield>0,guardSeconds:p.guard??0,chargePrimed:p.chargePrimed,feedback,threatWarning:threats.length>0});
   }
   function syncCar(force=false){
     const p=me();
@@ -137,15 +140,17 @@ export function createCarArenaController({
     if(!p.active){car.speed=0;fireInputs.clear();padNotice=null;}
   }
   function start(player,kit,{seed=0}={}){
-    if(!KIT.includes(kit)||!player||typeof createRival!=='function')return false;
+    if(!arenaKitSelectable(kit)||!player||typeof createRival!=='function')return false;
     stop();
     car=player;
-    const roster=[{id:'player',kit},...Array.from({length:5},(_,i)=>({id:'rival-'+(i+1),kit:KIT[i%KIT.length]}))];
+    // Players choosing a familiar kit keep the established rival playlist.
+    const rivals=CORE_RIVAL_KITS.includes(kit)?CORE_RIVAL_KITS:ARENA_SELECTABLE_KITS;
+    const roster=[{id:'player',kit},...Array.from({length:5},(_,i)=>({id:'rival-'+(i+1),kit:rivals[i%rivals.length]}))];
     match=rules.createArenaMatch({roster,spawnSlots:map.spawnSlots,seed});
     paused=completed=false;playerRevision=-1;tune=arenaDriveSpec(car.spec);
     group=new T.Group();group.name='Afterglow Arena vehicles and feedback';scene.add(group);
     drivers=match.actors.filter(actor=>actor.id!=='player').map((actor,idx)=>{
-      const mesh=createRival({index:idx,kit:actor.kit,color:COLOR[actor.kit]});mesh.name=actor.id;
+      const mesh=createRival({index:idx,kit:actor.kit,color:ARENA_KIT_PRESENTATION[actor.kit].badge});mesh.name=actor.id;
       mesh.position.set(actor.x,map.driveY+.025,actor.z);mesh.rotation.y=actor.yaw;
       group.add(mesh);return {actor,mesh,idx,
         next:null,previous:null,legs:0,revision:-1,speed:0,think:.13+idx*.09,focus:null,windup:0,retreat:0,evade:null};
@@ -251,9 +256,10 @@ export function createCarArenaController({
     }
     const opponent=d.focus?.active?d.focus:null;
     const gap=opponent?distance(a,opponent):Infinity;
-    const shotRange=rules.ARENA_POWER_KITS[a.kit].range;
+    const power=rules.ARENA_POWER_KITS[a.kit],shotRange=power.range;
+    const charging=power.windUp>0&&match.effects.some(shot=>shot.actorId===a.id&&shot.chargeLeft>0);
     const engage=opponent&&liveTarget(a,opponent)&&a.shield<=0&&d.retreat<=0&&!d.evade&&
-      a.powerCooldown<.25&&gap<shotRange*.91&&
+      (a.powerCooldown<.25||charging)&&gap<shotRange*.91&&
       (d.speed<5&&gap<8||angleOf(a,opponent)<1.22)&&!map.powerBlocked(a,opponent);
     let target=nav.get(d.next);
     if(!target||distance(a,target)<5)target=chooseNext(nav,a,d,opponent);
@@ -280,7 +286,7 @@ export function createCarArenaController({
     d.mesh.position.set(a.x,map.driveY+.025,a.z);d.mesh.rotation.y=a.yaw;
     const inRange=opponent&&liveTarget(a,opponent)&&distance(a,opponent)<shotRange*.88;
     if(!inRange||a.shield>0||a.powerCooldown>0||d.retreat>0||d.evade!==null||
-       angleOf(a,opponent)>(a.kit==='pulse'?.23:.36)||map.powerBlocked(a,opponent)){
+       angleOf(a,opponent)>ARENA_KIT_PRESENTATION[a.kit].aimTolerance||map.powerBlocked(a,opponent)){
       d.windup=0;return;
     }
     const isPlayer=opponent===me();
@@ -293,7 +299,7 @@ export function createCarArenaController({
     d.windup+=dt;
     if(d.windup>=.22+d.idx*.035){
       d.windup=0;
-      if(fire(a.id)&&isPlayer)playerReply=PLAYER_REPLY_WINDOW;
+      if(fire(a.id)&&isPlayer)playerReply=PLAYER_REPLY_WINDOW+power.windUp;
     }
   }
   function tick(dt){

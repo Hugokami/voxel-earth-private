@@ -62,7 +62,7 @@ function setup(held=false){
   const elements={};
   for(const [,id] of html.matchAll(/id="car-arena-([^"]+)"/g)){assert.ok(!elements[id]);elements[id]=new Element();}
   const events=[],storage=memory(),classes=new Set();
-  const kits=['pulse','foam'].map(value=>({value,checked:false}));
+  const kits=['pulse','foam','scatter','lance'].map(value=>({value,checked:false}));
   elements.hud.hidden=true;
   elements.power.querySelector=()=>kits.find(kit=>kit.checked);
   elements.power.querySelectorAll=()=>kits;
@@ -81,7 +81,7 @@ test('native dialogs, one selected arcade weapon and safe result operations',()=
   assert.equal(e.picker.open,true);
   assert.equal(e.car.value,'1');
   assert.equal(e.car.options[1].textContent,'Van');
-  assert.deepEqual(kits.map(k=>k.checked),[false,true]);
+  assert.deepEqual(kits.map(k=>k.checked),[false,true,false,false]);
   assert.equal(e.setup.fire('submit').prevented,true);
   assert.equal(e.picker.open,false);
   assert.deepEqual(events.slice(0,2),[['open',null],['start',{carIndex:1,kit:'foam'}]]);
@@ -168,8 +168,8 @@ test('a second touch activates on pointerdown without propagating or double-firi
 test('Arena accessibility structure and responsive targets are scoped to Arena',()=>{
   assert.match(html,/<button class="mode-card land-arena"[^>]*aria-controls="car-arena-picker"/);
   assert.match(html,/<dialog id="car-arena-picker"[^>]*aria-labelledby="car-arena-title"/);
-  const radios=[...html.matchAll(/name="arena-power" type="radio" value="(pulse|arc|foam)"/g)];
-  assert.deepEqual(radios.map(r=>r[1]),['pulse','foam']);
+  const radios=[...html.matchAll(/name="arena-power" type="radio" value="([^"]+)"/g)];
+  assert.deepEqual(radios.map(r=>r[1]),['pulse','foam','scatter','lance']);
   assert.match(html,/<button type="button" id="car-arena-action"[^>]*aria-keyshortcuts="F"/);
   assert.match(html,/<div id="car-arena-status" role="status">/);
   assert.match(html,/<div id="car-arena-feedback" role="status" aria-atomic="true">/);
@@ -188,7 +188,7 @@ test('Arena accessibility structure and responsive targets are scoped to Arena',
 test('legacy Arc selection falls back to Pulse without writing records',()=>{
   const {ui,elements:e,events,storage,kits}=setup();
   ui.openPicker({cars:[{name:'Roadster'}],activeCar:0,kit:'arc'});
-  assert.deepEqual(kits.map(k=>k.checked),[true,false]);
+  assert.deepEqual(kits.map(k=>k.checked),[true,false,false,false]);
   e.setup.fire('submit');
   assert.deepEqual(events,[['start',{carIndex:0,kit:'pulse'}]]);
   assert.equal(storage.writes.length,0);
@@ -310,4 +310,29 @@ test('production held Fire supports a second touch, cancels correctly, and does 
   assert.match(e.feedback.textContent,/Integrity full.*Repair stays available/);
   e.action.fire('click',{detail:0});
   assert.deepEqual(events.at(-1),['power',null]);
+});
+
+test('expanded stock choices select native radio values, display charge state, and retain independent bests',()=>{
+  const {ui,elements:e,storage,events}=setup();
+  const cars=[{name:'Roadster'}];
+  assert.equal(recordCarArenaBest(storage,'foam',5).best,5);
+  ui.openPicker({cars,activeCar:0,kit:'lance'});
+  e.setup.fire('submit');
+  assert.deepEqual(events.at(-1),['start',{carIndex:0,kit:'lance'}]);
+  ui.showHud();
+  ui.update({charging:true,actionReady:false,cooldownSeconds:2,hp:100});
+  assert.equal(e['action-name'].textContent,'Arc Lance');
+  assert.equal(e['action-state'].textContent,'Charging shot');
+  assert.equal(e.action.getAttribute('aria-disabled'),'true');
+  e.action.fire('click',{detail:0});
+  assert.equal(events.filter(([name])=>name==='power').length,0);
+  ui.showResults({points:2,completed:true});
+  assert.equal(carArenaBest(storage,'lance'),2);
+  assert.equal(carArenaBest(storage,'foam'),5);
+  assert.equal(carArenaBest(storage,'scatter'),null);
+  ui.openPicker({cars,activeCar:0,kit:'scatter'});
+  e.setup.fire('submit');
+  assert.deepEqual(events.at(-1),['start',{carIndex:0,kit:'scatter'}]);
+  ui.showHud();
+  assert.equal(e['action-name'].textContent,'Scatter Burst');
 });
