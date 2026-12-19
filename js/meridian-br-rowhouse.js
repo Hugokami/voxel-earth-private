@@ -1,75 +1,53 @@
-// One surveyed local BR pilot. Stock BR and every Creative path are separate.
-import {B} from './world.js';
-import {QUAY_CURB} from './br-meridian-east.js';
-import {createMeridianHousePlacementAdapter,MERIDIAN_HOUSE_SURVEY_REVISION} from './meridian-house-placement.js';
+// Explicit native BR capability; Creative and other packed loads are separate.
+import {prepareBrMeridianHousing,BR_MERIDIAN_ROWHOUSE_SURVEY} from './meridian-br-housing.js';
 
+export {BR_MERIDIAN_ROWHOUSE_SURVEY};
 export const BR_MERIDIAN_ROWHOUSE_PILOT=true;
-const PACK='assets/br_cheminecraft.bin.gz',SITE='br-glass-verge-rowhouse',PREFIX='meridian-kit/'+SITE+'/';
-const scope=new WeakMap();
+// Enable in a staged candidate only after its clustered bot navigation is ready.
+export const BR_MERIDIAN_REMAINING_HOUSES=false;
+const PACK='assets/br_cheminecraft.bin.gz', PREFIX='meridian-kit/br-glass-verge-';
+const scope=new WeakMap(),NONE=Object.freeze([]);
 const box={x0:183,x1:192,z0:66,z1:79},FLOOR=20;
 const nodes=[{x:181.5,z:64.5},{x:193.5,z:64.5},{x:193.5,z:80.5},{x:181.5,z:80.5}];
 const minX=nodes[0].x,maxX=nodes[1].x,minZ=nodes[0].z,maxZ=nodes[2].z;
 const door={x:187,z:79.5};
-const safeSupport=new Set([B.GRASS,B.DIRT,B.STONE,B.SIDEWALK,QUAY_CURB]);
-export const BR_MERIDIAN_ROWHOUSE_SURVEY=Object.freeze({
-  id:SITE,kit:'rowhouse',x:183,y:19,z:66,turn:2,revision:MERIDIAN_HOUSE_SURVEY_REVISION,
-  roadPath:Object.freeze([
-    ...Array.from({length:8},(_,i)=>Object.freeze([187-i,79])),
-    ...Array.from({length:22},(_,i)=>Object.freeze([180,80+i]))
-  ])
-});
-const prepare=createMeridianHousePlacementAdapter([BR_MERIDIAN_ROWHOUSE_SURVEY],{battleRoyale:true});
 
 function eligible(map){
   return map?.id==='cheminecraft'&&map.packUrl===PACK&&map.brEntrywaysRevision!=null&&
     !!map.eastDistrict&&!map.creativeApron&&!map.circuit;
 }
-export function withBrMeridianRowhouse(map,enabled=false){
+export function withBrMeridianRowhouse(map,enabled=false,{remaining=BR_MERIDIAN_REMAINING_HOUSES}={}){
   if(enabled!==true||!eligible(map))return map;
   const copy={...map};
-  scope.set(copy,{applied:false});
+  scope.set(copy,{remaining:remaining===true,full:false,plots:NONE});
   return copy;
 }
-export function appliedBrMeridianRowhouse(map){return scope.get(map)?.applied===true;}
+export function appliedBrMeridianHouses(map){return scope.get(map)?.plots??NONE;}
+export function appliedBrMeridianRowhouse(map){
+  return appliedBrMeridianHouses(map).some(s=>s.id===BR_MERIDIAN_ROWHOUSE_SURVEY.id);
+}
 export function sameBrMeridianRowhouse(previous,next){
   const a=scope.get(previous),b=scope.get(next);
   if(!b)return !a;
-  if(!a?.applied)return false;
-  b.applied=true;
-  return true;
-}
-function packed(chunks,x,y,z){
-  const c=chunks.get((x>>4)+','+(z>>4));
-  if(!c||y<0)return null;
-  return y>=c.height?B.AIR:c.data[(x&15)+16*(z&15)+y*256]??null;
-}
-function certifiedPerimeter(chunks){
-  for(let x=Math.floor(minX);x<=Math.floor(maxX);x++)for(let z=Math.floor(minZ);z<=Math.floor(maxZ);z++){
-    if(x!==Math.floor(minX)&&x!==Math.floor(maxX)&&z!==Math.floor(minZ)&&z!==Math.floor(maxZ))continue;
-    if(!safeSupport.has(packed(chunks,x,FLOOR-1,z))||!safeSupport.has(packed(chunks,x,FLOOR-2,z)))return false;
-    for(let y=FLOOR;y<=FLOOR+2;y++)if(packed(chunks,x,y,z)!==B.AIR)return false;
-  }
+  // Do not pin a failed district survey to a warm Rowhouse-only fallback.
+  if(!a?.plots.length||a.remaining!==b.remaining||b.remaining&&!a.full)return false;
+  b.plots=a.plots;b.full=a.full;
   return true;
 }
 export function applyBrMeridianRowhouse(chunks,map){
   const state=scope.get(map);
   if(!state)return chunks;
-  state.applied=false;
+  state.plots=NONE;state.full=false;
   const original=Array.isArray(map.brOpenEntries)?map.brOpenEntries:[];
   const entries=original.filter(p=>typeof p?.id!=='string'||!p.id.startsWith(PREFIX));
   if(entries.length!==original.length)map.brOpenEntries=entries;
-  if(!(chunks instanceof Map)||!eligible(map)||!certifiedPerimeter(chunks))return chunks;
-  let result;
-  try{result=prepare(chunks,map,{mode:'br',enabled:true,siteIds:[SITE]});}
-  catch{return chunks;}
-  if(result?.reason||result?.placed.length!==1)return chunks;
-  for(const {cells,dx:nx,dz:nz,id,clearHeight:height} of result.portals){
-    const width=cells.length;
-    entries.push({id,x:cells.reduce((sum,p)=>sum+p[0],0)/width,y:cells[0][1],
-      z:cells.reduce((sum,p)=>sum+p[2],0)/width,nx,nz,width,height});
-  }
+  if(!eligible(map))return chunks;
+  const result=prepareBrMeridianHousing(chunks,map,state.remaining);
+  if(!result)return chunks;
+  for(const plot of result.plots)for(const {id,x,y,z,nx,nz,width,height} of plot.openings)
+    entries.push({id,x:x-.5,y,z:z-.5,nx,nz,width,height});
   map.brOpenEntries=entries;
-  state.applied=true;
+  state.plots=result.plots;state.full=result.full;
   return result.chunks;
 }
 
