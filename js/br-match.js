@@ -5,6 +5,7 @@ import {ProfileGeometry} from './profile-geometry.js';
 import {FieldGrid,fieldReachDistance} from './field-grid.js';
 import {districts,islandSchedule,islandReplay} from './island-events.js';
 import {placement,blocked as competitionBlocked} from './competition.js';
+import {createBrCarBotImpact} from './br-car-bot-impact.js';
 import {syncBrWeaponGlyph} from './br-weapon-hud.js';
 import {placeMuzzleTracer,visualLaunchOffset,updateLaunchVisual} from './rendered-muzzle.js';
 import * as THREE from 'three';
@@ -563,6 +564,8 @@ export function createBattleRoyaleController({
     for(const item of items)spawnLootItem(item,x,z,y,pack);
   }
 
+  const carBotImpact=createBrCarBotImpact(),impactPoint=new THREE.Vector3(),impactDir=new THREE.Vector3();
+  const carBotHooks={occluded:carBotCovered,onContact:hitBotWithCar};
   const botSys = createBRBotSystem({
     scene, interior,groundY, raycastDir, audio, spawnParticle,
     onKillFeed: addKillFeedEntry,
@@ -573,6 +576,23 @@ export function createBattleRoyaleController({
     },
     onSpawnDeathCrate: spawnDeathCrate
   });
+
+  function carBotCovered(from,to){
+    impactPoint.set(from.x,from.y+.64,from.z);
+    impactDir.set(to.x-from.x,to.y-from.y+.06,to.z-from.z);
+    const length=impactDir.length();
+    return length>.05&&!!raycastDir(impactPoint,impactDir.multiplyScalar(1/length),length-.04);
+  }
+  function hitBotWithCar(bot,points){
+    const hp=bot.hp;
+    botSys.damageBot(bot,points,0,0,'YOU','CAR IMPACT',true);
+    const dealt=hp-bot.hp;
+    if(dealt<=0)return;
+    loadout.damageDealt+=dealt;
+    impactPoint.copy(bot.pos);impactPoint.y+=.8;
+    spawnFloatingDmg(impactPoint,dealt);
+    triggerHitmarker(false,true);
+  }
 
   function spawnSupplyDropCrate(x, z) {
     const y = groundY(x, z);
@@ -589,6 +609,7 @@ export function createBattleRoyaleController({
   }
 
   function startMatch(seed = Math.floor(Math.random() * 99999) + 1, mapCfg = null) {
+    carBotImpact.reset();
     active = true;
     activeMap = mapCfg;signs(mapCfg);
     phase = 'plane';
@@ -663,6 +684,7 @@ export function createBattleRoyaleController({
   }
 
   function stopMatch() {
+    carBotImpact.reset();
     active = false;
     landmarks.visible=false;if(quayWater)quayWater.visible=false;signs(null);
     for(const s of smokes)s.mesh.removeFromParent();
@@ -1250,6 +1272,9 @@ export function createBattleRoyaleController({
         }
       }
     }
+
+    const botCarHits=carBotImpact.tick(dt,phase==='combat'&&curMode==='car'?ridingVeh:null,botSys.bots,carBotHooks);
+    if(botCarHits)audio.playBump?.();
 
     // Bots + vehicles update
     const focus = { x: state.px, y: state.py, z: state.pz };
