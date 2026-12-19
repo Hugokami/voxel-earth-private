@@ -43,9 +43,7 @@ import {worldStore,validateBackup} from './world-store.js';
 import { createDriftRun } from './drift-run.js';
 import {raceSlideIntent,raceCoastDrag,steerRaceCar} from './race-drift.js';
 import { createFieldLife, readFieldData } from './field-life.js';
-import {initLauncher,showLoader,hideLoader} from './launcher.js';
-import {makeNeighborhood,spawn as neighborhoodSpawn} from './neighborhood.js';
-import {dailyRoute,routes,modes as neighborhoodModes,readRecord,courierJobs,routeSettings} from './neighborhood-rules.js';
+import {initLauncher,showLoader,hideLoader,stripRetiredModeLinks} from './launcher.js';
 import { reticle, getAimSensitivity, setAimSensitivity } from './reticle.js';
 import { createBrFrameBudget, createBrPressBuffer } from './br-frame-pacing.js';
 import { stick } from './challenge-rules.js';
@@ -92,6 +90,7 @@ import { RedstoneEngine } from './redstone.js';
 import { RESOURCE_DEFS, CRAFT_RECIPES, CraftingAndLoot, recipeGrid, gridMatches } from './crafting.js';
 const IS_MOBILE = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0 && window.innerWidth <= 920);
 const worldUrl = new URL(location.href);
+if(stripRetiredModeLinks(worldUrl))history.replaceState(null,'',worldUrl);
 const ruralWorld = worldUrl.searchParams.get('world') === 'survival';
 const sandboxSession=['launch','world','slot','legacy'].some(key=>worldUrl.searchParams.has(key));
 const slotId=worldUrl.searchParams.get('slot');
@@ -1794,7 +1793,6 @@ function batchConceptBody(root) {
 }
 
 let brMatch = null, racingCtrl = null, creativeSandbox = null, wuwaMinimap = null, garageShowroom = null, activeTank = null;
-let neighborhood=null, neighborhoodLoading=false;
 let carArena=null,carArenaUi=null,arenaLaunching=false,lastArenaSetup=null;
 const phantomPhase=createPhantomPhase();
 async function equipCarSpec(idx, paintHex = null,allowSoloTune=true) {
@@ -3595,7 +3593,6 @@ function tryBrFirePress(){
   brPressBuffer.press(performance.now(),brActiveWeapon(),brMatch.fireDelay,primaryAction);
 }
 function primaryAction(){
-  if(neighborhood?.active)return;
   if (brMatch?.active) {
     if(!canBrFire())return false;
     if (state.mode === 'tank' && activeTank) {
@@ -3622,7 +3619,7 @@ function primaryAction(){
 }
 function savedWorldPlaying(){
   return sandboxSession&&state.started&&!state.loading&&!crossing&&!needs.ended&&!activeCustomMap&&
-    !brMatch?.active&&!racingCtrl?.active&&!creativeSandbox?.active&&!neighborhood?.active&&!carArena?.active&&!challenges.active;
+    !brMatch?.active&&!racingCtrl?.active&&!creativeSandbox?.active&&!carArena?.active&&!challenges.active;
 }
 function canEditWorld(){
   return savedWorldPlaying()&&state.mode==='foot'&&!riding&&!saveBlocked&&Boolean(repository)&&!buildPending&&
@@ -3800,19 +3797,14 @@ function updateFoot(dt) {
   }
 
   if(activeRealm?.id==='aether'&&(keys.Space||touchState.up))state.vy=Math.max(-2.2,state.vy);
-  const courierImpact=neighborhood?.tracksCargo;
-  const incomingX=state.vx,incomingZ=state.vz;
   const nx = state.px + state.vx * dt;
   const safeX = !state.sneaking || !state.onGround || boxCollidesWorld(nx, state.py - 0.5, state.pz, 0.25, 0.4);
-  if(neighborhood?.blocked(nx,state.py+.05,state.pz,.28,1.72))state.vx=0;
-  else if (safeX && !boxCollidesWorld(nx, state.py + 0.05, state.pz, 0.28, 1.72)) state.px = nx;
+  if (safeX && !boxCollidesWorld(nx, state.py + 0.05, state.pz, 0.28, 1.72)) state.px = nx;
   else if (!state.sneaking && (state.onGround||swimming) && !roomDetails.physics.blocked(nx,state.py+.05,state.pz,.28,1.72) && !boxCollidesWorld(nx, state.py + 1.06, state.pz, 0.28, 1.72)) { state.px = nx; state.py += 1.02; stairOffset = Math.min(1.02,stairOffset+1.02); }
 
-  const hitX=courierImpact&&safeX&&state.px!==nx?Math.abs(incomingX):0;
   const nz = state.pz + state.vz * dt;
   const safeZ = !state.sneaking || !state.onGround || boxCollidesWorld(state.px, state.py - 0.5, nz, 0.25, 0.4);
-  if(neighborhood?.blocked(state.px,state.py+.05,nz,.28,1.72))state.vz=0;
-  else if (safeZ && !boxCollidesWorld(state.px, state.py + 0.05, nz, 0.28, 1.72)) state.pz = nz;
+  if (safeZ && !boxCollidesWorld(state.px, state.py + 0.05, nz, 0.28, 1.72)) state.pz = nz;
   else if (!state.sneaking && (state.onGround||swimming) && !roomDetails.physics.blocked(state.px,state.py+.05,nz,.28,1.72) && !boxCollidesWorld(state.px, state.py + 1.06, nz, 0.28, 1.72)) { state.pz = nz; state.py += 1.02; stairOffset = Math.min(1.02,stairOffset+1.02); }
 
   if(activeRealm&&(state.py<4||Math.hypot(state.px-activeRealm.x,state.pz-activeRealm.z)>145)){
@@ -3820,12 +3812,8 @@ function updateFoot(dt) {
     state.vx=state.vy=state.vz=0;
     showPrompt('Returned to the gate',2);
   }
-  const fallSpeed=-state.vy, airBeforeLanding=!state.onGround;
+  const fallSpeed=-state.vy;
   moveFootVertically(dt);
-  if(courierImpact){
-    const hitZ=safeZ&&state.pz!==nz?Math.abs(incomingZ):0;
-    neighborhood.impact(Math.max(hitX,hitZ),airBeforeLanding&&state.onGround?fallSpeed:0);
-  }
   if(ruralWorld){
     const below=getBlock(state.px,state.py-.12,state.pz);
     if(state.onGround&&below!==B.MAGMA&&!inWater)lastSafe=[state.px,state.py,state.pz];
@@ -3860,8 +3848,6 @@ function updateFoot(dt) {
 // stay exactly on the supporting face, even when gravity moves less than 1 cm.
 function moveFootVertically(dt) {
   const delta = state.vy * dt;
-  const modelY=neighborhood?.vertical(state.px,state.py,state.pz,delta);
-  if(modelY!=null){state.py=modelY;state.vy=0;state.onGround=delta<=0;return;}
   const landingY=roomDetails.physics.support(state.px,state.py,state.pz,delta);
   if(landingY!==null){state.py=landingY;state.vy=0;state.onGround=true;return;}
   const rising = delta > 0;
@@ -3973,7 +3959,7 @@ const phantomWorld={
 function phantomDrive(){
   return phantomMayPhase({id:vehicles.car.spec?.id,driving:state.mode==='car',creative:state.gameMode==='creative',
     otherMode:ruralWorld||brMatch?.active||racingCtrl?.active||raceLaunching||carArena?.active||arenaLaunching||
-      neighborhood?.active||neighborhoodLoading||challenges.active||driftRun.active});
+      challenges.active||driftRun.active});
 }
 function updatePhantomHud(available){
   if(phaseButton.hidden===available)phaseButton.hidden=!available;
@@ -4410,7 +4396,7 @@ window.addEventListener('keydown', (e) => {
   if(e.code==='Escape'&&!e.repeat&&document.getElementById('quick-pause-modal')?.classList.contains('open')){
     e.preventDefault();document.getElementById('qp-resume').click();return;
   }
-  if(needs.ended||document.querySelector('.settings-sheet[open]')||((brMatch?.active||racingCtrl?.active||creativeSandbox?.active||neighborhood?.active)&&blocked()))return;
+  if(needs.ended||document.querySelector('.settings-sheet[open]')||((brMatch?.active||racingCtrl?.active||creativeSandbox?.active)&&blocked()))return;
   const k = mappedCode(e.code,state.gameMode);
   if(carArena?.active){
     if(!state.started||state.loading||e.repeat||carArena.ended||document.hidden||e.target.closest?.('input,select,textarea,a'))return;
@@ -4422,14 +4408,6 @@ window.addEventListener('keydown', (e) => {
     if(k==='KeyV'){state.camFirstPerson=!state.camFirstPerson;updateModeUI();return;}
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyX'].includes(k)&&
       !(k==='Space'&&e.target.closest?.('button'))){e.preventDefault();keys[k]=true;}
-    return;
-  }
-  if(neighborhood?.active){
-    if(!state.started||neighborhood.ended||e.repeat||e.target.closest?.('input,select,textarea,a')||k==='Space'&&e.target.closest?.('button'))return;
-    if(k==='Escape'||k==='KeyE'){e.preventDefault();if(k==='Escape')document.getElementById('btn-quick-pause').click();else neighborhood.interact(neighborhoodPlayer());return;}
-    if(k==='KeyV'){state.camFirstPerson=!state.camFirstPerson;updateModeUI();return;}
-    if(k==='KeyM'){toggleMute();return;}
-    if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Space'].includes(k)){e.preventDefault();keys[k]=true;}
     return;
   }
   if(document.getElementById('travel-map').open||fieldLife.paused()||survivalWorld.paused()||!state.started||e.repeat)return;
@@ -4549,7 +4527,7 @@ document.addEventListener('pointerlockchange',()=>{
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (e.sourceCapabilities?.firesTouchEvents || !state.started || (roadCombat.active && e.button===0)) return; audio.init();
   if (state.invOpen) return;
-  if (state.mode === 'foot' && e.button === 1) { e.preventDefault(); if(!neighborhood?.active)pickBlockUnderCrosshair(); return; }
+  if (state.mode === 'foot' && e.button === 1) { e.preventDefault(); pickBlockUnderCrosshair(); return; }
   if ((brMatch?.active || creativeSandbox?.active) && state.mode === 'tank' && e.button === 0) {
     state.holdBtn = 0; primaryAction();
   }
@@ -4597,7 +4575,7 @@ window.addEventListener('mouseup', (e) => {
 });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 renderer.domElement.addEventListener('wheel', (e) => {
-  if (!state.started||neighborhood?.active) return;
+  if (!state.started) return;
   if (state.mode === 'foot') selectHotbar(state.selectedSlot + (e.deltaY > 0 ? 1 : -1));
   else state.orbitDist = Math.max(5.5, Math.min(28, state.orbitDist + e.deltaY * 0.01));
 }, { passive: true });
@@ -4669,7 +4647,6 @@ bindHold('power-plus','powerUp'); bindHold('power-minus','powerDown');
 bindHold('t-up', 'up'); bindHold('t-down', 'down'); bindHold('t-brake', 'brake'); bindHold('t-jetpack', 'jetpack');
 let lastJumpTapMs = 0;
 document.getElementById('t-up')?.addEventListener('pointerdown', (e) => {
-  if(neighborhood?.active)return;
   if (brMatch?.active) {
     if (brMatch.phase === 'plane') { e.stopPropagation(); brMatch.ejectFromPlane(false); }
     else if (brMatch.phase === 'skydive') { e.stopPropagation(); brMatch.deployChuteNow(); }
@@ -5122,11 +5099,11 @@ function startExp(mode, onReady = null, warmRender = null, onReveal = null) {
   }
   enterMode(mode);
   const intro = document.getElementById('intro-overlay');
-  showLoader((arenaLaunching?'arena':document.body.dataset.neighborhood)||(document.body.classList.contains('mode-race')?'racing':(document.body.classList.contains('mode-br')?'br':'creative')),'Building terrain',true);
+  showLoader(arenaLaunching?'arena':document.body.classList.contains('mode-race')?'racing':document.body.classList.contains('mode-br')?'br':'creative','Building terrain',true);
   state.loading = true;
   const focus = mode === 'foot' ? { x: state.px, z: state.pz } : vehicles[mode].pos;
   const pcx = Math.floor(focus.x / CHUNK), pcz = Math.floor(focus.z / CHUNK);
-  const rad = arenaLaunching?5:ruralWorld || (IS_MOBILE&&neighborhoodLoading) ? 5 : mode === 'plane' ? 8 : 7;
+  const rad = arenaLaunching||ruralWorld ? 5 : mode === 'plane' ? 8 : 7;
   const targets = [];
   for (let dz = -rad; dz <= rad; dz++) {
     for (let dx = -rad; dx <= rad; dx++) {
@@ -5558,77 +5535,6 @@ async function launchRace(tr,idx,car,format,requestedRules='classic'){
       });
   }finally{raceLaunching=false;}
 }
-const neighborhoodPlayer=()=>({x:state.px,y:state.py,z:state.pz,yaw:state.yaw});
-function resetNeighborhood(mode,routeId,job){
-  releaseControls();
-  if(state.mode!=='foot')enterMode('foot');
-  Object.assign(state,{
-    px:neighborhoodSpawn.x,py:neighborhoodSpawn.y,pz:neighborhoodSpawn.z,yaw:neighborhoodSpawn.yaw,pitch:0,
-    vx:0,vy:0,vz:0,flyMode:false,camFirstPerson:true,slideTimer:0,
-  });
-  neighborhood.start(mode,routeId,job);
-  updateModeUI();
-}
-async function launchNeighborhood(mode,routeId,job){
-  if(sandboxSession||neighborhoodLoading||neighborhood?.active)return;
-  neighborhoodLoading=true;
-  document.getElementById('neighborhood-routes').close();
-  brMatch?.stopMatch();racingCtrl?.stopRace();creativeSandbox?.stop();releaseControls();
-  state.started=false;
-  showLoader(mode,'Preparing downtown routes');
-  try{await activateCustomWorldPack(null);}
-  catch(error){neighborhoodLoading=false;return loadFailed(error);}
-  document.body.dataset.neighborhood=mode;
-  document.body.classList.add('mode-neighborhood');
-  document.body.classList.remove('mode-br','mode-race','mode-creative');
-  neighborhood??=makeNeighborhood({scene,player:neighborhoodPlayer,release:releaseControls,reset:resetNeighborhood,interactionBlocked:blocked,mobile:IS_MOBILE,actionKey:()=>keyLabel('KeyE','creative')});
-  Object.assign(state,{px:neighborhoodSpawn.x,py:neighborhoodSpawn.y,pz:neighborhoodSpawn.z});
-  setGameMode('creative',true);building=false;
-  state.timeOfDay=.27;
-  for(const v of vehicleList)v.mesh.visible=false;
-  playModeSoundtrack('creative');
-  startExp('foot',()=>{neighborhoodLoading=false;resetNeighborhood(mode,routeId,job);});
-}
-const neighborhoodRoutes=document.getElementById('neighborhood-routes');
-function chooseNeighborhoodRoute(mode){
-  if(sandboxSession||neighborhoodLoading||neighborhood?.active||neighborhoodRoutes.open)return;
-  const today=dailyRoute(mode), list=document.getElementById('neighborhood-route-list');
-  let storage;
-  try{storage=window.localStorage;}catch{}
-  document.getElementById('neighborhood-routes-title').textContent=neighborhoodModes[mode].title;
-  const jobs=document.getElementById('courier-work-orders'), jobList=document.getElementById('courier-job-list');
-  const description=document.getElementById('courier-job-description');
-  let job='classic';
-  function renderRoutes(){
-    list.replaceChildren(...[...routes].sort((a,b)=>Number(b.id===today)-Number(a.id===today)).map(route=>{
-    const button=document.createElement('button');button.type='button';button.id='neighborhood-route-'+route.id;
-    const title=document.createElement('strong');title.textContent=route.name;
-    const caption=document.createElement('small');caption.textContent=route.description;
-    if(route.id===today){const badge=document.createElement('span');badge.className='route-today';badge.textContent='Today';title.append(' ',badge);}
-    if(job==='express')caption.append(' '+routeSettings(mode,route.id,job).seconds+' s deadline.');
-    const best=readRecord(storage,mode,false,route.id,job);
-    if(best!==null)caption.append(' '+(mode==='courier'?'Best: '+(job==='fragile'?best+'% condition':best.toFixed(1)+' s')+'.':'Stamps: '+best+'/3.'));
-    button.append(title,caption);button.onclick=()=>launchNeighborhood(mode,route.id,job);
-    return button;
-    }));
-  }
-  jobs.hidden=mode!=='courier';jobList.replaceChildren();
-  if(mode==='courier'){
-    description.textContent=courierJobs[job].description;
-    for(const [id,data] of Object.entries(courierJobs)){
-      const chip=document.createElement('label'), input=document.createElement('input');
-      chip.id='courier-job-option-'+id;
-      input.id='courier-job-'+id;input.type='radio';input.name='courier-job';input.value=id;input.checked=id===job;
-      const label=document.createElement('span');label.textContent=data.name;
-      chip.append(input,label);jobList.append(chip);
-      input.onchange=()=>{job=id;description.textContent=data.description;renderRoutes();};
-    }
-  }
-  renderRoutes();neighborhoodRoutes.showModal();
-}
-document.getElementById('neighborhood-routes-close').onclick=()=>neighborhoodRoutes.close();
-document.getElementById('btn-start-courier').addEventListener('click',()=>chooseNeighborhoodRoute('courier'));
-document.getElementById('btn-start-hunt').addEventListener('click',()=>chooseNeighborhoodRoute('hunt'));
 document.getElementById('btn-start')?.addEventListener('click', openBrMapSelector);
 document.getElementById('br-map-close')?.addEventListener('click', () => document.getElementById('br-map-modal')?.classList.remove('open'));
 document.getElementById('btn-start-creative')?.addEventListener('click', openCreativeMapSelector);
@@ -6502,7 +6408,7 @@ function animate() {
   else if(!blocked()&&brFrameBudget.observe(elapsed*1000))resizeBrPlayfield();
   if(preparingGate)return;
   if(state.started&&!state.loading&&((carArena?.active&&(carArena.paused||carArena.ended||blocked()))||
-    (brMatch?.active||racingCtrl?.active||creativeSandbox?.active||neighborhood?.active)&&(blocked()||neighborhood?.ended))){
+    (brMatch?.active||racingCtrl?.active||creativeSandbox?.active)&&blocked())){
     brVehicleEntry?.clear();
     if(brMatch?.active)brPressBuffer.clear();
     audio.updateEngine('foot',0);
@@ -6541,7 +6447,7 @@ function animate() {
   waterUniforms.uTime.value = t;
   if (state.bumpCd > 0) state.bumpCd -= dt;
   promptTimer = Math.max(0, promptTimer - dt);
-  const canBoard=state.started&&state.mode==='foot'&&!state.invOpen&&!brMatch?.active&&!neighborhood?.active;
+  const canBoard=state.started&&state.mode==='foot'&&!state.invOpen&&!brMatch?.active;
   const lift=canBoard&&nearestLift();
   const nearby=canBoard&&findNearestVehicle();
   if(creativeSandbox?.active)document.body.classList.toggle('sb-nearby',Boolean(nearby||lift));
@@ -6719,7 +6625,7 @@ function animate() {
     }
   }
   const fieldPaused=fieldLife.paused()||survivalWorld.paused()||document.getElementById('travel-map').open||Boolean(document.querySelector('#craft-modal.open,#chest-modal.open'));
-  if(standardEarth&&!brMatch?.active&&!racingCtrl?.active&&!creativeSandbox?.active&&!neighborhood?.active&&state.started&&!state.loading&&!fieldPaused)fieldLife.update(focus,dt,t);
+  if(standardEarth&&!brMatch?.active&&!racingCtrl?.active&&!creativeSandbox?.active&&state.started&&!state.loading&&!fieldPaused)fieldLife.update(focus,dt,t);
   survivalWorld.update(focus,fieldPaused?0:dt,t,state.started&&!state.loading&&state.gameMode==='survival',state.mode==='foot');
   if (state.started && !state.loading && !fieldPaused) {
     gardenSystem?.update(focus);
@@ -6746,8 +6652,6 @@ function animate() {
       }
     } else if (creativeSandbox?.active) {
       creativeSandbox.update(dt, t);
-    } else if(neighborhood?.active){
-      neighborhood.update(dt,neighborhoodPlayer());
     } else {
       roadCombat.update(dt);
       mobSys.update(dt, t);

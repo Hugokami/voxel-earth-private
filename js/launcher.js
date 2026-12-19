@@ -3,10 +3,19 @@ const modes={
   br:['btn-start','Pick a landing spot and outlast 29 rivals as the storm closes in.','Solo   ·   2 maps','Choose map','M2 12a10 10 0 0 1 20 0Q17 8 12 12 7 8 2 12Zm0 0 9 9h2l9-9m-10 0v9M7 10q0-5 5-8 5 3 5 8'],
   racing:['btn-start-racing','Chase your best time or take on the championship.','6 circuits   ·   9 events','Set up race','M4 22V4c6-6 10 5 17 0v11c-7 5-11-6-17 0M4 9c6-6 10 5 17 0M10 3v11m5-9v11'],
   creative:['btn-start-creative','Explore a map, fly or summon a vehicle. To build and save, open My Worlds.','Free roam   ·   4 worlds','Choose world','M12 1 22 6v12l-10 5-10-5V6Zm0 22V11L2 6m20 0-10 5M7 3.5l10 5V14'],
-  courier:['btn-start-courier','Load at Dispatch, then beat the clock to three drop-offs.','Timed route · 3 drop-offs','Run route','M3 7 12 2l9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M7 5l10 5'],
-  hunt:['btn-start-hunt','Find three neighborhood landmarks and fill in your stamp card.','Free roam · 3 landmarks','Explore','M20 9c0 5-8 12-8 12S4 14 4 9a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'],
   arena:['car-arena-launch','Aim with your car and outscore five rivals in a short solo match.','Solo arcade · 2 weapons','Enter arena','M3 14v-4l3-4h12l3 4v4m-18 0h18m-16 0v3m14-3v3M7 11h2m6 0h2M9 2h6']
 };
+const retiredModes=new Set(['courier','courier-run','courier-van','hunt','landmark-hunt','landmark-haunt']);
+export function stripRetiredModeLinks(url){
+  let changed=false;
+  for(const key of ['event','launch','world']){
+    if(retiredModes.has(url.searchParams.get(key)?.trim().toLowerCase().replace(/[\s_]+/g,'-'))){
+      url.searchParams.delete(key);
+      changed=true;
+    }
+  }
+  return changed;
+}
 function backdrop(el,key){el.dataset.world=key;}
 const glyph=path=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
 export function initLauncher(){

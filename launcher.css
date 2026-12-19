@@ -152,7 +152,6 @@ body.photographing > :not(#canvas-wrap):not(#photo-mode){visibility:hidden!impor
   #career .wallet-head{margin-bottom:8px;padding-block:5px}
   #career #wallet-total{min-height:58px}
 }
-#neighborhood-compass{font-size:11px;font-weight:750;color:#245047;margin:0 0 5px}
 #career :focus-visible,[data-open-wallet]:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #btn-quick-pause svg{color:var(--trim,#ffda57)}
 #qp-wallet{min-height:44px;border-color:var(--trim,#ffda57)}
@@ -408,65 +407,14 @@ body.mode-race #race-countdown{font:italic 800 clamp(48px,12vh,104px) BarlowRace
   #garage-modal:not(.challenge-picker) :is(.gar-card,.gar-tab,#gar-close){min-height:44px}
 }
 #swim-meter:not([hidden]){position:fixed;z-index:120;top:21%;left:50%;transform:translateX(-50%);background:#081622dc;border-bottom:3px solid #59e5ff;padding:5px 12px;color:white;font:700 12px system-ui;pointer-events:none}
-/* Neighborhood routes: waxed dispatch card, ink stamps and a visible waypoint. */
-#intro-overlay[data-world=courier]{--tone:#fbc877}
-#intro-overlay[data-world=hunt]{--tone:#9fe3bd}
-.land-courier{--scene:linear-gradient(145deg,#17324555,#6a371444),url(assets/horizon-creative.jpg)}
-.land-hunt{--scene:linear-gradient(145deg,#154b4055,#18264044),url(assets/horizon-creative.jpg)}
-[data-world=courier] .panorama .land-courier,[data-world=hunt] .panorama .land-hunt{opacity:1}
-#intro-overlay .world-strip{width:min(100%,1380px)}
-#intro-overlay .mode-card:is(.land-courier,.land-hunt):before{background-image:var(--scene);background-position:60% 45%;background-size:cover}
-#intro-overlay .mode-card.land-hunt:before{background-position:92% 38%}
-#intro-overlay[data-world=hunt] #play-title,#intro-overlay[data-world=hunt] #loader-title{font-size:min(7.9vw,13.2dvh)}
-#neighborhood-hud[hidden],#neighborhood-action[hidden]{display:none!important}
-#neighborhood-hud{position:fixed;inset:0;z-index:36;pointer-events:none;color:#1b302d;font-family:var(--hud-face,system-ui)}
-.neighborhood-receipt{
-  position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));
-  width:min(258px,calc(100vw - 75px));box-sizing:border-box;padding:10px 13px 9px;background:#f9e9c5;
-  border:1px solid #e2bc75;border-top:5px solid #da9152;border-radius:5px 5px 9px 9px;
-  box-shadow:0 5px 20px #0810198c;line-height:1.22
-}
-body[data-neighborhood=hunt] .neighborhood-receipt{border-top-color:#6ab593}
-.neighborhood-heading{display:flex;align-items:center;justify-content:space-between;gap:9px}
-#neighborhood-title{font:800 19px/1 BarlowRace,system-ui;text-transform:uppercase}
-#neighborhood-time{font:700 16px/1 ui-monospace,monospace;font-variant-numeric:tabular-nums}
-#neighborhood-time.urgent{color:#9b2519}
-.neighborhood-target{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin:8px 0 4px}
-#neighborhood-bearing{display:grid;place-items:center;font:700 20px/1 system-ui;width:24px;height:24px;flex:none;border-radius:50%;background:#245047;color:#fff}
-#neighborhood-hint{margin:0 0 5px;font-size:12px}
-#neighborhood-checklist{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
-#neighborhood-checklist li{font-size:10px;font-weight:700;border:1px dashed #6e6557;padding:2px 4px;border-radius:3px}
-#neighborhood-checklist li[data-done=true]{background:#245047;color:#fff;border-style:solid}
-#neighborhood-checklist li[data-done=true]:before{content:'✓ '}
-.neighborhood-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#neighborhood-action,#neighborhood-result button{
-  color:#112c29;background:#fbc877;border:1px solid #593719;min-height:44px;border-radius:6px;
-  font:800 14px var(--hud-face,system-ui);padding:8px 14px;cursor:pointer;touch-action:manipulation
-}
-#neighborhood-action{position:absolute;bottom:20%;left:50%;transform:translateX(-50%);pointer-events:auto;box-shadow:0 4px 10px #10172090;white-space:nowrap}
-@media(pointer:fine){#neighborhood-action::before{content:'Action · '}}
-#neighborhood-result{width:min(380px,calc(100vw - 32px));box-sizing:border-box;color:#1b302d;background:#f9e9c5;border:1px solid #d2a451;border-top:6px solid #da9152;border-radius:7px;padding:22px;font:500 15px var(--hud-face,system-ui);box-shadow:0 8px 38px #0018}
-#neighborhood-result::backdrop{background:#061522a8}
-#neighborhood-result h2{color:inherit;font:800 32px/1 BarlowRace,system-ui;margin:8px 0}
-#neighborhood-result .neighborhood-ink{font:700 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.12em;margin:0}
-.neighborhood-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
-#neighborhood-menu{background:#f8efdb!important}
-#neighborhood-hud button:focus-visible,#neighborhood-result button:focus-visible{outline:3px solid #176050;outline-offset:3px}
-body.mode-neighborhood :is(#bottom-bar,#btn-hud-toggle,#qp-garage,#t-act,#t-atk,#t-scope,#t-down,#t-reload,#t-brake,#t-jetpack,#t-slide,#door-action,#prompt-banner){display:none!important}
-body.mode-neighborhood #btn-quick-pause{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;z-index:37}
+/* Four launcher modes, with two clear columns on phones. */
 @media(orientation:portrait){
-  #intro-overlay .world-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.9vw}
-  #intro-overlay .mode-card{grid-column:span 2;min-height:50px;height:clamp(50px,9dvh,82px)}
-  #intro-overlay .mode-card:nth-child(n + 4){grid-column:span 3}
+  #intro-overlay .world-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.9vw}
+  #intro-overlay .mode-card{min-height:50px;height:clamp(50px,9dvh,82px)}
   #intro-overlay .mode-card strong{font-size:clamp(14px,3.9vw,24px)}
-  #intro-overlay[data-world=hunt] #play-title,#intro-overlay[data-world=hunt] #loader-title{font-size:12.2vw}
 }
 @media(orientation:landscape) and (max-height:500px){
   #intro-overlay .mode-card strong{font-size:clamp(12px,3.9dvh,21px)}
-  .neighborhood-receipt{padding:6px 8px;width:min(240px,38vw)}
-  #neighborhood-title{font-size:16px}
-  .neighborhood-target{margin:3px 0 2px}
-  #neighborhood-hint{font-size:11px}
 }
 
 /* Race-only HUD: keep the charge action clear of the driving controls and minimap. */
@@ -540,53 +488,6 @@ body.mode-neighborhood #btn-quick-pause{top:max(12px,env(safe-area-inset-top));r
 }
 
 
-/* Daily route board echoes the stamped dispatch receipt in play. */
-#neighborhood-routes{
-  position:fixed;inset:0;margin:auto;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 24px);
-  overflow:auto;touch-action:pan-y;box-sizing:border-box;padding:16px;color:#1b302d;background:#f9e9c5;
-  border:1px solid #d2a451;border-top:6px solid #da9152;border-radius:8px;
-  font:500 14px var(--hud-face,system-ui);box-shadow:0 8px 38px #0018
-}
-#neighborhood-routes::backdrop{background:#061522b8}
-#neighborhood-routes header{display:flex;align-items:start;justify-content:space-between;gap:12px}
-#neighborhood-routes h2{font:800 clamp(22px,4vw,34px)/1 BarlowRace,system-ui;margin:4px 0}
-#neighborhood-routes header p{font:700 11px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;margin:0}
-#neighborhood-rotation-note{margin:8px 0 10px;line-height:1.3}
-#neighborhood-route-list{display:grid;grid-template-columns:1fr;gap:6px}
-#neighborhood-routes button{cursor:pointer;color:#112c29;background:#f8efdb;border:1px solid #92744b;border-radius:6px;min-height:44px;padding:6px 10px;font:700 14px var(--hud-face,system-ui)}
-#neighborhood-routes button:hover,#neighborhood-route-list button:has(.route-today){background:#ffe0a7}
-#neighborhood-route-list button{text-align:start;display:grid;gap:2px}
-#neighborhood-route-list small{font-size:12px;font-weight:500}
-#neighborhood-routes button:focus-visible{outline:3px solid #176050;outline-offset:2px}
-#neighborhood-routes .route-today{display:inline-block;color:#fff;background:#285247;border-radius:4px;padding:2px 5px;font:700 10px ui-monospace,monospace;vertical-align:2px}
-#neighborhood-route-label{margin:4px 0 0;color:#425244;font:700 10px ui-monospace,monospace;letter-spacing:.055em;text-transform:uppercase}
-#neighborhood-result{position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 22px);overflow:auto;touch-action:pan-y}
-
-
-/* Courier dispatch work orders, in the same paper-and-ink style as route cards. */
-#courier-work-orders{border:0;margin:0 0 9px;padding:0;min-width:0}
-#courier-work-orders[hidden],#neighborhood-cargo[hidden]{display:none!important}
-#courier-work-orders legend{padding:0;margin:0 0 5px;font:800 11px ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
-#courier-job-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-#courier-job-list label{position:relative;cursor:pointer;touch-action:manipulation}
-#courier-job-list input{position:absolute;width:1px;height:1px;margin:0;clip-path:inset(50%);overflow:hidden}
-#courier-job-list span{display:grid;place-items:center;box-sizing:border-box;min-height:44px;padding:4px 3px;border-radius:5px;border:1px solid #92744b;background:#f8efdb;font:800 12px var(--hud-face,system-ui);white-space:nowrap}
-#courier-job-list input:checked+span{background:#285247;color:#fff;border-color:#285247}
-#courier-job-list input:focus-visible+span{outline:3px solid #176050;outline-offset:2px}
-#courier-job-description{margin:4px 0 0;min-height:2.6em;line-height:1.3;font-size:12px}
-#neighborhood-cargo{display:flex;align-items:center;gap:6px;margin:2px 0 6px;font-size:11px;font-weight:800}
-#neighborhood-cargo-meter{display:block;min-width:30px;flex:1;width:0;accent-color:#285247}
-#neighborhood-cargo.warning{color:#8e281d}
-/* Show all three routes at once on short, wide touch screens. */
-@media(orientation:landscape) and (min-width:600px) and (max-height:450px){
-  #neighborhood-routes{
-    width:min(560px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))));
-    max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));
-  }
-  #neighborhood-route-list{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #neighborhood-route-list button{align-content:start}
-}
-
 /* Car Arena: a separate, non-animated HUD and selector. */
 .land-arena{--scene:repeating-linear-gradient(135deg,#141d36 0 10px,#263052 10px 20px),linear-gradient(110deg,#282450,#12445a)}
 #intro-overlay[data-world=arena]{--tone:#92f2d8}
@@ -594,9 +495,6 @@ body.mode-neighborhood #btn-quick-pause{top:max(12px,env(safe-area-inset-top));r
 .panorama .land-arena{--scene:radial-gradient(ellipse at 78% 63%,#528882 0,#263858 30%,#191a37 62%,#081323 100%)}
 #intro-overlay .mode-card.land-arena:before{background:linear-gradient(140deg,#10233833 20%,#132139ee 88%),repeating-linear-gradient(135deg,#61b6a9 0 8px,#243555 8px 20px);transition:none}
 #intro-overlay .mode-card.land-arena:hover:before{transform:none}
-@media(orientation:portrait){
-  #intro-overlay .world-strip:has(.land-arena) .mode-card{grid-column:span 2}
-}
 .arena-dialog,.arena-dialog *{box-sizing:border-box}
 .arena-dialog{
   width:min(600px,calc(100% - 28px));max-height:calc(100dvh - 26px);

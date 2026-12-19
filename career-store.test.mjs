@@ -65,18 +65,18 @@ test('route rewards credit only first medal and the improvement delta, with a si
   assert.deepEqual(service.load().levels.train,[1]);
 });
 test('wallet purchases validate prices, persist equip, and never double-charge',()=>{
-  const {service,storage}=fixture(11000);
+  const {service,storage}=fixture(13500);
   assert.equal(service.orderWalletItem('__proto__',0),false);
   assert.equal(service.orderWalletItem('dockrunner',0),false);
   assert.deepEqual(service.orderWalletItem('dockrunner',7500).career.walletStyles,{car:'dockrunner'});
   assert.equal(career(storage).orderWalletItem('dockrunner',7500),false);
   assert.equal(service.orderWalletItem('survey',8000),false);
-  assert.equal(service.orderWalletItem('meridian',3500).credits,0);
-  assert.deepEqual(service.orderWalletItem('dockrunner',0).career.walletStyles,{courier:'meridian'});
-  assert.deepEqual(career(storage).orderWalletItem('dockrunner',0).career.walletStyles,{car:'dockrunner',courier:'meridian'});
+  assert.equal(service.orderWalletItem('prism',6000).credits,0);
+  assert.deepEqual(service.orderWalletItem('dockrunner',0).career.walletStyles,{trail:'prism'});
+  assert.deepEqual(career(storage).orderWalletItem('dockrunner',0).career.walletStyles,{car:'dockrunner',trail:'prism'});
   const settled=service.award(50,{mode:'br',rank:3,kills:0});
   assert.equal(settled.data.credits,50);
-  assert.deepEqual(settled.data.career.walletOwned,['dockrunner','meridian']);
+  assert.deepEqual(settled.data.career.walletOwned,['dockrunner','prism']);
 });
 test('invalid saved wallet equipment does not grant ownership or consume currency',()=>{
   const {storage,service}=fixture(20);

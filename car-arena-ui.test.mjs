@@ -182,7 +182,7 @@ test('Arena accessibility structure and responsive targets are scoped to Arena',
   assert.ok(!arenaHide.includes('#car-handbrake')&&!arenaHide.includes('#car-arena-action'));
   assert.match(css,/body\.mode-car-arena #touch-actions \.t-btn:not\(#t-brake\)/);
   assert.match(css,/\.arena-kit input:focus-visible\+span/);
-  assert.match(css,/orientation:portrait[\s\S]*?world-strip:has\(\.land-arena\)/);
+  assert.match(css,/orientation:portrait[\s\S]*?world-strip\{display:grid;grid-template-columns:repeat\(2,/);
 });
 
 test('legacy Arc selection falls back to Pulse without writing records',()=>{

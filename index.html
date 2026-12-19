@@ -1714,7 +1714,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   </div>
 </div>
 <div id="intro-overlay" data-world="br">
-  <div class="panorama" aria-hidden="true"><i class="land-br"></i><i class="land-racing"></i><i class="land-creative"></i><i class="land-courier"></i><i class="land-hunt"></i><i class="land-arena"></i></div>
+  <div class="panorama" aria-hidden="true"><i class="land-br"></i><i class="land-racing"></i><i class="land-creative"></i><i class="land-arena"></i></div>
   <main class="flight-deck">
     <header class="deck-head">
       <h1 class="ve-logo"><svg viewBox="0 0 44 46" aria-hidden="true"><path fill="#ffcf4e" d="m22 0 21 11-21 11L1 11Z"/><path fill="white" d="m1 15 8 4v12l9 5V24l3 2v20L1 35Z"/><path fill="#ffac21" d="m24 25 19-10v6L30 28v3l10-5v5l-10 5v2l13-7v5L24 46Z"/></svg>VOXEL<span>EARTH</span></h1>
@@ -1730,8 +1730,6 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
       <button class="mode-card land-br" id="btn-start" aria-haspopup="dialog"><strong>Battle Royale</strong></button>
       <button class="mode-card land-racing" id="btn-start-racing" aria-haspopup="dialog"><strong>Racing</strong></button>
       <button class="mode-card land-creative" id="btn-start-creative" aria-haspopup="dialog"><strong>Creative Sandbox</strong></button>
-      <button class="mode-card land-courier" id="btn-start-courier" type="button" aria-haspopup="dialog"><strong>Courier Run</strong></button>
-      <button class="mode-card land-hunt" id="btn-start-hunt" type="button" aria-haspopup="dialog"><strong>Landmark Hunt</strong></button>
       <button class="mode-card land-arena" id="car-arena-launch" type="button" aria-haspopup="dialog" aria-controls="car-arena-picker"><strong>Car Arena</strong></button>
     </nav>
     <nav class="launch-tools" aria-label="Game options">
@@ -1748,33 +1746,6 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   </div>
 </div>
 
-<dialog id="neighborhood-routes" aria-labelledby="neighborhood-routes-title">
-  <header><div><p>Metropolis route cards</p><h2 id="neighborhood-routes-title">Choose a route</h2></div><button id="neighborhood-routes-close" type="button" autofocus>Close</button></header>
-  <p id="neighborhood-rotation-note">The highlighted route rotates at midnight UTC. Pick any route to play.</p>
-  <fieldset id="courier-work-orders" hidden>
-    <legend>Courier job</legend><div id="courier-job-list"></div><p id="courier-job-description" role="status"></p>
-  </fieldset>
-  <div id="neighborhood-route-list"></div>
-</dialog>
-<section id="neighborhood-hud" aria-labelledby="neighborhood-title" hidden>
-  <div class="neighborhood-receipt">
-    <div class="neighborhood-heading"><strong id="neighborhood-title"></strong><span id="neighborhood-time"></span></div>
-    <p id="neighborhood-route-label"></p>
-    <p class="neighborhood-target"><span id="neighborhood-bearing" aria-hidden="true">↑</span><span id="neighborhood-objective"></span></p>
-    <p id="neighborhood-hint"></p>
-    <p id="neighborhood-compass" hidden></p>
-    <div id="neighborhood-cargo" hidden><span>Cargo condition</span><meter id="neighborhood-cargo-meter" min="0" max="100" value="100" aria-label="Cargo condition"></meter><strong id="neighborhood-cargo-condition">100%</strong></div>
-    <ul id="neighborhood-checklist" aria-label="Stops"></ul>
-  </div>
-  <span id="neighborhood-notice" class="neighborhood-sr" role="status"></span>
-  <button id="neighborhood-action" type="button" hidden></button>
-</section>
-<dialog id="neighborhood-result" aria-labelledby="neighborhood-result-title">
-  <p class="neighborhood-ink" id="neighborhood-result-route">Neighborhood routes</p>
-  <h2 id="neighborhood-result-title"></h2>
-  <p id="neighborhood-result-summary"></p>
-  <div class="neighborhood-buttons"><button id="neighborhood-retry" type="button" autofocus>Try again</button><button id="neighborhood-wallet" type="button" data-open-wallet aria-haspopup="dialog">Wallet · <span data-wallet-balance>0</span> CR</button><button id="neighborhood-menu" type="button">Main menu</button></div>
-</dialog>
 <dialog id="career" class="settings-sheet" aria-label="World wallet and career"></dialog>
 <dialog id="ch-dialog" aria-label="Challenge options"></dialog>
 <div id="ch-ui" hidden>

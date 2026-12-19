@@ -17,7 +17,7 @@ export const walletItems={
   survey:{name:'Survey Wing',slot:'plane',price:8000,detail:'Adds survey pods and bright wing markings to the Viper. Same flight stats.'},
   prism:{name:'Prism Wake',slot:'trail',price:6000,detail:'Ice-blue Pixel Shift trail. No extra speed or charge.',color:'#8fe8ff'},
   blossom:{name:'Blossom Wake',slot:'trail',price:18000,detail:'Pink Pixel Shift trail. No extra speed or charge.',color:'#f8adcc'},
-  meridian:{name:'Meridian Compass',slot:'courier',price:3500,detail:'Cardinal direction and upcoming turn in Courier Run. Separate assisted record.'}
+  meridian:{name:'Meridian Compass',slot:'courier',price:3500,retired:true,detail:'Retired route gear. Kept in your collection.'}
 };
 export function tuneFleet(fleet,c){
   for(const spec of fleet){
@@ -108,7 +108,7 @@ export function career(storage,now=()=>Date.now()){
       return commit(data);
     },
     orderWalletItem(id,expectedPrice){
-      if(!Object.hasOwn(walletItems,id))return false;
+      if(!Object.hasOwn(walletItems,id)||walletItems[id].retired)return false;
       const item=walletItems[id],data=read(),c=data.career;
       const owned=c.walletOwned.includes(id),price=owned?0:item.price;
       if(price!==expectedPrice||data.credits<price)return false;
@@ -217,14 +217,14 @@ export function installCareer(){
     const earn=document.createElement('ul');earn.className='wallet-earn';
     for(const source of ['Racing: 1,000 CR for a full finish; 800 CR for short solo runs. Up to 250 CR extra for placement.',
       'Battle Royale: 1,000 CR for a played match; 400 CR for some early losses. Earn bonuses for placement and eliminations.',
-      'Neighborhood routes: one-time achievements. Workshop campaigns: cleared stages and medals.',
+      'Workshop campaigns: cleared stages and medals.',
       'Leaving early, failed race events and practice do not pay.']){
       const entry=document.createElement('li');entry.className='wallet-earn-row';entry.textContent=source;earn.append(entry);
     }
     panel.append(earn);
     const message=add('p','');message.role='status';message.id='wallet-receipt';
     add('h3','Signal finishes').dataset.creditKind='cosmetics';
-    add('p','Change your dash, route beacon and pause badge. Finishes don’t affect performance.');
+    add('p','Change your dash and pause badge. Finishes don’t affect performance.');
     const swatches=add('div','');swatches.className='wallet-finishes';
     finishes.forEach(([name,price,color],i)=>{
       const owned=c.owned.includes(i);
@@ -249,10 +249,12 @@ export function installCareer(){
     const gear=add('div','');gear.className='wallet-gear';
     for(const [id,item] of Object.entries(walletItems)){
       const owned=c.walletOwned.includes(id),equipped=c.walletStyles[item.slot]===id,price=owned?0:item.price;
+      if(item.retired&&!owned)continue;
       const card=document.createElement('div'), name=document.createElement('strong'), detail=document.createElement('span');
-      const b=document.createElement('button');b.type='button';b.dataset.walletItem=id;b.id='wallet-item-'+id;
       name.textContent=item.name;detail.textContent=item.detail;
-      name.dataset.creditKind=item.slot==='courier'?'kit':item.slot==='trail'?'cosmetics':'fleet';
+      name.dataset.creditKind=item.retired?'kit':item.slot==='trail'?'cosmetics':'fleet';
+      if(item.retired){card.append(name,detail);gear.append(card);continue;}
+      const b=document.createElement('button');b.type='button';b.dataset.walletItem=id;b.id='wallet-item-'+id;
       b.textContent=equipped?'Remove':owned?'Equip':formatCredits(price);
       b.setAttribute('aria-label',item.name+': '+(equipped?'Remove':owned?'Equip':'Unlock for '+formatCredits(price)));
       lockButton(b,price>data.credits);
@@ -289,7 +291,7 @@ export function installCareer(){
   };
   try{
     service=career(localStorage);
-    // Existing personal bests already represent completed routes.
+    // Settle any qualifying historical routes once without reopening them.
     for(const mode of ['courier','hunt'])service.creditNeighborhood(mode,readRecord(localStorage,mode));
     render(service.load());
   }catch{unavailable();}
