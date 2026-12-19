@@ -15,6 +15,7 @@ import {prepareBrServiceRoad,prepareBrDrivingRoads} from './js/br-service-road.j
 import {withMeridianEast,prepareMeridianEast,QUAY_CURB} from './js/br-meridian-east.js';
 import {withBrEntryways,prepareBrEntryways,isBrEntrywayDoor} from './js/br-entryways.js';
 import {prepareMeridianDoors} from './js/meridian-doors.js';
+import {applyOldvaleCompoundRefit} from './js/oldvale-compound-refit.js';
 import {findBrJetpackStash} from './js/br-jetpack.js';
 import {applyCreativeMeridianShop,sameCreativeMeridianShop} from './js/meridian-shop-world.js';
 import {BR_MERIDIAN_ROWHOUSE_PILOT,withBrMeridianRowhouse,applyBrMeridianRowhouse,
@@ -38,7 +39,7 @@ function nativeLoader(){
     B,BR_MAPS,fleetSites,withMeridianEast,withBrEntryways,withMeridianCityRoads,withBrMeridianRowhouse,
     BR_MERIDIAN_ROWHOUSE_PILOT,reshapeCompounds,prepareBrServiceRoad,prepareBrDrivingRoads,
     prepareMeridianEast,prepareBrEntryways,prepareMeridianDoors,applyCreativeMeridianShop,applyBrMeridianRowhouse,
-    applyMeridianCityRoads,sameCreativeMeridianShop,sameMeridianCityRoads,sameBrMeridianRowhouse,
+    applyMeridianCityRoads,applyOldvaleCompoundRefit,sameCreativeMeridianShop,sameMeridianCityRoads,sameBrMeridianRowhouse,
     Response,DecompressionStream,DataView,Uint8Array,Map,console,importedChunks,
     fetch(url){loads.push(url);return new Response(readFileSync(new URL(url,import.meta.url)));},
     activeCustomMap:null,activeCreativeApron:null,creativeTowerLiftTerrain:false,creativeOpenTerrain:false,
