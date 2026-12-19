@@ -1,6 +1,7 @@
 // Disposable Chrome profile. Production route probes run only in this local browser.
 import {files,read as localRead,build} from './runtime.mjs';
 import {carArenaProofSource,proveCarArena} from './car-arena-proof.mjs';
+import {obstacleProofSource,proveObstacleRun} from './obstacle-run-proof.mjs';
 import {phantomProofSource,provePhantom} from './phantom-proof.mjs';
 import {proveMobileEconomy} from './economy-mobile-proof.mjs';
 import {economyResultsFixtureSource,economyBrResultsSource,proveEconomyResults} from './economy-results-proof.mjs';
@@ -75,9 +76,13 @@ const phantomProof=process.env.VOXEL_PHANTOM_PROOF;
 if(phantomProof&&(!['all','ownership'].includes(phantomProof)||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
   throw Error('Phantom proof requires an exclusive, byte-verified local clean run');
+const obstacleProof=process.env.VOXEL_OBSTACLE_PROOF==='1';
+if(obstacleProof&&(phantomProof||route!=='clean'||!copy||localAudit||economyProof||economyResults||process.env.VOXEL_PREVIEW||
+  Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
+  throw Error('Obstacle proof requires an exclusive, byte-verified local clean run');
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
-  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof)return localRead(path);
+  if(!copy||path==='/index.html'&&!brInteractionProof&&!economyProof&&!economyResults&&!phantomProof&&!obstacleProof)return localRead(path);
   const bytes=readFileSync(join(copy,path));
   if(createHash('sha256').update(bytes).digest('hex')!==files.get(path).sha256)throw Error('Revision mismatch '+path);
   return bytes;
@@ -91,7 +96,9 @@ const server=createServer((req,res)=>{
   res.setHeader('Content-Type',mime[extname(path)]||'application/octet-stream');
   if(route==='clean'||route==='neighborhood'){
     const bytes=read(path);
-    if(phantomProof&&path==='/js/main.js'){
+    if(obstacleProof&&path==='/js/main.js'){
+      res.end(bytes.toString()+obstacleProofSource);
+    }else if(phantomProof&&path==='/js/main.js'){
       res.end(bytes.toString()+phantomProofSource);
     }else if(economyResults&&path==='/js/main.js'){
       res.end(bytes.toString()+'\n'+economyResultsFixtureSource);
@@ -375,6 +382,8 @@ try{
     };
     if(localAudit){
       result={folder,...await localAudit.run({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,errors})};
+    }else if(obstacleProof){
+      result={folder,...await proveObstacleRun({call,evaluate,waitFor,press,shot,touch})};
     }else if(phantomProof){
       result={folder,...await provePhantom({call,evaluate,navigate,waitFor,press,shot,wait,touch,base,verified:true,scope:phantomProof})};
     }else if(economyResults){
