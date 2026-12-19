@@ -434,6 +434,40 @@ body.mode-neighborhood #btn-quick-pause{top:max(12px,env(safe-area-inset-top));r
   #race-shift{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);left:auto;right:max(12px,env(safe-area-inset-right));transform:none;min-width:125px}
 }
 
+/* Two distinct pedals: close to the driving thumb, with the Dash above them. */
+#race-brake,#car-handbrake .race-drift-caption{display:none}
+@media(max-width:860px),(pointer:coarse){
+  body.mode-race.in-car{--race-pedal:52px;--race-pedal-gap:7px;--race-pedal-bottom:14px}
+  body.mode-race.in-car #touch-actions{display:none!important}
+  body.mode-race.in-car #veh-controls{
+    right:max(12px,env(safe-area-inset-right));
+    bottom:calc(var(--race-pedal-bottom) + env(safe-area-inset-bottom,0px));gap:var(--race-pedal-gap)
+  }
+  body.mode-race.in-car #veh-controls :is(#car-nitro,#race-brake,#car-handbrake){
+    min-width:44px;min-height:44px;width:var(--race-pedal);height:var(--race-pedal);flex:none
+  }
+  body.mode-race.in-car #race-brake{display:flex;color:#ffc5bf;border-color:#cc716a;background:#342333}
+  body.mode-race.in-car #race-brake.down{color:white;border-color:#ffafa3;background:#75302e}
+  body.mode-race.in-car #veh-controls :is(#race-brake,#car-handbrake):focus-visible{outline:2px solid white;outline-offset:2px}
+  body.mode-race.in-car #car-handbrake .race-stop-caption{display:none}
+  body.mode-race.in-car #car-handbrake .race-drift-caption{display:block}
+  body.mode-race.in-car #race-shift{
+    top:auto;left:auto;right:max(12px,env(safe-area-inset-right));
+    bottom:calc(env(safe-area-inset-bottom,0px) + var(--race-pedal-bottom) + var(--race-pedal) + 10px)
+  }
+}
+@media(max-width:460px){
+  body.mode-race.in-car{--race-pedal:clamp(44px,11vw,50px);--race-pedal-gap:6px}
+  body.mode-race.in-car #veh-controls{display:grid;grid-template-columns:repeat(2,var(--race-pedal));grid-auto-rows:var(--race-pedal)}
+  body.mode-race.in-car #car-nitro{grid-area:1/2}
+  body.mode-race.in-car #race-brake{grid-area:2/1}
+  body.mode-race.in-car #car-handbrake{grid-area:2/2}
+  body.mode-race.in-car #race-dial{width:clamp(74px,22vw,96px)}
+  body.mode-race.in-car #race-shift{
+    bottom:calc(env(safe-area-inset-bottom,0px) + var(--race-pedal-bottom) + var(--race-pedal) + var(--race-pedal) + var(--race-pedal-gap) + 10px)
+  }
+}
+
 #race-drift-state{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:4px 7px;border-radius:4px;background:#132e39;color:#abffe9;font:bold 10px system-ui;letter-spacing:.045em;white-space:nowrap;pointer-events:none}
 @media(max-width:660px),(pointer:coarse){#race-drift-state{left:0;transform:none}}
 #race-drift-state[hidden]{display:none!important}

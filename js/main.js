@@ -4477,6 +4477,22 @@ function bindHold(id, prop) {
   el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off); el.addEventListener('pointerleave', off);
 }
 bindHold('car-nitro','nitro'); bindHold('car-handbrake','handbrake');
+bindHold('race-brake','brake');
+const raceBrakeButton=document.getElementById('race-brake');
+let raceBrakeTap=0;
+// Native activation from a keyboard or assistive technology is a short tap;
+// a pointer press still uses the ordinary held brake and cancellation path.
+raceBrakeButton.addEventListener('click',event=>{
+  if(event.detail!==0||event.pointerType||!racingCtrl?.active||racingCtrl.locked||blocked())return;
+  touchState.brake=true;
+  clearTimeout(raceBrakeTap);
+  raceBrakeTap=setTimeout(()=>{
+    if(racingCtrl?.active&&!raceBrakeButton.classList.contains('down'))touchState.brake=false;
+  },200);
+});
+for(const type of ['keydown','keyup'])raceBrakeButton.addEventListener(type,event=>{
+  if(event.key===' '||event.key==='Enter')event.stopPropagation();
+});
 document.getElementById('veh-exit').addEventListener('click', () => { if (racingCtrl?.active||carArena?.active||leaveRail()) return; enterMode('foot'); });
 document.getElementById('menu-drift').addEventListener('click', startDrift);
 window.addEventListener('blur',()=>{touchState.nitro=touchState.handbrake=false;});
