@@ -155,6 +155,7 @@ export function createCreativeSandboxController({
     const ray = getAimRay();
     const pellets = spec.pellets || 1;
     const baseSpread = spec.spread * (scoped ? 0.18 : 0.72);
+    let impact='';
     for (let p = 0; p < pellets; p++) {
       const dir = ray.direction.clone();
       dir.x += (Math.random() - 0.5) * baseSpread * 2;
@@ -167,7 +168,7 @@ export function createCreativeSandboxController({
       const startPt = tracerOrigin();
 
       if (botHit) {
-        triggerHitmarker(botHit.isHead);
+        impact='hit';triggerHitmarker(botHit.isHead);
         const dmg = Math.round((spec.damage || 36) * (botHit.isHead ? 1.8 : 1.0));
         botSys.damageBot(botHit.bot, dmg, dir.x * 4, dir.z * 4, 'YOU', spec.name, true);
         spawnTracer(startPt, botHit.point);
@@ -176,10 +177,12 @@ export function createCreativeSandboxController({
         const endPt = worldHit ? worldHit.point : ray.origin.clone().addScaledVector(dir, maxD);
         spawnTracer(startPt, endPt);
         if (worldHit) {
+          impact||='surface';
           spawnParticle(worldHit.point.x, worldHit.point.y, worldHit.point.z, (Math.random() - 0.5) * 2.5, 1.8, (Math.random() - 0.5) * 2.5, 0.25, 0.24);
         }
       }
     }
+    if(impact)audio.playImpact?.(impact,impact==='surface'?.43:.69);
     const kick = (spec.recoil || 0.04) * (scoped ? 0.45 : 0.75);
     state.pitch = Math.min(1.42, state.pitch + kick * 0.48);
     recoil = Math.min(0.18, recoil + kick);

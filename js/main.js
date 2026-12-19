@@ -97,7 +97,8 @@ import {forwardChunks,chunkDetail as defaultChunkDetail,streamPriority} from './
 import { createTravelMap } from './travel.js';
 import {readSurvival,survivalBonuses,ores,restoredHealth} from './survival-rules.js';
 import {createSurvivalWorld} from './survival-world.js';
-import { AudioEngine } from './audio.js';
+import {AudioEngine,installGameplayAudioUnlock} from './audio.js';
+import {createFootstepCadence,footstepSurface} from './footstep-foley.js';
 import { buildChunkGeometry } from './mesher.js';
 import { brFacadeShader } from './br-facade.js';
 import { WEAPON_SPECS, buildWeaponMesh, WeaponSystem } from './weapons.js';
@@ -3879,7 +3880,9 @@ function triggerSlide() {
 }
 const swimMeter=document.getElementById('swim-meter');
 let stroke=0;
+const footstepCadence=createFootstepCadence();
 function updateFoot(dt) {
+  const fromX=state.px,fromZ=state.pz,groundedAtStart=state.onGround;
   stairOffset *= Math.exp(-14*dt);
   const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touchState.joyY;
   const str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchState.joyX;
@@ -3930,11 +3933,7 @@ function updateFoot(dt) {
     const v=(1.4+2.6*Math.min(1,state.swimEnergy/25))/Math.max(1,len);
     state.vx=mx*v;state.vz=mz*v;
   }
-  const prevWalk = state.walkCycle;
-  if (len > 0.01 && state.slideTimer <= 0) {
-    state.walkCycle += dt * spd * 1.45;
-    if (!swimming && state.onGround && !state.flyMode && Math.floor(prevWalk / Math.PI) !== Math.floor(state.walkCycle / Math.PI)) audio.playStep();
-  }
+  if(len>.01&&state.slideTimer<=0)state.walkCycle+=dt*spd*1.45;
 
   const pxF = Math.floor(state.px), pyF = Math.floor(state.py), pzF = Math.floor(state.pz);
   const inWater = sea>0&&state.py<sea+.45&&(getBlock(pxF,pyF,pzF)===B.WATER||getBlock(pxF,sea,pzF)===B.WATER);
@@ -3994,13 +3993,23 @@ function updateFoot(dt) {
   if (safeZ && !boxCollidesWorld(state.px, state.py + 0.05, nz, 0.28, 1.72)) state.pz = nz;
   else if (!state.sneaking && (state.onGround||swimming) && !roomDetails.physics.blocked(state.px,state.py+.05,nz,.28,1.72) && !boxCollidesWorld(state.px, state.py + 1.06, nz, 0.28, 1.72)) { state.pz = nz; state.py += 1.02; stairOffset = Math.min(1.02,stairOffset+1.02); }
 
-  if(activeRealm&&(state.py<4||Math.hypot(state.px-activeRealm.x,state.pz-activeRealm.z)>145)){
+  const walked=Math.hypot(state.px-fromX,state.pz-fromZ);
+  const returnedToGate=!!(activeRealm&&(state.py<4||Math.hypot(state.px-activeRealm.x,state.pz-activeRealm.z)>145));
+  if(returnedToGate){
     [state.px,state.py,state.pz]=respawnSpot();
     state.vx=state.vy=state.vz=0;
     showPrompt('Returned to the gate',2);
   }
   const fallSpeed=-state.vy;
   moveFootVertically(dt);
+  const dryFoot=!returnedToGate&&!swimming&&!inWater&&!state.flyMode&&!onLadder&&!creativeTowerLift?.riding;
+  const gait=state.sneaking?'crouch':sprinting?'sprint':'walk';
+  const step=footstepCadence(walked,dt,dryFoot&&groundedAtStart&&state.onGround&&len>.025&&state.slideTimer<=0,gait);
+  const landed=dryFoot&&!groundedAtStart&&state.onGround&&fallSpeed>5.5;
+  if(step||landed){
+    const surface=footstepSurface(getBlock(state.px,state.py-.12,state.pz));
+    audio.playStep(surface,landed?.92:state.sneaking?.56:sprinting?.86:.72);
+  }
   if(ruralWorld){
     const below=getBlock(state.px,state.py-.12,state.pz);
     if(state.onGround&&below!==B.MAGMA&&!inWater)lastSafe=[state.px,state.py,state.pz];
@@ -7801,6 +7810,7 @@ const _autoStartSynth = () => {
     renderMusicUI();
   }
 };
+installGameplayAudioUnlock(audio,window,document);
 window.addEventListener('pointerdown', _autoStartSynth, { once: true });
 window.addEventListener('keydown', _autoStartSynth, { once: true });
 

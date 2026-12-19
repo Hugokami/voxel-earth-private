@@ -388,7 +388,7 @@ export function createBRBotSystem({ scene, interior,groundY, raycastDir = null, 
             onGunshotPing?.(b.pos.x, b.pos.z, b.id);
 
             const pdx = px - b.pos.x, pdz = pz - b.pos.z;
-            if (pdx * pdx + pdz * pdz < 48 * 48) audio?.playGunshot?.(BR_WEAPONS[b.weaponId]?.sfx||'rifle',.46-.008*Math.hypot(pdx,pdz));
+            if (pdx * pdx + pdz * pdz < 48 * 48) audio?.playGunshot?.(BR_WEAPONS[b.weaponId]?.sfx||'rifle',.46-.008*Math.hypot(pdx,pdz),true);
 
             if (b.target.isPlayer) {
               const hitProb = distSq < 14 * 14 ? 0.28 : distSq < 26 * 26 ? 0.17 : 0.09;

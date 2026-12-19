@@ -898,6 +898,7 @@ export function createBattleRoyaleController({
     }
 
     const origin = ray.origin.clone();
+    let impact='';
     for (let p = 0; p < (stats.pellets || 1); p++) {
       const dir = ray.direction.clone();
       const sp = stats.spread * (scoped ? 0.35 : 1.0);
@@ -913,6 +914,7 @@ export function createBattleRoyaleController({
       const vehHit = vehMgr.raycast(origin, dir, botHit ? botHit.dist : maxD, extraVehicles);
 
       if (vehHit && (!botHit || vehHit.dist <= botHit.dist)) {
+        if(impact!=='hit')impact='metal';
         const res = damageVehicleById(vehHit.veh, Math.round(stats.damage * 0.9), ejectCallback);
         spawnFloatingDmg(vehHit.point, Math.round(stats.damage * 0.9), false);
         triggerHitmarker(false, true);
@@ -928,7 +930,7 @@ export function createBattleRoyaleController({
         triggerHitmarker(botHit.isHead, false);
         const ch = document.getElementById('crosshair');
         if (ch) { ch.classList.add('hit'); clearTimeout(ch._ht); ch._ht = setTimeout(() => ch.classList.remove('hit'), 110); }
-        audio.playMobSfx?.('hit');
+        impact='hit';
 
         const startPt = tracerOrigin();
         spawnTracerLine(startPt, botHit.point);
@@ -936,9 +938,13 @@ export function createBattleRoyaleController({
         const endPt = origin.clone().addScaledVector(dir, maxD);
         const startPt = tracerOrigin();
         spawnTracerLine(startPt, endPt);
-        if (vox) spawnParticle(vox.hit[0] + 0.5, vox.hit[1] + 0.5, vox.hit[2] + 0.5, -dir.x * 2, 1.8, -dir.z * 2, 0.3, 0.25);
+        if(vox){
+          impact||='surface';
+          spawnParticle(vox.hit[0]+.5,vox.hit[1]+.5,vox.hit[2]+.5,-dir.x*2,1.8,-dir.z*2,.3,.25);
+        }
       }
     }
+    if(impact)audio.playImpact?.(impact,impact==='surface'?.43:.69);
 
     if (ammoRes.emptyAfter) startReload(loadout);
     syncUI();

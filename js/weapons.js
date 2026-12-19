@@ -190,6 +190,7 @@ export class WeaponSystem {
       const pellets = spec.pellets || 1;
       const spread = this.scoped ? 0.0005 : (spec.spread || 0.01);
       const mobs = this.ctx.getMobs();
+      let impact='';
 
       for (let p = 0; p < pellets; p++) {
         const dir = baseFwd.clone()
@@ -224,18 +225,22 @@ export class WeaponSystem {
         this.addTracer(muzzlePos, endPt);
 
         if (bestMob) {
+          impact='hit';
           const dmg = Math.round(spec.damage * (isHead && spec.headshotMult ? spec.headshotMult : 1));
           this.ctx.damageMob(bestMob, dmg, dir.x * 6.5, 2.8, dir.z * 6.5, isHead ? `${spec.name} HEADSHOT` : spec.name);
           this.ctx.onHit?.();
         } else if (this.ctx.checkExtraHit?.(origin, dir, maxDist, spec.damage)) {
+          if(impact!=='hit')impact='metal';
           this.ctx.onHit?.();
         } else if (voxelHit) {
+          impact||='surface';
           this.ctx.onBlockShot(voxelHit.hit[0], voxelHit.hit[1], voxelHit.hit[2]);
           for (let k = 0; k < 3; k++) {
             this.ctx.spawnParticle(endPt.x, endPt.y, endPt.z, (Math.random() - 0.5) * 4, 1 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.28, 0.25);
           }
         }
       }
+      if(impact)this.ctx.audio.playImpact?.(impact,impact==='surface'?.43:.69);
       return true;
     }
     return false;

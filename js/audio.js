@@ -1,12 +1,47 @@
 /* ============================================================
-   8. NOISE-FREE MUSICAL WEB AUDIO + COLLISION THUD SFX
+   8. MUSICAL WEB AUDIO + ORIGINAL GAMEPLAY FOLEY
    ============================================================ */
+const STEP_ART={
+  soft:[1500,480,.13,.20,82,43,.085],
+  grit:[3100,900,.13,.20,108,49,.075],
+  wood:[1900,660,.10,.18,184,58,.11],
+  metal:[3750,1340,.10,.16,282,102,.086],
+  stone:[2770,920,.095,.20,141,56,.105]
+};
+// Original synthesized arcade cues. Short bright accents remain clear on
+// small speakers without increasing the user's saved Effects setting.
+const SHOT_ART={
+  rifle:[3300,530,.086,.48,174,55,.24],
+  smg:[4250,820,.066,.44,214,70,.20],
+  pistol:[4150,700,.082,.47,194,61,.225],
+  shotgun:[2950,420,.145,.52,132,43,.27],
+  sniper:[4500,630,.168,.51,151,49,.28],
+  dmr:[3670,625,.132,.48,165,56,.25],
+  rpg:[2060,350,.21,.39,118,41,.24]
+};
+const IMPACT_ART={
+  surface:[2410,810,.08,.22],metal:[4300,1780,.11,.24],hit:[1700,720,.072,.23]
+};
+const unit=value=>Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
+
+// Touch/pen activation may arrive on pointerup, not pointerdown. Retry a
+// suspended context on trusted gameplay/UI gestures without restarting music.
+export function installGameplayAudioUnlock(audio,target,doc){
+  const activate=e=>{
+    if(!e.isTrusted||e.repeat||doc.hidden||audio.ctx?.state==='running')return;
+    audio.init();
+  };
+  const types=['pointerdown','pointerup','touchend','keydown','click'];
+  for(const type of types)target.addEventListener(type,activate,{capture:true,passive:true});
+  return ()=>{for(const type of types)target.removeEventListener(type,activate,true);};
+}
+
 export class AudioEngine {
   setVehicleProvider(fn) { this.getVehicles = fn; }
   constructor() {
     this.ctx=null; this.master=null;
     this.mix={master:100,music:100,ambient:100,engine:100,effects:100,ui:70};
-    this.buses={};this.muted=false;
+    this.buses={};this.muted=false;this.fxSeed=0x731dc8ab;
     try{
       const prefs=JSON.parse(localStorage.getItem('ve_mix_v1'));
       for(const id in this.mix)if(Number.isFinite(prefs?.[id]))this.mix[id]=Math.max(0,Math.min(100,prefs[id]));
@@ -16,10 +51,16 @@ export class AudioEngine {
     this.jetNodes = null; this.heliNodes = null;
     this.nextNoteTime = 0; this.step = 0; this.bar = 0;
   }
+  resume(){
+    if(this.ctx?.state!=='suspended'&&this.ctx?.state!=='interrupted')return;
+    try{this.ctx.resume()?.catch(()=>{});}catch{}
+  }
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if(this.ctx){this.resume();return;}
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.36; this.master.connect(this.ctx.destination);
+    try{this.ctx=new AC();}catch{return;}
+    this.resume();
+    this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.36; this.master.connect(this.ctx.destination);
     for(const id in this.mix)if(id!=='master'){
       const bus=this.buses[id]=this.ctx.createGain();
       bus.connect(this.master);
@@ -48,6 +89,14 @@ export class AudioEngine {
       nd[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + w * 0.1848) * 0.14));
     }
     this.noiseBuffer = nBuf;
+    // A separate brighter source keeps engine/wind ambience unchanged.
+    this.transientBuffer=this.ctx.createBuffer(1,Math.ceil(rate*.76),rate);
+    const transients=this.transientBuffer.getChannelData(0);
+    let soft=0;
+    for(let i=0;i<transients.length;i++){
+      const white=this.fxRandom()*2-1;soft=.73*soft+.27*white;
+      transients[i]=.77*white+.23*soft;
+    }
     const wind=this.ctx.createBufferSource(),filter=this.ctx.createBiquadFilter();
     wind.buffer=nBuf;wind.loop=true;
     filter.type='lowpass';filter.frequency.value=1250;
@@ -203,13 +252,55 @@ export class AudioEngine {
     src.connect(filter);filter.connect(g);g.connect(this.buses.effects);
     src.start(t,Math.random()*src.buffer.duration);src.stop(t+duration);
   }
-  playStep() {
-    this.foley('gravel');
-    if (!this.ctx || this.muted) return;
-    const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(95 + Math.random() * 25, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.06);
-    g.gain.setValueAtTime(0.065, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-    o.connect(g); g.connect(this.buses.effects); o.start(now); o.stop(now + 0.07);
+  playStep(surface='stone',level=1) {
+    const volume=unit(level),a=STEP_ART[surface]??STEP_ART.stone;
+    const c=this.effectContext();
+    if(!c||!volume)return;
+    const at=c.currentTime,shade=.91+this.fxRandom()*.18;
+    this.gameNoise(c,at,a[0]*shade,a[1],a[2],a[3]*volume,1.25);
+    this.gameTone(c,at,a[4]*shade,a[5],.08,a[6]*volume,surface==='metal'?'triangle':'sine');
+  }
+  fxRandom(){
+    this.fxSeed=(Math.imul(this.fxSeed??0x731dc8ab,1664525)+1013904223)>>>0;
+    return this.fxSeed/4294967296;
+  }
+  effectContext(){
+    return this.ctx?.state==='running'&&!this.muted&&this.mix.master>0&&this.mix.effects>0&&this.buses.effects?
+      this.ctx:null;
+  }
+  connectGameVoice(source,nodes,gain,at,duration,offset=null){
+    const count=this.gameVoices??0;
+    if(count>=32)return;
+    this.gameVoices=count+1;
+    source.onended=()=>{
+      this.gameVoices=Math.max(0,(this.gameVoices??1)-1);
+      source.disconnect();for(const node of nodes)node.disconnect();
+    };
+    gain.connect(this.buses.effects);
+    if(offset===null)source.start(at);else source.start(at,offset);
+    source.stop(at+duration+.008);
+  }
+  gameGain(g,at,dur,peak,attack){
+    g.gain.setValueAtTime(.0001,at);
+    g.gain.linearRampToValueAtTime(Math.max(.0001,peak),at+attack);
+    g.gain.exponentialRampToValueAtTime(.0001,at+dur);
+  }
+  gameNoise(c,at,from,to,dur,peak,q,important=false){
+    const buffer=this.transientBuffer??this.noiseBuffer;
+    if(!buffer||!peak||(this.gameVoices??0)>=(important?32:22))return;
+    const src=c.createBufferSource(),filter=c.createBiquadFilter(),g=c.createGain();
+    src.buffer=buffer;filter.type='bandpass';filter.Q.value=q;
+    filter.frequency.setValueAtTime(from,at);filter.frequency.exponentialRampToValueAtTime(to,at+dur);
+    this.gameGain(g,at,dur,peak,Math.min(.013,dur*.1));
+    src.connect(filter);filter.connect(g);
+    this.connectGameVoice(src,[filter,g],g,at,dur,this.fxRandom()*Math.max(0,buffer.duration-dur-.012));
+  }
+  gameTone(c,at,from,to,dur,peak,type='triangle',important=false){
+    if(!peak||(this.gameVoices??0)>=(important?32:22))return;
+    const o=c.createOscillator(),g=c.createGain();o.type=type;
+    o.frequency.setValueAtTime(from,at);o.frequency.exponentialRampToValueAtTime(to,at+dur);
+    this.gameGain(g,at,dur,peak,.006);o.connect(g);
+    this.connectGameVoice(o,[g],g,at,dur);
   }
   playBlockSfx(isPlace) {
     if (!this.ctx || this.muted) return;
@@ -235,12 +326,13 @@ export class AudioEngine {
     g.gain.setValueAtTime(0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     o.connect(g); g.connect(this.buses.effects); o.start(now); o.stop(now + 0.17);
   }
-  playExplosion() {
-    if (!this.ctx || this.muted) return;
-    const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain(), flt = this.ctx.createBiquadFilter();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(95, now); o.frequency.exponentialRampToValueAtTime(22, now + 0.55);
-    flt.type = 'lowpass'; flt.frequency.value = 180; g.gain.setValueAtTime(0.38, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-    o.connect(flt); flt.connect(g); g.connect(this.buses.effects); o.start(now); o.stop(now + 0.62);
+  playExplosion(volume=1) {
+    const c=this.effectContext(),level=unit(volume);
+    if(!c||!level)return;
+    const at=c.currentTime;
+    this.gameNoise(c,at,2680,225,.46,.41*level,.77,true);
+    this.gameNoise(c,at+.026,690,105,.56,.18*level,.84,true);
+    this.gameTone(c,at,131,32,.48,.27*level,'sine',true);
   }
   playSwordSwing() {
     if (!this.ctx || this.muted || !this.noiseBuffer) return;
@@ -251,25 +343,22 @@ export class AudioEngine {
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
     src.connect(flt); flt.connect(g); g.connect(this.buses.effects); src.start(now); src.stop(now + 0.16);
   }
-  playGunshot(kind = 'rifle',volume=1) {
-    if (!this.ctx || this.muted || !this.noiseBuffer) return;
-    const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuffer;
-    const flt = this.ctx.createBiquadFilter(); flt.type = 'bandpass';
-    const g = this.ctx.createGain();
-    const isSniper = kind === 'sniper', isShot = kind === 'shotgun', isRpg = kind === 'rpg';
-    const dur = isSniper ? 0.34 : (isRpg ? 0.42 : (isShot ? 0.25 : 0.11));
-    flt.frequency.setValueAtTime(isSniper ? 1400 : (isRpg ? 260 : (isShot ? 780 : 1200)), now);
-    flt.frequency.exponentialRampToValueAtTime(140, now + dur);
-    g.gain.setValueAtTime(volume*(isSniper ? 0.45 : (isShot ? 0.40 : 0.26)), now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(flt); flt.connect(g); g.connect(this.buses.effects); src.start(now); src.stop(now + dur + 0.02);
-    const punch = this.ctx.createOscillator(), pg = this.ctx.createGain();
-    punch.type = 'triangle';
-    punch.frequency.setValueAtTime(isSniper ? 160 : (isRpg ? 110 : 190), now);
-    punch.frequency.exponentialRampToValueAtTime(34, now + 0.09);
-    pg.gain.setValueAtTime(volume*.28, now); pg.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
-    punch.connect(pg); pg.connect(this.buses.effects); punch.start(now); punch.stop(now + 0.11);
+  playGunshot(kind = 'rifle',volume=1,remote=false) {
+    const c=this.effectContext(),level=unit(volume);
+    if(!c||!level)return;
+    const a=SHOT_ART[kind]??SHOT_ART.rifle,at=c.currentTime,shade=.94+this.fxRandom()*.12;
+    this.gameNoise(c,at,a[0]*shade,a[1],a[2],a[3]*level,.82,!remote);
+    this.gameTone(c,at,a[4]*shade,a[5],.105,a[6]*level,'triangle',!remote);
+    // A lower, quieter tail for nearby player reports only. Distant bot
+    // sounds still have a short snap but do not stack an extra effect voice.
+    if(!remote&&level>=.68)this.gameNoise(c,at+.014,950,360,a[2]+.05,.075*level,.9,true);
+  }
+  playImpact(kind='surface',volume=1){
+    const c=this.effectContext(),level=unit(volume),a=IMPACT_ART[kind]??IMPACT_ART.surface;
+    if(!c||!level)return;
+    const at=c.currentTime,shade=.92+this.fxRandom()*.16;
+    this.gameNoise(c,at,a[0]*shade,a[1],a[2],a[3]*level,1.35);
+    if(kind!=='surface')this.gameTone(c,at,kind==='metal'?415:295,kind==='metal'?164:91,.074,.09*level);
   }
   playMobSfx(kind = 'hit') {
     if (!this.ctx || this.muted) return;
