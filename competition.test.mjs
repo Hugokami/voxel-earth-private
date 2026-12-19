@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {career} from './js/career.js';
 import {placement,progress,crossedLine} from './js/competition.js';
 import {formats,ghostFrame,cupResult} from './js/race-events.js';
+import {OBSTACLE_FORMAT} from './js/race-obstacles.js';
 import {ghostRecordKey} from './js/race-pace.js';
 import {circuitPoints} from './js/circuit-bed.js';
 import {shiftLane} from './js/track-rewards.js';
@@ -80,7 +81,7 @@ test('actual controllers finish each event once and only after the correct gate'
   const ctrl=createRacingController({scene:new THREE.Scene(),groundY:()=>20,audio:{},spawnParticle(){},awardCredits:(n,e)=>payouts.push(e),showPrompt(){}});
   const car={spec:{id:'test',nitroCap:1,topSpeed:60},pos:new THREE.Vector3(),mesh:new THREE.Group(),name:'test'};
   const tick=dt=>ctrl.update(dt,0,car,false);
-  for(const [event,index] of [...Object.keys(formats).map(name=>[name,name==='Touge'?4:name==='Hyperloop'?5:0]),['Time Attack',0],['Grand Prix',1],['Grand Prix',2],['Grand Prix',3]]){
+  for(const [event,index] of [...Object.keys(formats).filter(name=>name!==OBSTACLE_FORMAT).map(name=>[name,name==='Touge'?4:name==='Hyperloop'?5:0]),['Time Attack',0],['Grand Prix',1],['Grand Prix',2],['Grand Prix',3]]){
     const startCount=payouts.length;resultCard.scrollTop=25;
     document.getElementById('race-speed').textContent='209';
     ctrl.startRace(index,car,event);

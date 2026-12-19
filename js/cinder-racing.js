@@ -1,6 +1,7 @@
 import {RACING_WORLD} from './custom-maps.js';
 import {VOLCANIC_RACING_WORLD,VOLCANIC_TRACK,VOLCANIC_LAVA,volcanicRaceUsesPrefab} from './volcanic-racing-world.js';
 import {brChaseFraction} from './br-car-support.js';
+import {OBSTACLE_FORMAT,OBSTACLE_TRACK} from './race-obstacles.js';
 
 export const CINDER_HEAT_DPS=12;
 const MAX_STEP=.08;
@@ -10,6 +11,7 @@ export function raceWorldFor(track){
   return typeof track?.id==='string'&&!track.worldId&&track.id!==VOLCANIC_TRACK.id?RACING_WORLD:null;
 }
 export function raceCourseSupportsFormat(track,format){
+  if(format===OBSTACLE_FORMAT)return track?.id===OBSTACLE_TRACK;
   return track?.id!==VOLCANIC_TRACK.id||format==='Grand Prix'||format==='Time Attack';
 }
 export function raceWorldMatches(live,world,track){

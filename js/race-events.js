@@ -1,10 +1,12 @@
 import { MOUNTAIN_TRACKS } from './custom-maps.js';
+import {OBSTACLE_FORMAT} from './race-obstacles.js';
 
 export const formats={
   'Grand Prix':'Eight drivers. Cross the line after every gate.',
   'Elimination':'Last place is eliminated every 22 seconds. Keep racing until one driver remains.',
   'Drift King':'Steer while braking above 65 km/h. Earn 900 drift points in two laps.',
   'Time Attack':'One flying circuit against your saved best ghost.',
+  [OBSTACLE_FORMAT]:'Solo practice: one Market lap. Follow the roadwork arrows and steer around three cone rows. Clean runs save their own best time. No CR payout.',
   'Checkpoint Rush':'Solo. Start with 26 seconds. Each gate adds 9 seconds.',
   'Endurance':'Five laps. Slow below 75 km/h near the line to service tires.',
   'Touge':'Head to head. Reach gate 9 first to win the mountain pass.',
@@ -13,8 +15,8 @@ export const formats={
 };
 export const extraTracks = MOUNTAIN_TRACKS.slice(4, 6);
 export function setupRace(track,format){
-  const solo=['Time Attack','Checkpoint Rush','Drift King'].includes(format);
-  const laps={'Endurance':5,'Drift King':2,'Time Attack':1,'Touge':1,'Checkpoint Rush':1,'Championship':1,'Hyperloop':1,'Elimination':Infinity}[format]||track.laps;
+  const solo=['Time Attack','Checkpoint Rush','Drift King',OBSTACLE_FORMAT].includes(format);
+  const laps={'Endurance':5,'Drift King':2,'Time Attack':1,'Touge':1,[OBSTACLE_FORMAT]:1,'Checkpoint Rush':1,'Championship':1,'Hyperloop':1,'Elimination':Infinity}[format]||track.laps;
   return {format,laps,grid:solo?1:format==='Touge'?2:8,remaining:26,drift:0,wear:0,cut:22,solo};
 }
 export function cupResult(previous,index,order){

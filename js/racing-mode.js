@@ -17,6 +17,8 @@ import {progress} from './competition.js';
 import {gateFraction,validGhost,serviceTires,driftPoints} from './race-events.js';
 import {prepareCourse,sectorScore,advanceRival} from './race-rivals.js';
 import {createRaceRivalFleet} from './race-rival-art.js';
+import {OBSTACLE_FORMAT,OBSTACLE_SPEED_FACTOR,planObstacles,newObstacleRun,touchObstacle,obstacleClean,obstacleTime,obstacleBestKey} from './race-obstacles.js';
+import {buildObstacleArt} from './race-obstacle-art.js';
 import * as THREE from 'three';
 
 // [x, z, elevationY] — built exclusively from Mountain Offroad terrain contours
@@ -94,7 +96,7 @@ export function createRacingController({
   const prepareRivals=(track,format)=>setupRace(track,format).grid>1?rivalFleet.prepare():Promise.resolve();
   let active = false;
   let rules='classic',signature=null,driveSpec=null,chassis=null;
-  let raceReceipt=null;
+  let raceReceipt=null,obstacleRun=null;
   let track = RACE_TRACKS[0];
   let statePhase = 'idle'; // 'countdown' | 'racing' | 'finished'
   let countdown = 3.5;
@@ -439,7 +441,7 @@ export function createRacingController({
     chassis=isCinderTrack(track)?createCinderChassis():null;
     trackIndex=trackIdx;
     event=setupRace(track,format);
-    raceReceipt=newEconomyReceipt();
+    raceReceipt=format===OBSTACLE_FORMAT?null:newEconomyReceipt();
     signature=selectedRules==='signature'&&supportsSignatureRacing(format)?createSignatureState(track.id,playerCar.spec.id):null;
     rules=signature?'signature':'classic';
     driveSpec=signature?signatureDriveSpec(playerCar.spec):null;
@@ -473,6 +475,10 @@ export function createRacingController({
     marketLayout=market?marketLine(gates):null;
     if(marketLayout)marketSet(splineSamples,gates,props,track.width,marketLayout);
     if(chassis)addCinderRouteArt(splineSamples,props,track.width);
+    if(format===OBSTACLE_FORMAT){
+      obstacleRun=newObstacleRun(planObstacles(track,splineSamples));
+      buildObstacleArt(obstacleRun.sections,props,THREE);
+    }
     clearMarketCue();
     lanternGates(gates,props,track.width);
     trail=pixelTrail(props);
@@ -480,7 +486,7 @@ export function createRacingController({
     courseFx=raceCourseFxProfile(track.id)?makeRaceCourseFx({scene,courseId:track.id,lowGraphics,reducedMotion:motionReduced}):null;
     path=(format==='Touge'?splineSamples.slice(0,gates[9].idx+1):splineSamples).map(s=>[s.pos.x,s.pos.z]);
     tape=[];ghost=null;
-    recordKey=ghostRecordKey(raceRecordCourse(track),playerCar.spec.id,comparisonRules());
+    recordKey=obstacleRun?null:ghostRecordKey(raceRecordCourse(track),playerCar.spec.id,comparisonRules());
     replay=format==='Time Attack'&&recordKey?read(recordKey):null;
     if(!validGhost(replay))replay=null;
     if(format==='Time Attack'&&Array.isArray(replay)&&replay.length){
@@ -577,6 +583,7 @@ export function createRacingController({
 
   function clearTrack(){
     courseFx?.dispose();courseFx=null;
+    obstacleRun=null;
     const geometries=new Set(),materials=new Set();
     props.traverse(mesh=>{
       if(mesh.isInstancedMesh)mesh.dispose();
@@ -660,6 +667,12 @@ export function createRacingController({
       }
       if(wasHot!==chassis.hot)syncCinderUI();
     }
+    if(obstacleRun&&statePhase==='racing'&&
+      touchObstacle(obstacleRun,fromX,fromZ,car.pos.x,car.pos.y,car.pos.z,!car.airVy&&!wasAir)){
+      car.speed*=OBSTACLE_SPEED_FACTOR;
+      lapClean=false;
+      showPrompt('CONE CLIP · SPEED DOWN',.9);
+    }
     if (boosting) {
       car.nitroLight.intensity = 7 + Math.random() * 4;
     }
@@ -684,6 +697,7 @@ export function createRacingController({
     courseFx?.update({readabilityZone:true});
     playerCar._splineIdx = s.idx;
     if(chassis){chassis.hot=false;chassis.clean=false;syncCinderUI();}
+    if(obstacleRun)obstacleRun.reset=true;
     lapClean=false;splitLabel=lavaRecovery?'LAVA RECOVERY':'RESET';
     showPrompt(lavaRecovery?'CAR RECOVERED AT LAST CHECKPOINT':'RESET TO TRACK CHECKPOINT',lavaRecovery?1.9:1.2);
   }
@@ -715,6 +729,16 @@ export function createRacingController({
       if(validGhost(tape)&&(!replay||elapsed<replay.at(-1)[0]))info+=write(recordKey,tape)?' · Personal best':' · Ghost save unavailable';
     }
     if(format==='Drift King')info+=' · '+Math.floor(event.drift)+' pts';
+    let obstacleSummary=null;
+    if(obstacleRun){
+      const key=obstacleBestKey(track.id,playerCar.spec.id),prior=key?read(key):null;
+      const clean=!failed&&obstacleClean(obstacleRun);
+      info+=' · '+(clean?'Clean run':obstacleRun.hits+' / '+obstacleRun.sections.length+' cone rows clipped');
+      if(obstacleRun.reset)info+=' · Reset used';
+      obstacleSummary=obstacleTime(prior)?'Clean best · '+prior.toFixed(2)+' s':'Finish without clipping a cone or resetting to set a clean best.';
+      if(clean&&key&&obstacleTime(elapsed)&&(!obstacleTime(prior)||elapsed<prior))
+        obstacleSummary=write(key,elapsed)?'New clean best · '+elapsed.toFixed(2)+' s':'Clean finish · Best time could not be saved';
+    }
     let cup=false;
     if(format==='Championship'){
       const order=bots.slice().sort((a,b)=>(a.finishOrder??99)-(b.finishOrder??99)||b.score-a.score).map(b=>b.id);
@@ -729,8 +753,8 @@ export function createRacingController({
     const settlement={mode:'race',receipt:raceReceipt,finished:!failed,solo:event.solo,car:playerCar.name,rank:playerPlace,
       track:track.name,discipline:careerRaceDiscipline(format,comparisonRules()),time:elapsed,
       complete:chassis?.clean!==false,recordRevision:chassis?track.mechanicsRevision:null,cup};
-    const prize=matchCredits(settlement);
-    const reward=prize?awardCredits?.(prize,settlement):'+0 CR';
+    const prize=obstacleRun?0:matchCredits(settlement);
+    const reward=obstacleRun?'Practice · No CR':prize?awardCredits?.(prize,settlement):'+0 CR';
     const modal = document.getElementById('race-result-modal');
     if (modal) {
       document.getElementById('race-res-title').textContent=(signature?'Signature ':'')+format+(failed?' · Unfinished':cup?' · Champion':' · Finish');
@@ -741,12 +765,12 @@ export function createRacingController({
       document.getElementById('race-res-credits').textContent = reward??('+'+formatCredits(prize));
       const coach=document.getElementById('race-sector-coach');
       if(coach){
-        coach.hidden=failed||!lapKey;
-        coach.textContent=latestCoach
+        coach.hidden=failed||(!lapKey&&!obstacleRun);
+        coach.textContent=obstacleSummary??(latestCoach
           ? 'Lap '+latestCoach.lap+' vs prior best · '+(latestCoach.seconds>=.005
               ?sectorName(track.id,latestCoach.sector)+' cost +'+latestCoach.seconds.toFixed(2)+' s'
               :'No slower sectors')
-          : 'No comparable lap yet. Complete another clean run in this format to compare sectors.';
+          : 'No comparable lap yet. Complete another clean run in this format to compare sectors.');
       }
       const best=document.getElementById('race-best-ghost');
       if(best){
@@ -986,6 +1010,7 @@ export function createRacingController({
       'Elimination':'Cut in '+Math.ceil(event.cut)+' s',
       'Endurance':playerCp===0&&event.wear>.05?'Service <75 km/h':'Tires '+Math.round((1-event.wear)*100)+'%',
       'Time Attack':ghost?'Ghost '+replay.at(-1)[0].toFixed(2)+' s':'Record a clean ghost',
+      [OBSTACLE_FORMAT]:'Cones clipped: '+(obstacleRun?.hits??0),
       'Touge':'Gate '+Math.min(playerCp,9)+'/9'
     })[event.format]||'Gate '+(playerCp||track.points.length)+'/'+track.points.length;
     syncCinderUI();
