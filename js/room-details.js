@@ -4,6 +4,7 @@ import * as T from 'three';
 import {ProfileGeometry} from './profile-geometry.js';
 import {roomTile,doorway} from './room-layout.js';
 import {isBrEntrywayDoor} from './br-entryways.js';
+import {meridianDoorFix,meridianSharedDoor,meridianDoorFloorCells,meridianDoorCellKey} from './meridian-doors.js';
 
 const graphite=0x202930,bronze=0xc69960,oak=0xa67248,walnut=0x564032,ivory=0xe8dfca;
 const themes={
@@ -175,7 +176,7 @@ export function furnish(scene,read,wallHit){
       plant(0,.92,.27);
     }
   }
-  function dress(cell){
+  function dress(cell,noFurniture){
     const {x,y,z,h,style,walls}=cell;
     const [floor,trim,accent,lamp]=themes[style];
     frame(x+.5,y,z+.5);
@@ -204,7 +205,7 @@ export function furnish(scene,read,wallHit){
       part(0,h-drop,0,.83,.12,.28,trim,soft);
       part(0,h-drop-.065,0,.75,.027,.22,lamp,glow);
     }
-    for(const wall of walls)bay(cell,wall);
+    for(const wall of walls)bay(cell,noFurniture?{...wall,clear:false}:wall);
   }
   const cache=new Map();
   let anchorX,anchorZ,anchorY;
@@ -257,19 +258,25 @@ export function furnish(scene,read,wallHit){
       }
       for(const mesh of group.children)mesh.count=0;
       physics.clear();
-      const entries=[],known=new Set();
+      const entries=[],known=new Set(),meridian=meridianDoorFix(map);
+      function addDoor(candidate){
+        if(!candidate)return;
+        const d=meridian?meridianSharedDoor(candidate,read):candidate;
+        if(known.has(d.id))return;
+        entries.push(d);known.add(d.id);
+      }
       for(const {cx,cz,hx,hz,floor} of sites){
         if(Math.abs(cx-p.x)>78||Math.abs(cz-p.z)>78)continue;
         for(const side of [-1,1]){
           const front=doorway(cx-2,floor+1,cz+side*hz,1,0,read);
           const flank=doorway(cx+side*hx,floor+1,cz-1,0,1,read);
-          for(const d of [front,flank])if(d){entries.push(d);known.add(d.id);}
+          addDoor(front);addDoor(flank);
         }
       }
-      for(const cells of cache.values()){
-        for(const d of cells.entriesHere)if(!known.has(d.id))entries.push(d);
-        for(const cell of cells)dress(cell);
-      }
+      for(const cells of cache.values())for(const d of cells.entriesHere)addDoor(d);
+      const clear=meridian&&meridianDoorFloorCells(entries);
+      for(const cells of cache.values())for(const cell of cells)
+        dress(cell,clear&&clear.has(meridianDoorCellKey(cell.x,cell.y,cell.z)));
       physics.rebuild(map?.brOpenEntries?.length?entries.filter(d=>!isBrEntrywayDoor(map,d)):entries);
       for(const mesh of group.children){
         mesh.visible=mesh.count>0;

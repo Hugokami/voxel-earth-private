@@ -180,6 +180,7 @@ import {raceWorldFor,raceCourseSupportsFormat,raceWorldMatches,cinderChaseFracti
 import {prepareBrServiceRoad,prepareBrDrivingRoads} from './br-service-road.js';
 import {withMeridianEast,prepareMeridianEast,clampBrArea,meridianHeavyFloor} from './br-meridian-east.js';
 import {withBrEntryways,prepareBrEntryways} from './br-entryways.js';
+import {prepareMeridianDoors} from './meridian-doors.js';
 import {activateBehindLoader,createBrLaunchGate,eastQuayWarmTargets,optionalWarmModel,quayWarmCarIndex,warmEastQuayFrame} from './br-render-warmup.js';
 const brLaunchGate=createBrLaunchGate();
 const blocked=()=>brLaunchGate.pending||competitionBlocked();
@@ -214,6 +215,7 @@ async function loadImportedPack(url) {
       prepareBrDrivingRoads(decoded,activeCustomMap,B);
       if(activeCustomMap.eastDistrict&&!prepareMeridianEast(decoded,activeCustomMap,B))throw Error('East Quay would overwrite imported terrain');
       if(activeCustomMap.brEntrywaysRevision)activeCustomMap.brOpenEntries=prepareBrEntryways(decoded,activeCustomMap,B);
+      prepareMeridianDoors(decoded,activeCustomMap);
       if(activeCustomMap.circuit){
         if(activeCustomMap.raceBed){
           if(!volcanicRaceUsesPrefab(activeCustomMap,activeCustomMap.circuit))throw Error('Invalid prefit Racing terrain');
