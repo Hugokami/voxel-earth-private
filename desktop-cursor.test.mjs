@@ -60,7 +60,7 @@ test('real runtime Ctrl release frees canvas; relock click is inert and browser 
     roadCombat:{active:false},metroRailEnabled:()=>true,audio:{init(){}},primaryAction:()=>{shots++;},pickBlockUnderCrosshair:()=>{shots++;},
     canBrFire:()=>false,applyLookDelta:()=>{look++;},clearBrMousePress(){},brPressBuffer:{clear(){}},brMousePending:false,
     dragging:false,dragDist:0,lastMX:0,lastMY:0,bumpInput:0,canRecoverCreativeCar:()=>true,recoverCreativeCar:()=>{recover++;}});
-  runInContext(span('const desktopCursorStatus=','window.addEventListener(\'keyup\', (e) => { keys[')+
+  runInContext(span('const desktopCursorStatus=','window.addEventListener(\'keyup\', (e) => {')+
     span("document.addEventListener('pointerlockchange'","renderer.domElement.addEventListener('pointerdown'"),ctx);
   const key=(code,more={})=>event(code,{preventDefault(){prevent++;},...more});
   const tap=()=>{
