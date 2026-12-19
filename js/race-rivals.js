@@ -24,7 +24,7 @@ export function sectorScore(course,gates,car,lap,cp,index){
   return lap*course.length+Math.max(start-35,Math.min(end,d));
 }
 
-export function advanceRival(b,course,gates,field,event,dt,playerScore,width){
+export function advanceRival(b,course,gates,field,event,dt,playerScore,width,deferProgress=false){
   const {samples}=course,n=samples.length;
   const here=samples[b.splineIdx],future=samples[(b.splineIdx+4)%n];
   const turn=Math.atan2(Math.sin(future.yaw-here.yaw),Math.cos(future.yaw-here.yaw));
@@ -49,7 +49,7 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width){
     const dx=other.pos.x-b.pos.x,dz=other.pos.z-b.pos.z;
     const forward=dx*here.tan.x+dz*here.tan.z;
     if(forward>0&&forward<12&&Math.abs(dx*here.right.x+dz*here.right.z)<2.3){
-      lane=b.lane>0?b.lane-3:b.lane+3;
+      lane=b.laneOffset+(b.laneOffset>=0?2.7:-2.7);
       if(forward<5)blocked=true;
     }
   }
@@ -104,12 +104,29 @@ export function advanceRival(b,course,gates,field,event,dt,playerScore,width){
     b.yaw=safe.yaw;b.mesh.rotation.set(0,b.yaw,0);
     shift.charge=shift.time=0;if(signature)resetSignature(signature);
     b.score=sectorScore(course,gates,b,b.lap,b.cp,b.splineIdx);
-    return;
+    return false;
   }
-  const crossed=gateFraction(prev,b.pos,gate,width);
+  if(!deferProgress)scoreRivalMotion(b,course,gates,event,width,prev,b.pos);
+  return true;
+}
+
+// Store the accepted path in the spline driver so the next sample does not undo contact.
+export function applyRivalContactOffset(b,course,dx,dz,width){
+  const samples=course.samples,s=samples[b.splineIdx];
+  b.lane=Math.max(2-width/2,Math.min(width/2-2,b.lane+dx*s.right.x+dz*s.right.z));
+  b.segment+=Math.min(0,dx*s.tan.x+dz*s.tan.z);
+  while(b.segment<0){
+    b.splineIdx=(b.splineIdx+samples.length-1)%samples.length;
+    b.segment+=samples[b.splineIdx].length;
+  }
+}
+
+export function scoreRivalMotion(b,course,gates,event,width,prev,to){
+  const gate=gates[b.cp],{shift,signature}=b;
+  const crossed=gateFraction(prev,to,gate,width);
   if(crossed!==null){
-    if(signature)earnSignature(signature,gate,prev,b.pos,crossed,b);
-    else earnShift(shift,gate.shiftLane,prev,b.pos,gate,crossed,b);
+    if(signature)earnSignature(signature,gate,prev,to,crossed,b);
+    else earnShift(shift,gate.shiftLane,prev,to,gate,crossed,b);
     const finish=b.cp===0||(event.format==='Touge'&&b.cp===9);
     b.cp=(b.cp+1)%gates.length;
     if(finish){b.lap++;if(signature)beginSignatureLap(signature);}

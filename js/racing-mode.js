@@ -15,7 +15,8 @@ import {extraTracks,setupRace,cupResult,ghostFrame} from './race-events.js';
 import { MOUNTAIN_TRACKS } from './custom-maps.js';
 import {progress} from './competition.js';
 import {gateFraction,validGhost,serviceTires,driftPoints} from './race-events.js';
-import {prepareCourse,sectorScore,advanceRival} from './race-rivals.js';
+import {prepareCourse,sectorScore,advanceRival,applyRivalContactOffset,scoreRivalMotion} from './race-rivals.js';
+import {stageRaceBody,resolveRaceContacts,pinRaceContactToGate} from './race-contact.js';
 import {createRaceRivalFleet} from './race-rival-art.js';
 import {OBSTACLE_FORMAT,OBSTACLE_SPEED_FACTOR,planObstacles,newObstacleRun,touchObstacle,obstacleClean,obstacleTime,obstacleBestKey} from './race-obstacles.js';
 import {buildObstacleArt} from './race-obstacle-art.js';
@@ -101,6 +102,8 @@ export function createRacingController({
   let statePhase = 'idle'; // 'countdown' | 'racing' | 'finished'
   let countdown = 3.5;
   let elapsed = 0, previous=null, event, tape, ghost, replay, recordKey, path, trackIndex, finishCount;
+  const contactField=[],playerContact={},contactPoints=new WeakMap();
+  let contactCueLeft=0;
   function read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
   function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}}
   function tickGhost(car){
@@ -567,7 +570,7 @@ export function createRacingController({
         splineIdx: bS.idx,
         lap: 0,
         cp: 1,
-        laneOffset: (i - 3) * 1.9,
+        laneOffset: side*(3+row*1.2),
         finished: false
       });
     }
@@ -786,6 +789,50 @@ export function createRacingController({
     }
   }
 
+  function moveRaceField(dt,playerCar){
+    if(event.solo||!bots.length)return playerCar.pos;
+    contactField.length=0;
+    const width=track.width||24;
+    if(previous)contactField.push(stageRaceBody(playerContact,playerCar,previous));
+    const provisional=sectorScore(course,gates,playerCar,playerLap,playerCp,playerCar._splineIdx);
+    for(const b of bots){
+      if(b.finished)continue;
+      b.contactActive=advanceRival(b,course,gates,bots,event,dt,provisional,width,true);
+      if(b.contactActive){
+        let body=contactPoints.get(b);
+        if(!body){body={gatePoint:{}};contactPoints.set(b,body);}
+        contactField.push(stageRaceBody(body,b,b.lastPosition));
+      }
+    }
+    resolveRaceContacts(contactField,dt);
+    for(const body of contactField){
+      const car=body.car,isPlayer=car===playerCar;
+      if(body.impact>0||body.push>0){
+        const sample=isPlayer?nearestSplineSample(body.x,body.z,car._splineIdx):splineSamples[car.splineIdx];
+        const half=width*.5-(isPlayer?1.45:2);
+        const rail=(x,z)=>Math.max(0,(x-sample.pos.x)*sample.right.x+(z-sample.pos.z)*sample.right.z-half)-
+          Math.max(0,(sample.pos.x-x)*sample.right.x+(sample.pos.z-z)*sample.right.z-half);
+        const edge=rail(body.x,body.z),driveEdge=rail(body.driveX,body.driveZ);
+        body.x-=edge*sample.right.x;body.z-=edge*sample.right.z;
+        body.driveX-=driveEdge*sample.right.x;body.driveZ-=driveEdge*sample.right.z;
+        pinRaceContactToGate(body,gates[isPlayer?playerCp:car.cp]);
+        if(!isPlayer)applyRivalContactOffset(car,course,body.x-car.pos.x,body.z-car.pos.z,width);
+        car.pos.x=body.x;car.pos.z=body.z;
+        if(isPlayer){
+          const at=nearestSplineSample(body.x,body.z,sample.idx);
+          car._splineIdx=at.idx;
+          if(!car.airVy)car.pos.y=projectedSample(splineSamples,at,body.x,body.z).y+.06;
+          if(body.impact>3&&contactCueLeft<=0){audio.playBump?.();contactCueLeft=.25;}
+        }
+        const speed=Math.abs(car.speed);
+        car.speed=Math.sign(car.speed)*(speed-Math.min(speed*.38,body.loss));
+      }
+      const to=(body.gatePoint??={});
+      to.x=body.driveX;to.z=body.driveZ;
+    }
+    return previous?playerContact.gatePoint:playerCar.pos;
+  }
+
   function update(dt, time, playerCar, throttlePressed) {
     if (!active || statePhase === 'finished') return { locked: false, boostBonus: 0 };
 
@@ -800,7 +847,8 @@ export function createRacingController({
       startLights.instanceColor.needsUpdate=true;
       if (countdown <= 0) {
         statePhase = 'racing';
-        previous={x:playerCar.pos.x,z:playerCar.pos.z};
+        previous={x:playerCar.pos.x,y:playerCar.pos.y,z:playerCar.pos.z};
+        contactCueLeft=0;
         if(event.format==='Time Attack'){
           playerCar.speed=(driveSpec??playerCar.spec).topSpeed*.78;
           tickGhost(playerCar);
@@ -820,6 +868,8 @@ export function createRacingController({
 
     elapsed += dt;
     marketExit=Math.max(0,marketExit-dt);
+    contactCueLeft=Math.max(0,contactCueLeft-dt);
+    const drivenTo=moveRaceField(dt,playerCar);
     tickGhost(playerCar);
 
     if(event.format==='Endurance'){
@@ -837,7 +887,7 @@ export function createRacingController({
     const tangent=splineSamples[playerCar._splineIdx||0].tan;
     if(event.format==='Drift King')event.drift+=driftPoints(playerCar,tangent,previous,dt);
     const finishGate=playerCp===0||(event.format==='Touge'&&playerCp===9);
-    const fraction=gateFraction(previous,playerCar.pos,gate,track.width);
+    const fraction=gateFraction(previous,drivenTo,gate,track.width);
     const passed=fraction!==null;
     if(event.format==='Checkpoint Rush'){
       // A gate reached before the timer expires still counts on a long update.
@@ -849,11 +899,11 @@ export function createRacingController({
       event.remaining-=passed&&finishGate?dt*fraction:dt;
     }
     const fromGate=previous;
-    previous={x:playerCar.pos.x,z:playerCar.pos.z};
+    previous={x:playerCar.pos.x,y:playerCar.pos.y,z:playerCar.pos.z};
     if (passed) {
       if(finishGate&&event.format==='Checkpoint Rush')elapsed-=dt*(1-fraction);
-      const signatureEarn=signature?earnSignature(signature,gate,fromGate,playerCar.pos,fraction,playerCar):null;
-      const earned=!signature&&earnShift(shift,gate.shiftLane,fromGate,playerCar.pos,gate,fraction,playerCar);
+      const signatureEarn=signature?earnSignature(signature,gate,fromGate,drivenTo,fraction,playerCar):null;
+      const earned=!signature&&earnShift(shift,gate.shiftLane,fromGate,drivenTo,gate,fraction,playerCar);
       const exitReady=earned&&marketLayout&&gate.shiftLane.signature&&shiftAvailable(shift,playerCar,wrongWay);
       if(signatureEarn){
         if(signatureEarn==='course'&&exitStatus)exitStatus.textContent=signature.course.name+' loaded';
@@ -940,18 +990,13 @@ export function createRacingController({
     let place=1;
     for(const b of bots){
       if(!b.finished){
-        advanceRival(b,course,gates,bots,event,dt,pScore,track.width);
+        const contact=contactPoints.get(b);
+        if(b.contactActive&&contact)scoreRivalMotion(b,course,gates,event,track.width,b.lastPosition,contact.gatePoint);
         rivalFleet.update(b.mesh,b.pos.distanceToSquared(playerCar.pos));
         if(b.lap>=track.laps){
           b.finished=true;b.finishOrder=++finishCount;b.mesh.visible=false;
           if(event.format==='Touge'){
             playerPlace=2;finishRace(playerCar,true);return {locked:true};
-          }
-        }else if(Math.abs(playerCar.pos.y-b.pos.y)<1.8){
-          const dx=playerCar.pos.x-b.pos.x,dz=playerCar.pos.z-b.pos.z,d=Math.hypot(dx,dz);
-          if(d<2.75&&d>.1){
-            const push=Math.min(3*dt,2.75-d)/d;
-            playerCar.pos.x+=dx*push;playerCar.pos.z+=dz*push;
           }
         }
       }
