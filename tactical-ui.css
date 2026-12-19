@@ -1536,6 +1536,147 @@ body.in-air #touch-actions #t-up svg{display:none}
 body.in-air #touch-actions #t-up:before{content:"";width:16px;height:14px;background:white;clip-path:polygon(50% 0,100% 50%,100% 75%,50% 25%,0 75%,0 50%)}
 body.in-air #touch-actions .t-btn.down{background:#b77718!important}
 
+
+/* BR touch foot controls: fixed-size thumb groups, independent of menu/HUD text scale.
+   Action coordinates are measured from the outer edge; mirroring does not flip labels.
+   Box width/height are also available to shelf, Bag and nearby loot presentation. */
+@media (pointer:coarse) {
+  body.mode-br {
+    --br-touch-stick:clamp(94px,25dvh,110px);
+    --br-touch-floor:var(--hud-base);
+    --br-touch-tap:46px;
+    --br-touch-fire:64px;
+    --br-touch-gap:6px;
+    --br-touch-row:calc(var(--br-touch-tap) + var(--br-touch-gap));
+    --br-touch-inner:calc(var(--br-touch-fire) + var(--br-touch-gap));
+    --br-touch-optional:calc(var(--br-touch-inner) + var(--br-touch-row));
+    --br-touch-action-width:calc(var(--br-touch-optional) + var(--br-touch-tap));
+    --br-touch-action-height:calc(var(--br-touch-row)*2 + var(--br-touch-fire));
+  }
+  body.mode-br:not(.in-vehicle) #touch-joy {
+    bottom:var(--br-touch-floor)!important;
+    width:var(--br-touch-stick)!important;
+    height:var(--br-touch-stick)!important;
+    background:radial-gradient(circle,#0d1c2b63 0 53%,#a6c4dc54 54% 55%,#08152294 56%);
+    border-color:#c2d9eda6;
+    box-shadow:inset 0 0 0 3px #dbe9f416,0 3px 10px #03101d40;
+  }
+  body.mode-br:not(.in-vehicle) #touch-knob {
+    background:#c5dbe6c7;
+    border-color:#f2f7f8;
+  }
+  body.mode-br:not(.in-vehicle) #touch-joy.held #touch-knob {
+    background:#fff1d8e6;
+    border-color:#fff4dd;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions {
+    width:var(--br-touch-action-width);
+    height:var(--br-touch-action-height);
+    bottom:var(--br-touch-floor)!important;
+    transform:none!important;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions button.t-btn {
+    right:var(--br-action-x,0px)!important;
+    left:auto!important;
+    bottom:var(--br-action-y,0px)!important;
+    width:var(--br-touch-tap)!important;
+    height:var(--br-touch-tap)!important;
+    min-width:var(--br-touch-tap)!important;
+    gap:1px;
+    flex-direction:column;
+    border:1px solid #94b0c9a8!important;
+    color:#edf5fc!important;
+    background:#0e1f32df!important;
+    box-shadow:inset 0 0 0 2px #9eb9d517,0 2px 7px #03091366!important;
+    text-shadow:0 1px 2px #020c16;
+  }
+  body.mode-br.pref-left:not(.in-vehicle) #touch-actions button.t-btn {
+    left:var(--br-action-x,0px)!important;
+    right:auto!important;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions button.t-btn svg {
+    width:21px!important;
+    height:21px!important;
+    flex:none;
+    scale:none;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions .t-lbl {
+    display:block;
+    color:inherit;
+    font:800 8px/1.05 system-ui,sans-serif;
+    letter-spacing:.045em;
+    text-transform:uppercase;
+    pointer-events:none;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk {
+    --br-action-y:var(--br-touch-row);
+    width:var(--br-touch-fire)!important;
+    height:var(--br-touch-fire)!important;
+    min-width:var(--br-touch-fire)!important;
+    color:#fff2d2!important;
+    background:linear-gradient(145deg,#6a4829ee,#292321ef)!important;
+    border:2px solid #ffd083!important;
+    box-shadow:inset 0 0 0 3px #ffe5b524,0 2px 8px #09070175!important;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk svg {
+    width:28px!important;
+    height:28px!important;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk .t-lbl {font-size:9px}
+  body.mode-br:not(.in-vehicle) #touch-actions #t-up {
+    --br-action-y:calc(var(--br-touch-action-height) - var(--br-touch-tap));
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-scope {
+    --br-action-x:var(--br-touch-inner);
+    --br-action-y:calc(var(--br-touch-row)*2);
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-reload {
+    --br-action-x:var(--br-touch-inner);
+    --br-action-y:var(--br-touch-row);
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-act {--br-action-x:var(--br-touch-inner)}
+  body.mode-br:not(.in-vehicle) #touch-actions #t-jetpack {
+    --br-action-x:var(--br-touch-optional);
+    --br-action-y:var(--br-touch-row);
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions button.t-btn:is(:active,.held,.down) {
+    background:#614825!important;
+    border-color:#ffd986!important;
+    box-shadow:inset 0 0 0 3px #ffdc9444,0 2px 7px #03091366!important;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk:is(:active,.held,.down) {
+    background:#815328!important;
+    box-shadow:inset 0 0 0 3px #ffdc9470,0 2px 8px #09070175!important;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-scope.down {
+    color:#e2ffff!important;
+    background:#1a4354!important;
+    border-color:#82c5d2!important;
+    box-shadow:inset 0 0 0 2px #92d4df30!important;
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions button.t-btn:focus-visible {
+    outline:2px solid #fff1cd;
+    outline-offset:2px;
+  }
+}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:780px) {
+  body.mode-br {
+    --br-touch-floor:calc(112px + env(safe-area-inset-bottom));
+    --br-touch-tap:48px;
+    --br-touch-fire:66px;
+    --br-touch-gap:7px;
+  }
+}
+
+@media (pointer:coarse) and (orientation:portrait) and (max-width:350px) {
+  body.mode-br {
+    --br-touch-stick:96px;
+    --br-touch-tap:46px;
+    --br-touch-fire:64px;
+    --br-touch-gap:6px;
+  }
+}
+
 /* On phones the status shelf yields to the existing fixed touch targets. */
 @media (pointer:coarse) and (orientation:landscape){
  body.mode-br:not(.in-vehicle) #br-hud .br-bottom{
