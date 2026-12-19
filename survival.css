@@ -142,7 +142,17 @@ body.world-authoring #block-label{text-align:center}
   body.world-authoring #hotbar .slot{width:clamp(25px,8vw,44px);height:44px}
   body.world-authoring #hotbar .slot canvas{width:clamp(15px,5vw,26px);height:clamp(15px,5vw,26px)}
 }
-@media(pointer:coarse) and (orientation:portrait){
-  body.world-authoring #mc-hud{bottom:max(12px,env(safe-area-inset-bottom))}
-  body.world-authoring :is(#touch-joy,#touch-actions){bottom:calc(max(12px,env(safe-area-inset-bottom)) + 81px)}
+/* The stock touch clusters keep their muscle-memory positions; the authoring
+   bar has its own clear row and keeps the Craft target at 44 actual CSS pixels. */
+@media(pointer:coarse){
+  body.world-authoring:not(.in-vehicle) #mc-hud{
+    bottom:calc(max(12px,env(safe-area-inset-bottom)) + 106px);
+    transform:translateX(-50%);
+  }
+  body.world-authoring #hotbar .slot{width:clamp(25px,calc((100vw - 72px) / 9),44px)}
+  body.world-authoring #hotbar-more{min-height:44px}
 }
+#world-library [hidden]{display:none!important}
+#world-library :is(#slot-play,#slot-new){min-height:44px;border-radius:7px;padding:0 14px}
+#world-library #slot-play:enabled{background:#8de1c7;color:#10232b;border:1px solid #a2f2d9;font-weight:700}
+#world-library #slot-new:enabled{background:#243c51;border:1px solid #58738a;color:#f6faff}
