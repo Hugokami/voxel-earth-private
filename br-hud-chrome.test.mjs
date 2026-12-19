@@ -22,7 +22,7 @@ test('BR-only visual skins are neutral alpha and cannot alter underlying input s
   assert.match(skin,/#br-pack-panel\{background:rgba\(16,16,16,\.70\)!important/);
   assert.match(skin,/#br-pack-toggle::after\{[^}]*inset:5px;[^}]*pointer-events:none/);
   assert.match(skin,/button\.t-btn::after\{[^}]*inset:6px;[^}]*pointer-events:none/);
-  assert.match(skin,/#t-atk::after\{inset:8px/);
+  assert.match(skin,/#t-atk::after\{inset:1\.5px/);
   const paintRules=[...skin.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([,selector])=>/#touch-joy|#touch-actions button\.t-btn|#br-pack-toggle/.test(selector)&&!/::| svg|t-lbl/.test(selector));
   assert.ok(paintRules.length>=3);
@@ -38,5 +38,5 @@ test('the visible white Fire cartridge is decorative, scoped to BR foot play, an
   assert.ok(match);
   assert.match(match[1],/<svg viewBox="0 0 24 24"[\s\S]*?<svg class="br-compact-fire-icon"[^>]*aria-hidden="true" focusable="false"/);
   assert.match(skin,/#t-atk \.br-compact-fire-icon\{display:none\}/);
-  assert.match(skin,/body\.mode-br:not\(\.in-vehicle\) #touch-actions #t-atk \.br-compact-fire-icon\{display:block[^}]*color:#fff/);
+  assert.match(skin,/body\.mode-br:not\(\.in-vehicle\) #touch-actions #t-atk \.br-compact-fire-icon\{display:block;width:30px!important;height:30px!important;color:#fff/);
 });

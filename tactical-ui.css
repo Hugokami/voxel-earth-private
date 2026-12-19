@@ -1882,11 +1882,11 @@ body.mode-br #btn-quick-pause svg{width:17px;color:#f3eee3}
     content:"";position:absolute;inset:6px;border:1px solid #e5e1d986;border-radius:50%;
     background:rgba(16,16,16,.30);pointer-events:none;z-index:-1;
   }
-  body.mode-br:not(.in-vehicle) #touch-actions #t-atk::after{inset:8px;border-color:#f3eee5b5;background:rgba(25,25,25,.44)}
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk::after{inset:1.5px;border-color:#f3eee5b5;background:rgba(25,25,25,.44)}
   body.mode-br:not(.in-vehicle) #touch-actions button.t-btn:is(:active,.held,.down)::after{border-color:#fff5e7;background:rgba(120,118,112,.47)}
   body.mode-br:not(.in-vehicle) #touch-actions button.t-btn svg{width:17px!important;height:17px!important;filter:drop-shadow(0 1px 2px #0008)}
   body.mode-br:not(.in-vehicle) #touch-actions #t-atk svg:not(.br-compact-fire-icon){display:none}
-  body.mode-br:not(.in-vehicle) #touch-actions #t-atk .br-compact-fire-icon{display:block;width:23px!important;height:23px!important;color:#fff}
+  body.mode-br:not(.in-vehicle) #touch-actions #t-atk .br-compact-fire-icon{display:block;width:30px!important;height:30px!important;color:#fff}
   body.mode-br:not(.in-vehicle) #touch-actions .t-lbl{font-size:7.5px;letter-spacing:.015em}
   body.mode-br:not(.in-vehicle) #touch-actions #t-atk .t-lbl{display:none}
   body.mode-br:not(.in-vehicle) #touch-actions :is(#t-scope,#t-up,#t-reload,#t-slide)::after{inset:3px;border-color:#eee9dfa0}
