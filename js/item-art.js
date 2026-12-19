@@ -49,9 +49,13 @@ function sculpt(id) {
       [left,y,0],[ridge,y,depth],[right,y,0],[ridge,y,-depth]
     ]));
   }
-  function casing(color,sections,grip=false) {
-    skin(color,sections.map(([z,width,height,center=0])=>Array.from({length:10},(_,i)=>{
-      const a=(i+.5)*Math.PI/5,x=Math.cos(a)*width,y=center+Math.sin(a)*height;
+  const roundProfile=Array.from({length:10},(_,i)=>{
+    const a=(i+.5)*Math.PI/5;
+    return [Math.cos(a),Math.sin(a)];
+  });
+  function casing(color,sections,grip=false,profile=roundProfile) {
+    skin(color,sections.map(([z,width,height,center=0])=>profile.map(([px,py])=>{
+      const x=px*width,y=center+py*height;
       return grip?[x,z,-y+.005-(z+.09)*.18]:[x,y,z];
     })));
   }
@@ -67,6 +71,34 @@ function sculpt(id) {
     const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
     const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:1,bevelSize:.005,bevelThickness:.005});
     add(g,color,0,0,z-depth/2);
+  }
+  // Exterior-only side facets that follow the carapace; never floating boxes.
+  function sidePanel(color, outline, side, surface, depth=.004, raised=0) {
+    const shape=new T.Shape(outline.map(([z,y])=>new T.Vector2(-side*z,y)));
+    const panel=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false});
+    const p=panel.getAttribute('position');
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=-side*x;
+      p.setZ(i,surface(z,y)+raised+p.getZ(i));
+    }
+    add(panel,color,0,0,0,0,side*Math.PI/2);
+  }
+  function shellSide(sections,ring){
+    const ys=ring.map(([,y])=>y),minY=Math.min(...ys),maxY=Math.max(...ys);
+    return (z,y)=>{
+      let i=1;
+      while(i+1<sections.length&&z>sections[i][0])i++;
+      const [a,aw,ah,ac=0]=sections[i-1],[b,bw,bh,bc=0]=sections[i];
+      const f=T.MathUtils.clamp((z-a)/(b-a),0,1);
+      const mix=(u,v)=>u+(v-u)*f;
+      const local=T.MathUtils.clamp((y-mix(ac,bc))/mix(ah,bh),minY,maxY);
+      let dx=0;
+      for(let k=0;k<ring.length;k++){
+        const [sx,sy]=ring[k],[nx,ny]=ring[(k+1)%ring.length];
+        if((local-sy)*(local-ny)<=0&&sy!==ny)dx=Math.max(dx,sx+(nx-sx)*(local-sy)/(ny-sy));
+      }
+      return mix(aw,bw)*dx;
+    };
   }
   function wrap(y,n,accent) {
     box(wood,0,y,0,.054,n*.044,.054);
@@ -174,10 +206,55 @@ function sculpt(id) {
         badge:[-.317,.131,.077],cap:[.198,.054,.038]}
     };
     const style=shells[id]??shells.rifle_m4;
-    casing(style.ink,style.shell.map(([z,w,h,y=0],i)=>[z+(i===0 ? .004 : i===style.shell.length-1 ? -.004 : 0),w*.88,h*.93,y-.008]));
-    casing(style.body,style.shell.map(([z,w,h,y=0])=>[z,w,h*.88,y+.005]));
+    // Each legacy slot has a distinctive raised silhouette and surface rhythm,
+    // keeping the stock grip, length envelope and single batched material.
+    const exhibits={
+      rifle_m4:{
+        side:0x315669,lip:0xe1f1d4,
+        profile:[[.96,.27],[.64,.74],[0,.99],[-.64,.74],[-.96,.27],[-.90,-.40],[-.56,-.76],[0,-.83],[.56,-.76],[.90,-.40]],
+        outline:[[-.59,-.008],[-.52,.039],[-.29,.048],[-.18,.024],[-.29,-.039],[-.48,-.040]],
+        insert:[[-.48,.006],[-.42,.031],[-.30,.035],[-.34,.001]],
+        peak:[[-.55,.041,.010,.057],[-.43,.052,.018,.076],[-.31,.037,.014,.089],[-.23,.033,.009,.078]],
+        spark:[-.37,.089,.039,.012,.045]
+      },
+      sniper_awp:{
+        side:0x332d68,lip:0xf1daff,
+        profile:[[.89,.24],[.52,.73],[0,1],[-.52,.73],[-.89,.24],[-.89,-.37],[-.54,-.78],[0,-.89],[.54,-.78],[.89,-.37]],
+        outline:[[-.91,-.002],[-.71,.022],[-.33,.039],[-.17,.015],[-.29,-.027],[-.65,-.019]],
+        insert:[[-.79,.006],[-.64,.014],[-.36,.030],[-.49,.006]],
+        peak:[[-.52,.036,.015,.068],[-.44,.046,.022,.098],[-.37,.042,.015,.116],[-.31,.038,.010,.102]],
+        spark:[-.399,.133,.037,.012,.044]
+      },
+      shotgun_tac:{
+        side:0x663846,lip:0xffedae,
+        profile:[[.98,.24],[.80,.67],[0,.90],[-.80,.67],[-.98,.24],[-.94,-.29],[-.63,-.72],[0,-.92],[.63,-.72],[.94,-.29]],
+        outline:[[-.59,-.016],[-.55,.045],[-.44,.064],[-.29,.043],[-.20,-.008],[-.39,-.044]],
+        insert:[[-.529,.010],[-.486,.038],[-.422,.048],[-.460,-.008]],
+        peak:[[-.55,.045,.009,.077],[-.48,.067,.015,.098],[-.38,.069,.014,.098],[-.31,.048,.009,.080]],
+        spark:[-.407,.115,.045,.013,.037]
+      },
+      rpg_launcher:{
+        side:0x455945,lip:0xf3efbd,
+        profile:[[.99,.08],[.70,.68],[0,1],[-.70,.68],[-.99,.08],[-.86,-.44],[-.55,-.79],[0,-.87],[.55,-.79],[.86,-.44]],
+        outline:[[-.64,.005],[-.49,.074],[-.34,.061],[-.23,.023],[-.26,-.033],[-.44,-.061],[-.57,-.039]],
+        insert:[[-.501,.018],[-.436,.048],[-.352,.026],[-.400,-.022],[-.458,-.025]],
+        peak:[[-.40,.045,.009,.094],[-.31,.077,.016,.126],[-.21,.070,.014,.127],[-.15,.045,.008,.094]],
+        spark:[-.263,.143,.039,.014,.048]
+      }
+    };
+    const design=exhibits[id]??exhibits.rifle_m4;
+    const shell=style.shell.map(([z,w,h,y=0])=>[z,w,h*.88,y+.005]);
+    casing(style.body,shell,false,design.profile);
     casing(style.mid,style.crown);
     casing(style.accent,style.ribbon);
+    casing(style.mid,design.peak);
+    const [dz,dy,w,h,len]=design.spark;
+    jewel(design.lip,0,dy,dz,w,h,len);
+    const surface=shellSide(shell,design.profile);
+    for(const side of [-1,1]){
+      sidePanel(design.side,design.outline,side,surface,.007);
+      sidePanel(design.lip,design.insert,side,surface,.004,.006);
+    }
     const [badgeZ,badgeY,badgeW]=style.badge;
     jewel(style.ink,0,badgeY-.003,badgeZ,badgeW,.023,.081);
     jewel(style.gem,0,badgeY+.012,badgeZ,badgeW*.46,.019,.047);

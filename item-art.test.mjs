@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {Color} from 'three';
+import {Color,Raycaster,Vector3} from 'three';
 import {buildWeaponMesh} from './js/item-art.js';
 import {buildWeaponMesh as inventoryWeaponMesh} from './js/weapons.js';
 
@@ -70,6 +70,37 @@ test('the four legacy sci-fi casings are distinct silhouettes with fewer summed 
   assert.ok(widths[0]<widths[2]&&widths[2]<widths[3]);
   assert.ok(lengths[1]>lengths[3]&&lengths[0]>lengths[2]);
   assert.ok(geometries.reduce((sum,g)=>sum+g.getAttribute('position').count,0)<12000);
+});
+
+test('both broadside views expose the sculpted relief and rounded carapace',()=>{
+  const schemes={
+    rifle_m4:[0x8fb9c9,0x315669,0xe1f1d4],
+    sniper_awp:[0x846ecd,0x332d68,0xf1daff],
+    shotgun_tac:[0xbd603e,0x663846,0xffedae],
+    rpg_launcher:[0x75a85f,0x455945,0xf3efbd]
+  };
+  const colorKey=values=>values.map(v=>v.toFixed(4)).join(',');
+  for(const [id,[shell,relief,inlay]] of Object.entries(schemes)){
+    const model=buildWeaponMesh(id);
+    model.rotation.set(0,0,0);model.updateMatrixWorld();
+    const c=model.geometry.getAttribute('color');
+    const keys=[shell,relief,inlay].map(value=>colorKey(new Color(value).toArray()));
+    assert.ok(model.geometry.getAttribute('position').count/3<=760,id+' holds one small draw');
+    for(const side of [-1,1]){
+      const ray=new Raycaster(new Vector3(),new Vector3(-side,0,0),0,2);
+      const counts=new Map(),normals=new Set();
+      for(let z=-.96;z<=.18;z+=.012)for(let y=-.06;y<=.19;y+=.012){
+        ray.ray.origin.set(side,y,z);
+        const face=ray.intersectObject(model)[0]?.face;
+        if(!face)continue;
+        const key=colorKey([c.getX(face.a),c.getY(face.a),c.getZ(face.a)]);
+        counts.set(key,(counts.get(key)??0)+1);
+        if(key===keys[0])normals.add(face.normal.toArray().map(v=>v.toFixed(2)).join(','));
+      }
+      assert.ok(normals.size>=15,id+' visible sculpted slopes from '+side);
+      for(const key of keys)assert.ok(counts.get(key)>=12,id+' both visual layers read from '+side);
+    }
+  }
 });
 
 test('legacy tools and consumables preserve their existing complete surface buffers',()=>{
