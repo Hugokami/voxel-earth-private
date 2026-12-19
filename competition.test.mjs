@@ -10,6 +10,7 @@ import {circuitPoints} from './js/circuit-bed.js';
 import {shiftLane} from './js/track-rewards.js';
 import {marketShiftLane} from './js/market-racing.js';
 import {cinderShiftLane,raceRecordCourse} from './js/cinder-racing.js';
+import {hazardRecordCourse} from './js/race-course-hazards.js';
 import {TRACK_SIGNATURES} from './js/race-signatures.js';
 import {createRacingController,RACE_TRACKS} from './js/racing-mode.js';
 import {islandSchedule} from './js/island-events.js';
@@ -178,10 +179,14 @@ test('the real Signature controller earns one effect per course and keeps Classi
   const tick=dt=>ctrl.update(dt,0,car,false);
   for(const [i,track] of RACE_TRACKS.entries()){
     const courseKey=raceRecordCourse(track);
-    const classicKey=ghostRecordKey(courseKey,car.spec.id),sigKey=ghostRecordKey(courseKey,car.spec.id,'signature');
+    const legacyCourse=track.worldId?track.id+'@lava-1':track.id;
+    const classicKey=ghostRecordKey(legacyCourse,car.spec.id),oldSignature=ghostRecordKey(legacyCourse,car.spec.id,'signature');
     const legacy=JSON.stringify([[0,1,1,1,0],[8,2,2,2,0]]);
-    localStorage.setItem(classicKey,legacy);
+    localStorage.setItem(classicKey,legacy);localStorage.setItem(oldSignature,legacy);
     ctrl.startRace(i,car,'Time Attack','signature');
+    const sigKey=ghostRecordKey(hazardRecordCourse(courseKey,ctrl.courseHazards),car.spec.id,'signature');
+    assert.notEqual(sigKey,oldSignature,track.id);
+    assert.equal(localStorage.getItem(sigKey),null,track.id);
     assert.equal(ctrl.rules,'signature',track.id);
     assert.equal(ctrl.driveSpec.topSpeed,63.4,track.id);
     assert.equal(car.spec.topSpeed,88,track.id);
@@ -221,6 +226,7 @@ test('the real Signature controller earns one effect per course and keeps Classi
     assert.equal(payouts.at(-1).discipline,'Time Attack (Signature)',track.id);
     assert.ok(localStorage.getItem(sigKey),track.id);
     assert.equal(localStorage.getItem(classicKey),legacy,track.id);
+    assert.equal(localStorage.getItem(oldSignature),legacy,track.id);
     ctrl.stopRace();
     assert.equal(ctrl.rules,'classic',track.id);
     assert.equal(ctrl.driveSpec,null,track.id);
