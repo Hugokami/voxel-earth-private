@@ -28,6 +28,7 @@ import {BR_WEAPONS} from './gunplay-models.js';
 import {buildArchitecturalPbrAtlas} from './pbr-atlas.js';
 import {createCreativeSandboxController} from './creative-sandbox.js';
 import {createEnvFx,advanceEnvFx} from './env-fx.js';
+import {bakeOutdoorReflections,OUTDOOR_COLOR_OUTPUT} from './outdoor-visuals.js';
 import {slotKey,installLibrary,readBackup,exportWorld} from './world-library.js';
 import {terrainFor} from './world-presets.js';
 import {preferences,installPreferences} from './preferences.js';
@@ -365,9 +366,8 @@ const roomDetails=furnish(scene,(x,y,z)=>{
 scene.fog = new THREE.FogExp2(0x9bc7ef, 0.0019);
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 2600);
 
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.65;
+const outdoorReflections = bakeOutdoorReflections(renderer);
+scene.environment = outdoorReflections.texture;
 
 let graphics=loadGraphics(compactDevice);
 let qualityLevel=graphics.level;
@@ -467,6 +467,7 @@ const skyMat = new THREE.ShaderMaterial({
         if (s > 0.994) sky += vec3(0.9, 0.95, 1.0) * ((s - 0.994) / 0.006) * uNightFactor;
       }
       gl_FragColor = vec4(sky, 1.0);
+      ${OUTDOOR_COLOR_OUTPUT}
     }
   `
 });
@@ -547,6 +548,7 @@ const waterMat = new THREE.ShaderMaterial({
       col *= mix(vec3(0.30,0.43,0.64),vec3(1.0),sunHeight);
       float fogF = 1.0 - exp(-dot(cameraPosition-vWP,cameraPosition-vWP)*uFogDensity*uFogDensity);
       gl_FragColor = vec4(mix(col, uSkyColor, clamp(fogF, 0.0, 1.0)), 0.82 + fresnel * 0.15);
+      ${OUTDOOR_COLOR_OUTPUT}
     }
   `
 });
@@ -5511,6 +5513,11 @@ function setHudText(k, val) {
 }
 let lastShadowR = 68;
 
+function syncOutdoorHorizon(){
+  skyMat.uniforms.uHorizonColor.value.copy(scene.fog.color);
+  waterUniforms.uSkyColor.value.copy(scene.fog.color);
+}
+
 function updateAtmosphere(dt, focus) {
   const summer=ruralWorld&&season(climate.seconds,survivalData.seasonDays)==='Summer';
   const dayRate=summer?(state.timeOfDay>=.25&&state.timeOfDay<.75?1/1.2:1/.8):1;
@@ -5525,7 +5532,6 @@ function updateAtmosphere(dt, focus) {
   skyUniforms.uNightGlow.value = Math.max(0, nightF - 0.15) * 1.18;
   _hor.copy(_colNightHor).lerp(_colDayHor, dayF).lerp(_colSunHor, sunsetF * 0.75);
   skyMat.uniforms.uTopColor.value.copy(_colNightTop).lerp(_colDayTop, dayF);
-  skyMat.uniforms.uHorizonColor.value.copy(_hor);
   cloudMat.color.copy(_colNightCld).lerp(_colDayCld, dayF).lerp(_colSunCld, sunsetF * 0.55);
   const onTrainFog = Boolean(typeof riding !== 'undefined' && riding && riding.train);
   const airborne = state.mode === 'plane' || state.mode === 'heli' || focus.y > 42;
@@ -5535,7 +5541,6 @@ function updateAtmosphere(dt, focus) {
   const haze=cinder?.0031:alpine?.0038:activeCustomMap?.id==='oldvale'?.0029:.0024;
   if(cinder){
     _hor.lerp(cinderHaze,.27);
-    skyMat.uniforms.uHorizonColor.value.copy(_hor);
     skyMat.uniforms.uTopColor.value.lerp(cinderHaze,.10);
   }
   const airborneFog=onTrainFog?Math.min(baseFog,.001):Math.max(baseFog,airborne?haze*.76:haze);
@@ -5544,7 +5549,8 @@ function updateAtmosphere(dt, focus) {
   scene.fog.density += (airborneFog - scene.fog.density) * (1 - Math.exp(-3 * dt));
   waterUniforms.uFogDensity.value = scene.fog.density;
   if(activeRealm)_hor.lerp(realmTint.setHex(activeRealm.color),.52);
-  scene.fog.color.copy(_hor); waterUniforms.uSunDir.value.copy(_sunDir); waterUniforms.uSkyColor.value.copy(_hor);
+  scene.fog.color.copy(_hor); waterUniforms.uSunDir.value.copy(_sunDir);
+  syncOutdoorHorizon();
 
   // Altitude-aware shadow frustum (wider while flying so shadows don't pop in)
   const targetShR = airborne ? 135 : 68;
@@ -6678,6 +6684,7 @@ function animate() {
   cloudMat.color.multiplyScalar(1-.46*cover+flash);
   scene.fog.color.multiplyScalar(1-.28*cover+flash);
   if(weather.kind==='Sandstorm')scene.fog.color.lerp(sandColor,.7*cover);
+  if(cover||flash)syncOutdoorHorizon();
   if(weather.kind==='Fog'||weather.kind==='Sandstorm'){
     scene.fog.density=Math.min(.009,scene.fog.density+.022*dt*cover);
     waterUniforms.uFogDensity.value=scene.fog.density;
