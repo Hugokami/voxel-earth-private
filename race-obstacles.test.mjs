@@ -108,9 +108,13 @@ test('actual controller isolates practice, clears art on exit, and only saves wh
     showPrompt:text=>prompts.push(text),awardCredits:(amount,event)=>paid.push([amount,event])});
   const car={spec:{id:'ferrari458',topSpeed:59,nitroCap:1},pos:new T.Vector3(),mesh:new T.Group(),name:'F458'};
   const ghost=ghostRecordKey(MARKET_TRACK.id,car.spec.id,'dash');
+  const blinkGhost=ghostRecordKey(MARKET_TRACK.id,car.spec.id,'blink');
+  const blinkPace=paceKey(MARKET_TRACK.id,car.spec.id,'Time Attack',0,'blink');
   const racePace=paceKey(MARKET_TRACK.id,car.spec.id,'Time Attack',0,'dash');
   const best=obstacleBestKey(MARKET_TRACK.id,car.spec.id);
   const baselines=new Map([[ghost,JSON.stringify([[0,1,1,1,0],[60,2,2,2,0]])],
+    [blinkGhost,JSON.stringify([[0,3,3,3,0],[55,4,4,4,0]])],
+    [blinkPace,JSON.stringify(gates.map((_,i)=>i*3+3))],
     [racePace,JSON.stringify(gates.map((_,i)=>i*3+4))],['ve_challenges_v1',JSON.stringify({credits:4321})]]);
   for(const [k,v] of baselines)store.set(k,v);
   const tick=dt=>ctrl.update(dt,0,car,false);
@@ -178,6 +182,13 @@ test('actual controller isolates practice, clears art on exit, and only saves wh
   ctrl.stopRace();
   assert.equal(disposed,1);
   assert.equal(scene.getObjectByName('Obstacle Run cones'),undefined);
+  // Historical Dash tapes stay on disk, but are not comparable to instant Blink.
+  store.delete(blinkGhost);
+  ctrl.startRace(marketIndex,car,'Time Attack');
+  assert.equal(scene.getObjectByName('Personal best ghost'),undefined);
+  assert.equal(store.get(ghost),baselines.get(ghost));
+  ctrl.stopRace();
+  store.set(blinkGhost,baselines.get(blinkGhost));
   ctrl.startRace(marketIndex,car,'Time Attack');
   assert.equal(scene.getObjectByName('Obstacle Run cones'),undefined);
   assert.ok(scene.getObjectByName('Personal best ghost'));
