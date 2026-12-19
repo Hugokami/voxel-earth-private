@@ -110,6 +110,7 @@ export function createGarageShowroom({
   function shop(){
     const row=document.getElementById('gar-shop'),go=document.getElementById('gar-select-btn');
     clearGarageTrial();row.replaceChildren();go.disabled=false;
+    delete row.dataset.offerMode;
     if(garTab==='tank')return;
     const weapon=garTab==='weapon', car=garTab==='car';
     const id=weapon?weaponIds[garIdx]:(car?garageCars:planeFleet)[garIdx].id;
@@ -121,32 +122,42 @@ export function createGarageShowroom({
     }
     const c=data.career,n=c.tunes[id]||0,owned=!car||ownsVehicle(c,id);
     const flagship=car&&id==='phantom';
+    const trial=car&&!owned?creativeTrialRoute(id):null;
+    const price=car&&!owned?vehiclePrice(id):weapon?(c.kits[id]?0:armoryKitPrice):car?vehicleTunePrice(id,n):planeTunePrices[n];
+    const lockedNote=(price>data.credits?'Need '+formatCredits(price-data.credits)+' more to equip in Racing.':'Purchase to equip in Racing.')+(trial?' Or try it free in Creative.':'');
     if(weapon&&previewId!==id){previewId=id;weaponPreviewAttachments={...c.kits[id]};}
     const ownership=document.createElement('div');ownership.id='garage-ownership';
     ownership.dataset.creditKind=car?'fleet':weapon?'kit':'tuning';
     if(flagship)ownership.dataset.modelReady=String(phantomPreview==='ready');
-    ownership.textContent=formatCredits(data.credits)+' available'+(car?(owned?' · Owned':' · Locked · '+formatCredits(vehiclePrice(id))+' to buy'):'');
+    row.dataset.offerMode=car?(owned?'owned':'locked'):weapon?'kit':'plane';
+    if(car){
+      const state=document.createElement('span');state.className='garage-ownership-state';
+      state.textContent=owned?'Owned':'Locked · '+formatCredits(vehiclePrice(id));
+      ownership.append(state);
+    }
+    const balance=document.createElement('span');balance.className='garage-credit-balance';
+    balance.textContent='Balance: '+formatCredits(data.credits);
+    ownership.append(balance);
     row.append(ownership);
     const note=document.createElement('p');note.className='garage-credit-note';
     note.textContent=flagship?(phantomPreview==='failed'?'Model unavailable. Reopen the Garage to retry.':
       phantomPreview!=='ready'?'Loading the Phantom showroom model.':
-      owned?'Original Phantom finish. Racing keeps its stock balance.':'Flagship body and factory finish. Phantom is not available as a Racing loaner.'):
+      owned?'Original Phantom finish. Racing keeps its stock balance.':lockedNote):
       weapon?'Creative starter kit. Battle Royale uses loot found in the match.':
-      car&&!owned?'Preview this car here. Buy it with Credits to equip, race or drive it.':
+      car&&!owned?lockedNote:
       'Tuning applies in saved Creative worlds. Racing, Arena and Battle Royale keep their own balance.';
     row.append(note);
     const btn=document.createElement('button');btn.type='button';btn.className='inv-act';
     const status=document.createElement('output');status.className='cr-receipt';status.setAttribute('role','status');
-    const price=car&&!owned?vehiclePrice(id):weapon?(c.kits[id]?0:armoryKitPrice):car?vehicleTunePrice(id,n):planeTunePrices[n];
     const modelMissing=flagship&&phantomPreview!=='ready';
     go.disabled=car&&(!owned||modelMissing);
-    if(car)go.textContent=!owned?'LOCKED · BUY FIRST':modelMissing?'MODEL NOT READY':'EQUIP CAR & RACE';
+    if(car)go.textContent=!owned?'LOCKED · BUY FIRST':modelMissing?'MODEL NOT READY':'Equip & race';
     const unaffordable=price==null||price>data.credits||modelMissing;
     const wait=Math.max(0,paidActionUnlock-performance.now());
     btn.disabled=unaffordable||wait>0;
     if(wait&&!unaffordable)setTimeout(()=>{if(btn.isConnected)btn.disabled=false;},Math.ceil(wait));
     btn.id=owned?'gar-order':'gar-buy';btn.dataset.creditKind=!owned?'fleet':weapon?'kit':'tuning';
-    btn.textContent=!owned?'Buy car':weapon?(price?'Buy & equip kit':'Save & equip kit'):(price?'Upgrade '+(n+1)+'/3':'Fully upgraded');
+    btn.textContent=!owned?'Buy car':weapon?(price?'Buy & equip kit':'Save & equip kit'):(price?'Creative upgrade '+(n+1)+'/3':'Fully upgraded');
     if(price)btn.textContent+=' · '+formatCredits(price);
     btn.onclick=()=>{
       if(btn.disabled||performance.now()<paidActionUnlock)return;
@@ -164,7 +175,7 @@ export function createGarageShowroom({
       }catch{status.textContent='Could not save. Reopen the Garage to retry.';}
     };
     row.append(btn);
-    if(car&&!owned)renderGarageTrial(id,garageCars[garIdx].name,creativeTrialRoute(id));
+    if(trial)renderGarageTrial(id,garageCars[garIdx].name,trial);
     row.append(status);
   }
   let appearancePreview=null,appearanceReceipt='',carPreviewModel=null;
@@ -466,9 +477,9 @@ export function createGarageShowroom({
     badge.className = `gar-rank rank-${spec.rank === 'S+' ? 'SP' : spec.rank}`;
     setStats(
       'TOP SPEED', { txt: garTab === 'car' ? `${Math.round(spec.topSpeed * 3.6)} KM/H` : `${Math.round(spec.topSpeed * 1.944)} KTS`, pct: spec.statSpd },
-      'ACCELERATION', { txt: String(spec.statAcc), pct: spec.statAcc },
-      'HANDLING', { txt: String(spec.statHan), pct: spec.statHan },
-      'NITRO / BOOST', { txt: garTab === 'car' ? `${Math.round(spec.nitroCap * 100)}%` : `${Math.round(spec.afterburner * 100)}%`, pct: spec.statNit }
+      'ACCELERATION', { txt: garTab==='car'?spec.statAcc+'/100':String(spec.statAcc), pct: spec.statAcc },
+      'HANDLING', { txt: garTab==='car'?spec.statHan+'/100':String(spec.statHan), pct: spec.statHan },
+      garTab==='car'?'NITRO CAPACITY':'AFTERBURNER', { txt: garTab === 'car' ? `${Math.round(spec.nitroCap * 100)}%` : `${Math.round(spec.afterburner * 100)}%`, pct: spec.statNit }
     );
     if(garTab==='plane')goBtn.textContent='EQUIP JET';
     renderAttachmentControls(spec);

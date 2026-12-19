@@ -107,7 +107,7 @@ test('actual named Creative tries in place without reloading, then rejects a rid
 test('Garage mounts the free action before the stats, with a distinct 44px control outside the paid row',()=>{
   const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
   const css=readFileSync(new URL('./launcher.css',import.meta.url),'utf8');
-  assert.match(html,/<div id="gar-rank-badge"[^>]*>[^<]+<\/div>\s*<\/div>\s*<section id="gar-trial-slot" hidden><\/section>\s*<div class="gar-stat">/);
+  assert.match(html,/<div id="gar-rank-badge"[^>]*>[^<]+<\/div>\s*<\/div>\s*<section id="gar-trial-slot" hidden><\/section>\s*<section class="garage-specs" aria-label="Specifications">\s*<div class="gar-stat">/);
   assert.match(css,/#garage-modal #gar-try-creative\{[^}]*width:100%;max-width:100%;min-width:min\(44px,100%\);min-height:44px[^}]*background:linear-gradient\([^}]*\)!important/);
   assert.match(css,/#garage-modal\.challenge-picker #gar-trial-slot\{display:none\}/);
 });

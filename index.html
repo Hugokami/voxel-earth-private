@@ -1012,6 +1012,7 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
 <link rel="stylesheet" href="./br-hud-combat-shelf.css">
 <link rel="stylesheet" href="./race-hud-dashboard.css">
 <link rel="stylesheet" href="./creative-mode-hud.css">
+<link rel="stylesheet" href="./garage-inspector.css">
 </head>
 <body class="top-collapsed">
 <div id="canvas-wrap"></div>
@@ -1744,13 +1745,15 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
           <div id="gar-rank-badge" class="gar-rank rank-C">C</div>
         </div>
         <section id="gar-trial-slot" hidden></section>
-        <div class="gar-stat"><div class="gar-stat-top"><span>TOP SPEED</span><b id="gar-v-spd">216 KM/H</b></div><div class="gar-bar"><div id="gar-b-spd" style="width:50%"></div></div></div>
-        <div class="gar-stat"><div class="gar-stat-top"><span>ACCELERATION</span><b id="gar-v-acc">60</b></div><div class="gar-bar"><div id="gar-b-acc" style="width:55%"></div></div></div>
-        <div class="gar-stat"><div class="gar-stat-top"><span>HANDLING</span><b id="gar-v-han">68</b></div><div class="gar-bar"><div id="gar-b-han" style="width:65%"></div></div></div>
-        <div class="gar-stat"><div class="gar-stat-top"><span>NITRO / BOOST</span><b id="gar-v-nit">100%</b></div><div class="gar-bar"><div id="gar-b-nit" style="width:45%;background:linear-gradient(90deg,#f97316,#facc15)"></div></div></div>
+        <section class="garage-specs" aria-label="Specifications">
+        <div class="gar-stat"><div class="gar-stat-top"><span>TOP SPEED</span><b id="gar-v-spd">216 KM/H</b></div><div class="gar-bar" aria-hidden="true"><div id="gar-b-spd" style="width:50%"></div></div></div>
+        <div class="gar-stat"><div class="gar-stat-top"><span>ACCELERATION</span><b id="gar-v-acc">60/100</b></div><div class="gar-bar" aria-hidden="true"><div id="gar-b-acc" style="width:55%"></div></div></div>
+        <div class="gar-stat"><div class="gar-stat-top"><span>HANDLING</span><b id="gar-v-han">68/100</b></div><div class="gar-bar" aria-hidden="true"><div id="gar-b-han" style="width:65%"></div></div></div>
+        <div class="gar-stat"><div class="gar-stat-top"><span>NITRO CAPACITY</span><b id="gar-v-nit">100%</b></div><div class="gar-bar" aria-hidden="true"><div id="gar-b-nit" style="width:45%"></div></div></div>
+        </section>
         <div id="gar-shop" aria-live="polite"></div>
-        <div id="gar-custom-row"></div>
         <button id="gar-select-btn" class="gar-go">EQUIP &amp; LAUNCH</button>
+        <div id="gar-custom-row"></div>
       </div>
     </div>
   </div>

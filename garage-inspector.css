@@ -1,0 +1,43 @@
+/* Shared showroom inspector; does not move the preview, roster, or outer panel. */
+#garage-modal .garage-specs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;min-width:0;padding-block:8px;border-block:1px solid #ffffff20}
+#garage-modal .garage-specs .gar-stat {display:grid;min-width:0;gap:5px;align-content:end}
+#garage-modal .garage-specs .gar-stat-top {display:grid;gap:2px;min-width:0;color:#b7c3cb;font:750 10px/1.2 var(--hud-face,system-ui);letter-spacing:.04em}
+#garage-modal .garage-specs .gar-stat-top b {color:#f5f2e9;font:850 clamp(14px,1.2vw,18px)/1.1 var(--hud-face,system-ui);font-variant-numeric:tabular-nums;letter-spacing:0;white-space:nowrap}
+#garage-modal .garage-specs .gar-bar {height:3px;min-width:0;border:0;border-radius:1px;background:#ffffff22;overflow:hidden}
+#garage-modal .garage-specs .gar-bar>div {height:100%;background:#c3cdd3!important;box-shadow:none;border-radius:0}
+#garage-modal .garage-specs .gar-stat:first-child .gar-bar>div {background:#d7ba87!important}
+#garage-modal.challenge-picker .garage-specs {display:none}
+#garage-modal #gar-shop:not(:empty) {display:grid;gap:7px;border:1px solid #ffffff20;border-radius:6px;padding:8px;background:#11181766;color:#e1e5e5;box-shadow:none}
+#garage-modal #garage-ownership:not([hidden]) {background:none;padding:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 9px;min-width:0}
+#garage-modal .garage-credit-balance {color:#dde6e4;font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}
+#garage-modal .garage-ownership-state {min-width:0;color:#d8e2da;font-weight:850}
+#garage-modal [data-offer-mode=locked] .garage-ownership-state {color:#f2cc90}
+#garage-modal #gar-shop .garage-credit-note {margin:0;color:#b8c3c4;font:650 11px/1.4 var(--hud-face,system-ui)}
+#garage-modal #gar-shop .cr-receipt:empty {display:none}
+#garage-modal #gar-shop .cr-receipt {margin:0;font-size:11px;color:#e8d9b3}
+#garage-modal :is(#gar-select-btn,#gar-try-creative,#gar-shop button) {
+  box-sizing:border-box;min-height:44px;max-width:100%;margin:0;padding:7px 10px;border:1px solid #b1c0be75!important;border-radius:5px!important;
+  color:#eef1e8!important;background:#1d2627!important;box-shadow:none!important;font:820 12px/1.25 var(--hud-face,system-ui)!important;
+  letter-spacing:.025em;text-align:center;text-transform:none;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation;
+}
+#garage-modal #gar-shop #gar-buy:not(:disabled),#garage-modal #gar-select-btn:not(:disabled) {
+  color:#1a1a16!important;background:var(--garage-ember,#e5c38a)!important;border-color:#f0d7b0!important;
+}
+#garage-modal #gar-shop #gar-buy:hover:not(:disabled),#garage-modal #gar-select-btn:hover:not(:disabled) {background:#f2dbb7!important}
+#garage-modal #gar-try-creative {background:#212e2d!important;color:#e4f3e9!important;border-color:#8db4a6!important}
+#garage-modal #gar-try-creative:hover:not(:disabled) {background:#31433f!important}
+#garage-modal :is(#gar-select-btn,#gar-try-creative,#gar-shop button):disabled {color:#bcc3c1!important;background:#181e1f!important;border-color:#ffffff2c!important;box-shadow:none!important;cursor:not-allowed}
+#garage-modal :is(#gar-select-btn,#gar-try-creative,#gar-shop button):focus-visible {outline:2px solid #f7e8c8;outline-offset:2px}
+#garage-modal #gar-trial-slot:not([hidden]) {gap:5px}
+#garage-modal #gar-try-creative-note {color:#b8c3bf;font:650 11px/1.35 var(--hud-face,system-ui)}
+#garage-modal #gar-custom-row .garage-appearance {border-top:1px solid #ffffff20;padding-top:8px}
+#garage-modal #gar-custom-row .garage-appearance strong {color:#ecefe7}
+#garage-modal #gar-custom-row .garage-appearance-note {color:#b8c3c4}
+#garage-modal #gar-custom-row .garage-appearance-fields label {color:#dbe3df}
+#garage-modal #gar-custom-row .garage-appearance-fields select {background:#171e20;color:#eef2ec;border:1px solid #ffffff3d;border-radius:5px}
+#garage-modal #gar-custom-row #gar-appearance-apply {min-height:44px;border-color:#b8c4ba!important;background:#263230!important;color:#eff4ec!important}
+@media(max-width:480px),(max-height:470px) and (pointer:coarse) {
+  #garage-modal .garage-specs {gap:6px 9px;padding-block:6px}
+  #garage-modal .garage-specs .gar-stat-top {font-size:9px}
+  #garage-modal #gar-shop:not(:empty) {padding:6px;gap:5px}
+}
