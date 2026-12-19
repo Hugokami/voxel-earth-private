@@ -42,6 +42,22 @@ if(brInteractionProof&&(route!=='clean'||!copy||process.env.VOXEL_PREVIEW||
   Object.entries(process.env).some(([key,value])=>value&&key!=='VOXEL_BR_INTERACTION_PROOF'&&
     /^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key))))
   throw Error('BR interaction proof requires an exclusive, verified local clean run');
+const localAuditKey=process.env.VOXEL_LOCAL_AUDIT;
+const localAudits={
+  'race-controls':['./race-touch-controls-proof.mjs','raceTouchControlsSource','proveRaceTouchControls'],
+  'br-hud':['./br-hud-proof.mjs','brHudFixtureSource','proveBrHud'],
+  outdoor:['./outdoor-visuals-proof.mjs','outdoorVisualsProofSource','proveOutdoorVisuals'],
+  survival:['./survival-entry-proof.mjs','survivalEntryProofSource','proveSurvivalEntry']
+};
+let localAudit;
+if(localAuditKey){
+  if(!Object.hasOwn(localAudits,localAuditKey)||route!=='clean'||copy||process.env.VOXEL_PREVIEW||
+    Object.entries(process.env).some(([key,value])=>value&&/^VOXEL_(?:BR_|CAR_ARENA_|CINDER_PROOF$|RACE_(?:COURSE_PROOF|PACING)$|(?:RESULTS|SHIFT|MARKET|ROBOT|EJECT|WALLET)_FIXTURE$)/.test(key)))
+    throw Error('Select exactly one disposable local audit from the clean runner');
+  const [file,source,run]=localAudits[localAuditKey],module=await import(file);
+  if(typeof module[source]!=='string'||typeof module[run]!=='function')throw Error('Invalid local audit exports');
+  localAudit={source:module[source],run:module[run],brHudLootFixture:module.brHudLootFixture};
+}
 const tankMapSource="\nwindow.voxelTankMapCheck=()=>({tank:brMatch?.vehicles?.find(v=>v.type==='tank'&&!v.destroyed)?.pos.toArray()??null,waypoint:wuwaMinimap?.getWaypoint()});";
 function read(path){
   if(!copy||path==='/index.html'&&!brInteractionProof)return localRead(path);
@@ -58,7 +74,11 @@ const server=createServer((req,res)=>{
   res.setHeader('Content-Type',mime[extname(path)]||'application/octet-stream');
   if(route==='clean'||route==='neighborhood'){
     const bytes=read(path);
-    if(brInteractionProof&&path==='/js/main.js'){
+    if(localAudit&&path==='/js/main.js'){
+      res.end(bytes.toString()+'\n'+localAudit.source);
+    }else if(localAudit?.brHudLootFixture&&path==='/js/br-match.js'){
+      res.end(localAudit.brHudLootFixture(bytes.toString()));
+    }else if(brInteractionProof&&path==='/js/main.js'){
       res.end(bytes.toString()+brInteractionFixtureSource);
     }else if(carArenaProof&&path==='/js/main.js'){
       res.end(bytes.toString()+carArenaProofSource);
@@ -330,7 +350,9 @@ try{
       }
       await shot('failure');throw Error(folder+' failed '+expression);
     };
-    if(brInteractionProof){
+    if(localAudit){
+      result={folder,...await localAudit.run({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,errors})};
+    }else if(brInteractionProof){
       const ctx={call,evaluate,wait,waitFor,shot,press,touch};
       const opened=id=>'document.getElementById('+JSON.stringify(id)+')?.classList.contains("open")';
       await press('btn-start');await waitFor(opened('br-map-modal'));
