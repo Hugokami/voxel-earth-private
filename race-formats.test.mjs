@@ -39,10 +39,10 @@ test('cup begins cleanly after round four and title credits include milestones o
   assert.equal(cupRound({next:2}),0);
   const db=new Map(),service=career({getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)});
   for(let i=1;i<=10;i++){
-    const result=service.award(250,{mode:'race',rank:1,cup:i===10,track:'Alpine',discipline:'Championship',car:'A'});
-    assert.equal(result.total,250+(i===2?75:i===10?600:0));
+    const result=service.award(0,{mode:'race',receipt:'cup-test-round-'+i,finished:true,time:60,rank:1,cup:i===10,track:'Alpine',discipline:'Championship',car:'A'});
+    assert.equal(result.total,1250+(i===2?250:i===10?1750:0));
   }
-  assert.equal(service.load().credits,3175);assert.equal(service.load().career.cups,1);
+  assert.equal(service.load().credits,14500);assert.equal(service.load().career.cups,1);
 });
 for(const [index,track] of [...MOUNTAIN_TRACKS,MARKET_TRACK].entries())test(track.name+' rival stays on the road, earns Shift and completes five laps',()=>{
   const pts=circuitPoints(track,T).slice(0,-1);

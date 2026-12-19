@@ -20,25 +20,26 @@ const storage=()=>{
 };
 test('both credit pools migrate once and share a persisted balance',()=>{
   const db=storage();
-  db.setItem('ve_challenges_v1',JSON.stringify({credits:100,levels:{train:[2]}}));
-  db.setItem('ve_challenge_workshop',JSON.stringify({credits:50}));
+  db.setItem('ve_challenges_v1',JSON.stringify({credits:2000,levels:{train:[2]}}));
+  db.setItem('ve_challenge_workshop',JSON.stringify({credits:1000}));
   const c=career(db);
-  assert.equal(c.load().credits,150);
+  assert.equal(c.load().credits,3000);
   assert.equal(c.equip(1).credits,0);
   assert.equal(c.equip(2),false);
   assert.equal(career(db).load().credits,0);
-  c.award(50,{mode:'br',kills:2,rank:3});
-  const win=c.award(250,{mode:'race',car:'X',track:'A',discipline:'Grand Prix',complete:true,time:45,rank:1});
-  assert.equal(win.data.credits,375);
+  c.award(0,{mode:'br',receipt:'contest-br-migration',finished:true,time:110,combat:true,combatTime:80,kills:2,rank:3});
+  const win=c.award(0,{mode:'race',receipt:'contest-race-migration',finished:true,car:'X',track:'A',discipline:'Grand Prix',complete:true,time:45,rank:1});
+  assert.equal(win.data.credits,2665);
   assert.equal(win.data.career.records['A · Grand Prix'],45);
   assert.deepEqual(c.load().levels,{train:[2]});
 });
 test('daily and weekly bonuses pay once and reset on UTC boundaries',()=>{
   let now=0;const c=career(storage(),()=>now);
-  const finish=()=>c.award(10,{mode:'br',kills:0,rank:4}).bonus;
-  assert.deepEqual(Array.from({length:11},finish),[0,75,0,0,0,0,0,0,0,350,0]);
+  let receipt=0;
+  const finish=()=>c.award(0,{mode:'br',receipt:'utc-bonus-'+(++receipt),finished:true,time:100,combatTime:80,combat:true,kills:0,rank:4}).bonus;
+  assert.deepEqual(Array.from({length:11},finish),[0,250,0,0,0,0,0,0,0,1250,0]);
   now=8*86400000;
-  assert.equal(finish(),0);assert.equal(finish(),75);
+  assert.equal(finish(),0);assert.equal(finish(),250);
 });
 test('rank counts each remaining opponent once',()=>{
   for(let i=1;i<=29;i++)assert.equal(placement(false,i),i+1);
@@ -93,6 +94,8 @@ test('actual controllers finish each event once and only after the correct gate'
       assert.equal(ctrl.locked,true);assert.equal(payouts.length,startCount);
       ctrl.stopRace();continue;
     }
+    // Clock time remains real even though this fixture drives the checkpoints directly.
+    for(let j=0;j<135;j++)tick(.04);
     if(event==='Drift King'){
       car.travelYaw=car.yaw-.55;car.speed=35;
       const [x,z]=pts[0];
@@ -167,6 +170,7 @@ test('the real Signature controller earns one effect per course and keeps Classi
       return {p,tan,right:new THREE.Vector3(-tan.z,0,tan.x).normalize(),yaw:Math.atan2(-tan.x,-tan.z),idx:best};
     };
     tick(3.3);
+    for(let j=0;j<135;j++)tick(.04);
     for(let j=1;j<=track.points.length;j++){
       const k=j%track.points.length,g=sampleGate(k);
       const lane=track.id==='lantern_market'?marketShiftLane(k):shiftLane(k,track.points.length,track.width,i);
@@ -251,6 +255,7 @@ test('Cinder controller recovers to the last checked gate with no shortcut, clea
   ctrl.update(3.3,0,car,false);
   assert.equal(ui['race-goal'].dataset.heat,'dry');
   assert.match(ui['race-goal'].textContent,/100 HP/);
+  for(let j=0;j<135;j++)ctrl.update(.04,0,car,false);
   for(const [x,z,y] of points.slice(1,9)){car.pos.set(x,y,z);ctrl.update(.2,0,car,false);}
   const nextGate=ctrl.nextCheckpoint;
   assert.deepEqual(nextGate,points[9]);
@@ -279,7 +284,7 @@ test('Cinder controller recovers to the last checked gate with no shortcut, clea
   assert.equal(ctrl.locked,true);
   assert.match(ui['race-res-track'].textContent,/1 recovery/);
   assert.equal(payouts.length,1);
-  assert.equal(payouts[0][0],100);
+  assert.equal(payouts[0][0],800);
   assert.equal(payouts[0][1].complete,false);
   assert.equal(localStorage.getItem(ghostRecordKey(raceRecordCourse(track),car.spec.id,'signature')),null);
   ctrl.stopRace();
