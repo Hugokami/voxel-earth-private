@@ -13,9 +13,12 @@ const variables=Object.fromEntries([...css.matchAll(/(--br-touch-(?:tap|fire|gap
 function bounds(width,height,tap,fire,gap,stick,base,quick,handed){
   const row=tap+gap,inner=fire+gap,full=2*row+fire,clear=5;
   const quickInner=fire+clear,optional=Math.max(inner+row,quickInner+quick+clear);
+  const scopeY=Math.max(2*row,row+quick+clear),phonePortrait=height>width&&width<=780;
+  const slideX=!phonePortrait?0:width<=350?inner:inner+quick+clear;
+  const slideY=!phonePortrait?Math.min(0,row-quick-clear):width<=350?scopeY+quick+clear:row+tap+clear;
   const coords=[
-    ['jump',0,full-tap,quick],['fire',0,row,fire],['slide',0,Math.min(0,row-quick-clear),quick],
-    ['aim',inner,Math.max(2*row,row+quick+clear),quick],['reload',quickInner,row,quick],['door',inner,0,tap],
+    ['jump',0,full-tap,quick],['fire',0,row,fire],['slide',slideX,slideY,quick],
+    ['aim',inner,scopeY,quick],['reload',quickInner,row,quick],['door',inner,0,tap],
     ['jetpack',optional,row,tap]
   ];
   const anchor=18;
@@ -48,6 +51,7 @@ test('landscape, portrait and narrow portrait fit all optional states with eithe
   assert.match(css,/max-width:350px[\s\S]{0,140}--br-touch-stick:96px;/);
   assert.match(css,/--br-touch-quick:52px;[\s\S]{0,40}--br-touch-clear:5px;/);
   assert.match(css,/max-width:350px[\s\S]{0,150}--br-touch-quick:50px;/);
+  assert.match(css,/@media \(pointer:coarse\) and \(orientation:portrait\) and \(max-width:780px\)[\s\S]*?--br-action-x:var\(--br-touch-slide-x\);\s*--br-action-y:var\(--br-touch-slide-y\);/);
   assert.match(css,/:is\(#t-scope,#t-up,#t-reload,#t-slide\) \{[\s\S]*?width:var\(--br-touch-quick\)!important;/);
   assert.match(css,/--br-touch-jetpack:max\(var\(--br-touch-optional\),calc\(var\(--br-touch-quick-inner\) \+ var\(--br-touch-quick\) \+ var\(--br-touch-clear\)\)\)/);
   assert.match(css,/#t-atk \{\s*--br-action-y:var\(--br-touch-row\);\s*width:var\(--br-touch-fire\)!important;/);
@@ -70,5 +74,13 @@ test('landscape, portrait and narrow portrait fit all optional states with eithe
     const originalFireLeft=handed?18:w-18-fire;
     assert.deepEqual([fireRect.left,fireRect.bottom,fireRect.size],[originalFireLeft,h-floor-tap-gap,fire]);
     for(const id of ['aim','jump','reload','slide'])assert.equal(all.find(r=>r.id===id).size,quick);
+    if(h>w){
+      const slide=all.find(r=>r.id==='slide'),scope=all.find(r=>r.id==='aim'),jet=all.find(r=>r.id==='jetpack');
+      // Reserve a tall, deliberately conservative shelf band, not merely its painted glyphs.
+      const shelf={left:0,right:w,top:h-135,bottom:h};
+      assert.ok(separate(slide,shelf,5),'portrait Slide enters the weapon shelf at '+w);
+      if(w<=350)assert.equal(scope.top-slide.bottom,5,'narrow phone uses the top of the Scope column');
+      else assert.equal(jet.top-slide.bottom,5,'ordinary portrait uses the free bay above Jetpack');
+    }
   }
 });

@@ -1700,6 +1700,15 @@ body.in-air #touch-actions .t-btn.down{background:#b77718!important}
     --br-touch-tap:48px;
     --br-touch-fire:66px;
     --br-touch-gap:7px;
+    /* Slide takes the free inner bay above Jetpack, away from the weapon shelf. */
+    --br-touch-slide-x:calc(var(--br-touch-inner) + var(--br-touch-quick) + var(--br-touch-clear));
+    --br-touch-slide-y:calc(var(--br-touch-row) + var(--br-touch-tap) + var(--br-touch-clear));
+    --br-touch-safe-width:max(var(--br-touch-action-width),calc(var(--br-touch-jetpack) + var(--br-touch-tap)),calc(var(--br-touch-slide-x) + var(--br-touch-quick)));
+    --br-touch-safe-height:max(calc(var(--br-touch-action-height) + var(--br-touch-quick) - var(--br-touch-tap)),calc(var(--br-touch-slide-y) + var(--br-touch-quick)));
+  }
+  body.mode-br:not(.in-vehicle) #touch-actions #t-slide {
+    --br-action-x:var(--br-touch-slide-x);
+    --br-action-y:var(--br-touch-slide-y);
   }
 }
 
@@ -1710,6 +1719,9 @@ body.in-air #touch-actions .t-btn.down{background:#b77718!important}
     --br-touch-tap:46px;
     --br-touch-fire:64px;
     --br-touch-gap:6px;
+    /* The narrow phone uses the space above Scope rather than the sightline. */
+    --br-touch-slide-x:var(--br-touch-inner);
+    --br-touch-slide-y:calc(max(calc(var(--br-touch-row)*2),calc(var(--br-touch-row) + var(--br-touch-quick) + var(--br-touch-clear))) + var(--br-touch-quick) + var(--br-touch-clear));
   }
 }
 
