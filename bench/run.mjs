@@ -412,7 +412,7 @@ try{
     if(localAudit){
       result={folder,...await localAudit.run({call,evaluate,wait,press,shot,waitFor,touch,view,navigate,errors})};
     }else if(creativeWaterProof){
-      result={folder,...await proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true})};
+      result={folder,...await proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true,phantomLayout:process.env.VOXEL_CREATIVE_WATER_PHANTOM==='1'})};
     }else if(creativeTestDriveProof){
       result={folder,...await proveCreativeTestDrive({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified:true,phase:true})};
     }else if(retiredModesProof){

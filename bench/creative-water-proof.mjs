@@ -54,10 +54,11 @@ function installCreativeWaterProof(){
 }
 export const creativeWaterProofSource='\n('+installCreativeWaterProof.toString()+')();\n';
 
-export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified}){
+export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,shot,touch,base,verified,phantomLayout=false}){
   requireThat(verified===true&&/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(base??''),'Requires verified fresh loopback profile',base);
-  const s=probe+'.describe()',control='#creative-recover-car';
-  const point=sel=>'(()=>{const n='+q(sel)+';if(!n)return null;const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,w:r.width,h:r.height,hit:n.contains(document.elementFromPoint(x,y))&&!n.disabled};})()';
+  requireThat(!phantomLayout||touch,'Phantom layout proof requires mobile touch emulation');
+  const s=probe+'.describe()',control='#creative-recover-car',carId=phantomLayout?'phantom':'porsche911';
+  const point=sel=>'(()=>{const n='+q(sel)+';if(!n)return null;const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,w:r.width,h:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,hit:n.contains(document.elementFromPoint(x,y))&&!n.disabled};})()';
   const cue='(()=>{const n=document.getElementById("creative-recovery-cue"),m=document.getElementById("creative-recovery-message");'+
     'if(!n||!m)return null;const r=m.getBoundingClientRect();return {shown:!n.hidden&&r.width>0&&r.height>0&&'+
     'getComputedStyle(m).visibility==="visible"&&getComputedStyle(m).display!=="none",text:m.innerText.trim(),reason:n.dataset.reason};})()';
@@ -87,7 +88,7 @@ export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,sh
   await absent('Recover exposed on foot');
   await tap('#sandbox-toggle-btn');
   await tap('[data-sbtab="vehicles"]');
-  await tap('#sandbox-dock-body [data-vehicle-id="porsche911"]');
+  await tap('#sandbox-dock-body [data-vehicle-id="'+carId+'"]');
   await waitFor(s+'.mode==="car"&&'+s+'.trial&&'+s+'.model&&'+s+'.drySupport',220);
   await absent('Recovery cue exposed while on ordinary dry ground');
   await wait(2200); // Beyond stuck-arm interval; idle must not produce a cue.
@@ -99,6 +100,18 @@ export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,sh
   requireThat(visibleCue.reason==='water'&&visibleCue.text===(touch?'Tap Recover car':'Press R to recover'),
     'Wrong device-specific recovery prompt or cause',visibleCue);
   if(touch)requireThat(hit.hit&&hit.w>=44&&hit.h>=44,'Recover button is blocked or undersized',hit);
+  let phantomControls=null;
+  if(phantomLayout){
+    const cueBox=await evaluate('(()=>{const r=document.querySelector("#creative-recovery-cue").getBoundingClientRect();'+
+      'return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};})()');
+    const phase=await evaluate(point('#car-phase')),nitro=await evaluate(point('#car-nitro'));
+    const safeAbove=(a,b)=>a.right<=b.left||b.right<=a.left||a.bottom<=b.top-4;
+    requireThat(cueBox.bottom>cueBox.top&&phase?.hit&&nitro?.hit&&
+      safeAbove(cueBox,phase)&&safeAbove(cueBox,nitro)&&safeAbove(hit,phase)&&safeAbove(hit,nitro),
+      'Creative Recovery cue overlaps or blocks Phase or Nitro',{cueBox,hit,phase,nitro});
+    phantomControls={cueBox,phase,nitro};
+    await shot?.('creative-phantom-wet-recover-phase-nitro');
+  }
   await shot?.('creative-wet-car-recovery-available');
   if(touch)await tap(control);
   else {await key('keyDown','R');await key('keyUp','R');}
@@ -107,7 +120,7 @@ export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,sh
   const dry=await evaluate(s),evidence=await evaluate(probe+'.events()');
   requireThat(evidence.some(e=>e.trusted&&(touch?e.id===control.slice(1)&&e.type==='pointerdown'&&e.device==='touch':
     e.type==='keydown'&&e.code==='KeyR')),'No trusted device-specific Recover input observed',evidence);
-  requireThat(dry.id==='porsche911'&&dry.alive&&dry.visible&&dry.model&&dry.trial&&dry.creative&&
+  requireThat(dry.id===carId&&dry.alive&&dry.visible&&dry.model&&dry.trial&&dry.creative&&
     !dry.race&&!dry.br&&!dry.rivals&&dry.hp===placement.initial.hp&&dry.floor>dry.sea&&
     Math.abs(dry.y-dry.floor)<.5&&dry.seated,
     'Dry recovery did not preserve the actual seated player/model/mode',dry);
@@ -140,5 +153,5 @@ export async function proveCreativeWater({call,evaluate,navigate,waitFor,wait,sh
   await same('Creative recovery modified persistent saves across reload');
   await absent('Recover cue leaked into fresh launcher');
   return {fixture:'Only the initial car position was scripted; flooded voxels, trusted input and recovery are production.',
-    touch:!!touch,cue:visibleCue,hit,wet:placement.site,dry,postDriveMeters:Math.hypot(moved.x-dry.x,moved.z-dry.z),events:evidence,savesUnchanged:true};
+    touch:!!touch,cue:visibleCue,hit,phantomControls,wet:placement.site,dry,postDriveMeters:Math.hypot(moved.x-dry.x,moved.z-dry.z),events:evidence,savesUnchanged:true};
 }
