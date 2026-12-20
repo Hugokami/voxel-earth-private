@@ -49,7 +49,7 @@ test('the Creative route uses Q and the real held button, not Jump or the BR fue
   const css=read('./creative-mode-hud.css'),sandbox=read('./js/creative-sandbox.js');
   assert.match(main,/if\(creativeJet\)creativeSandbox\.thrustJetpack\(keys\.KeyQ\|\|touchState\.jetpack,/);
   assert.match(main,/bindHold\('t-jetpack', 'jetpack'\)/);
-  assert.match(main,/canUseJetpack:\(\)=>!riding&&!creativeTowerLift\?\.riding&&!document\.hidden/);
+  assert.match(main,/canUseJetpack:\(\)=>!riding&&!creativeTowerLift\?\.riding&&!lightworksRiding\(\)&&!document\.hidden/);
   assert.match(main,/function releaseControls\(\) \{[\s\S]*?if\(creativeSandbox\?\.active\)creativeSandbox\.suspendJetpack\(\)/);
   assert.match(main,/if \(creativeJet\) \{[\s\S]*?\} else if \(jp\?\.equipped\) \{\s*const dedicatedJet=Boolean\(keys\.KeyQ\|\|touchState\.jetpack\)/);
   assert.match(sandbox,/jetReady=\(onFoot=jetOnFoot\(\)\)=>onFoot&&!state\.flyMode&&!state\.swimming&&!dockOpen/);

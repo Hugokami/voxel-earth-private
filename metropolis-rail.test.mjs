@@ -48,7 +48,7 @@ function bridge(){
   const state={started:true,loading:false,invOpen:false,gameMode:'creative',mode:'foot',px:p.x,py:p.y,pz:p.z,flyMode:false};
   const ctx=createContext({ ...metro,...loop,RAIL_STATIONS,NS_RAIL_STATIONS,B,state,rollingStock:[stock],riding:null,
     standardEarth:true,activeCustomMap:null,creativeSandbox:{active:true},brMatch:null,racingCtrl:null,carArena:null,
-    performance:{now:()=>0},blocked:()=>false,getNextExpressStation,isSolid:solid,getBlock:block,
+    performance:{now:()=>0},blocked:()=>false,allowLightworksTravel:()=>true,getNextExpressStation,isSolid:solid,getBlock:block,
     document:{getElementById:node,querySelector:()=>null,body:{classList:{contains:()=>false}}},
     releaseControls:()=>{},updateModeUI:()=>{},updateScopeBtnUI:()=>{},showPrompt:text=>prompts.push(text),
     trainCamManual:false,stairOffset:0,enterMode:mode=>{state.mode=mode;return true;}
@@ -90,20 +90,31 @@ test('station warp goes to a platform, never into a moving train, and does not l
   assert.equal(b.run('useMetroTrainAction()'),false);
 });
 
-test('the exact E and touch dispatch still reaches station boarding unless the lift consumes Interact',()=>{
+test('the native E and touch routes prioritize either lift and otherwise still board a stopped Metro train',()=>{
   const {src}=bridge();
-  const keyboard=src.split(/\r?\n/).find(line=>/^\s*if\(k==='KeyE'/.test(line)&&line.includes('useMetroTrainAction()'));
-  const touch=src.match(/getElementById\('t-act'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*([^\r\n]*useMetroTrainAction\(\)[^\r\n]*)/)?.[1];
-  assert.ok(keyboard,'live keyboard Metro dispatch was found');
-  assert.ok(touch,'first touch-action branch still includes Metro dispatch');
-  for(const [entry,statement] of [['E key',keyboard],['touch Action',touch]]){
-    for(const [liftEnabled,consumes] of [[false,false],[true,false],[true,true]]){
-      const b=bridge();let liftCalls=0;
-      b.ctx.creativeTowerLiftTerrain=liftEnabled;
-      b.ctx.creativeTowerLift={action:()=>{liftCalls++;return consumes;}};
-      b.run(`(function(k){${statement}})('KeyE')`);
-      assert.equal(liftCalls,Number(liftEnabled),entry);
-      assert.equal(b.ctx.riding,consumes?null:b.stock,entry);
+  const cut=(start,end)=>{
+    const a=src.indexOf(start),b=src.indexOf(end,a);
+    assert.ok(a>=0&&b>a,'both complete dispatch branches must exist');
+    return src.slice(a,b);
+  };
+  const keyboard=cut("  if(k==='KeyE'&&!e.repeat&&creativeLightworksFreight","  if (k === 'KeyE' && !racingCtrl?.active)");
+  const touch=cut("document.getElementById('t-act').addEventListener('click', () => {","  if(!doorAction.hidden){useDoor();return;}")
+    .split(/\r?\n/).slice(1).join('\n');
+  for(const [entry,code] of [['E key',keyboard],['touch Action',touch]]){
+    for(const [lightworks,twin,expected] of [[false,false,'Metro'],[true,false,'Lightworks'],[false,true,'Twin']]){
+      const b=bridge(),calls=[];
+      b.ctx.creativeLightworksFreight=true;
+      b.ctx.creativeTowerLiftTerrain=true;
+      b.ctx.creativeLightworks={action:()=>{calls.push('Lightworks');return lightworks;}};
+      b.ctx.creativeTowerLift={action:()=>{calls.push('Twin');return twin;}};
+      b.run('(function(k,e){'+code+'})(\'KeyE\',{repeat:false})');
+      assert.deepEqual(calls,lightworks?['Lightworks']:['Lightworks','Twin'],entry);
+      assert.equal(b.ctx.riding,expected==='Metro'?b.stock:null,entry);
     }
   }
+  const b=bridge();b.ctx.creativeLightworksFreight=true;
+  b.ctx.creativeLightworks={action:()=>{assert.fail('holding E must not toggle Lightworks repeatedly');}};
+  b.ctx.creativeTowerLiftTerrain=false;
+  b.run('(function(k,e){'+keyboard+'})(\'KeyE\',{repeat:true})');
+  assert.equal(b.ctx.riding,b.stock);
 });

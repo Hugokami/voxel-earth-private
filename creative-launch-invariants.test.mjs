@@ -7,6 +7,7 @@ import {BR_MAPS,RACING_WORLD} from './js/custom-maps.js';
 import {creativeExpandedConfig} from './js/creative-expanded-terrain.js';
 import {creativePlayBounds,LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS} from './js/creative-expanded-bounds.js';
 import {withCreativeMeridianShop,sameCreativeMeridianShop} from './js/meridian-shop-world.js';
+import {LIGHTWORKS_SITE} from './js/metropolis-lightworks.js';
 import {METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain} from './js/metropolis-creative-apron.js';
 import {getMetropolisInteriorTerrain,getMetropolisInteriorBlock} from './js/metropolis-building-interiors.js';
 import {terrainFor} from './js/world-presets.js';
@@ -44,7 +45,7 @@ function harness(saved=null){
   const slot=slotKey('creative','b'.repeat(32));
   const context={
     BR_MAPS,RACING_WORLD,creativeExpandedConfig,creativePlayBounds,LEGACY_PLAY_BOUNDS,METROPOLIS_CREATIVE_BOUNDS,
-    METROPOLIS_APRON_SITES,getMetropolisCreativeTerrain,getMetropolisInteriorTerrain,getMetropolisInteriorBlock,withCreativeMeridianShop,
+    METROPOLIS_APRON_SITES,LIGHTWORKS_SITE,getMetropolisCreativeTerrain,getMetropolisInteriorTerrain,getMetropolisInteriorBlock,withCreativeMeridianShop,
     sandboxSession:!!saved,ruralWorld:false,activeCustomMap:null,creativeOpenTerrain:false,carArena:{active:false},
     state:pawn,document:{body:node(),getElementById:element,createElement:node,querySelector:()=>null},
     location:{pathname:'/play',assign:target=>calls.redirects.push(target)},
@@ -108,10 +109,12 @@ test('the real Quick Creative chooser starts three packed aprons and the Metropo
       assert.equal(options.creativeMetropolis.terrain,getMetropolisInteriorTerrain);
       assert.equal(options.creativeMetropolis.block,getMetropolisInteriorBlock);
       assert.equal(options.creativeMetropolis.liftShaft,true,'only this built-in launch requests a prepared lift');
+      assert.equal(options.creativeMetropolis.lightworks,true,'only the built-in Quick Metropolis route requests Lightworks');
       const [half,pois,terrain]=f.calls.metro[0];
       assert.equal(half,METROPOLIS_CREATIVE_BOUNDS.halfX);
       assert.equal(terrain,getMetropolisCreativeTerrain);
       for(const {name} of METROPOLIS_APRON_SITES)assert.ok(pois.some(p=>p.name===name));
+      assert.ok(pois.some(p=>p.name===LIGHTWORKS_SITE.name&&p.x===LIGHTWORKS_SITE.x&&p.z===LIGHTWORKS_SITE.z),'publish only the surveyed visitor-side pin');
       assert.equal(f.calls.sandbox[index],null);
       assert.equal(f.api.bounds(),METROPOLIS_CREATIVE_BOUNDS);
     }
