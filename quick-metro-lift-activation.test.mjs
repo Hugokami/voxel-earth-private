@@ -10,15 +10,23 @@ const activation=source.slice(source.indexOf('async function activateCustomWorld
 const options={creativeMetropolis:{terrain:getMetropolisInteriorTerrain,block:getMetropolisInteriorBlock,liftShaft:true}};
 const shaftCell=[20,25,30];
 
-function rig({sandboxSession=false,ruralWorld=false,landscape=null,prepareMode='ready'}={}){
-  const calls={prepare:0,reset:0,warnings:[],disposed:[],posted:[]};
+function rig({sandboxSession=false,ruralWorld=false,landscape=null,prepareMode='ready',freightMode='ready'}={}){
+  const calls={prepare:0,reset:0,freight:0,lightworksReset:0,warnings:[],disposed:[],posted:[]};
   const box={sandboxSession,ruralWorld,landscape,creativeTowerLiftTerrain:false,creativeOpenTerrain:false,
+    creativeLightworksTerrain:false,creativeLightworksFreight:false,
     activeCustomMap:null,activeCreativeApron:null,importedChunks:new Map([['1,1',{}]]),
     loadedChunks:new Map([['1,1',{}]]),pendingMeshUploads:new Map([['1,1',{}]]),
     workerInFlight:new Set(['2,1']),invalidChunkBuilds:new Set(),stalePackChunks:new Set(['3,1']),
     lastCenterCX:0,B,creativeTerrain:getTerrainInfo,creativeBlock:computeBlockWithInfo,
     getTerrainInfo,computeBlockWithInfo,roomDetails:{reset(){}},
     creativeTowerLift:{resetSession(){calls.reset++;}},
+    creativeLightworks:{resetSession(){calls.lightworksReset++;}},
+    prepareCreativeLightworks(){
+      assert.equal(box.creativeLightworksFreight,false);
+      calls.freight++;
+      if(freightMode==='throws')throw Error('no freight cabin');
+      return freightMode==='ready';
+    },
     prepareCreativeTowerLift(){
       assert.equal(box.creativeTowerLiftTerrain,false);
       calls.prepare++;
@@ -72,6 +80,29 @@ test('sealed stairs remain when construction fails or saved/Survival modes ignor
     assert.equal(r.calls.prepare,0);
     assert.equal(r.box.creativeOpenTerrain,false);
     assert.equal(r.box.creativeTowerLiftTerrain,false);
+  }
+});
+
+test('actual Quick Metropolis capability keeps freight sealed unless all safety hooks prepare',async()=>{
+  const config={creativeMetropolis:{...options.creativeMetropolis,lightworks:true}};
+  const cell=r=>r.box.computeBlockWithInfo(125,25,43,r.box.getTerrainInfo(125,43));
+  for(const mode of ['ready','declined','throws']){
+    const r=rig({freightMode:mode});
+    await r.activate(null,config);
+    assert.equal(r.calls.freight,1);
+    assert.equal(r.box.creativeLightworksTerrain,true,'the site and separate stairs can remain even when cabin fails');
+    assert.equal(r.box.creativeLightworksFreight,mode==='ready');
+    assert.equal(cell(r),mode==='ready'?B.AIR:B.STEEL);
+    await r.activate({id:'cheminecraft',packUrl:'pack.bin.gz'},config);
+    assert.equal(r.calls.lightworksReset,1);
+    assert.equal(r.box.creativeLightworksTerrain,false);
+    assert.equal(r.box.creativeLightworksFreight,false);
+  }
+  for(const guard of [{sandboxSession:true},{ruralWorld:true},{landscape:{}}]){
+    const r=rig(guard);await r.activate(null,config);
+    assert.equal(r.calls.freight,0);
+    assert.equal(r.box.creativeLightworksTerrain,false);
+    assert.equal(r.box.creativeLightworksFreight,false);
   }
 });
 

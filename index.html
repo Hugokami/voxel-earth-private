@@ -1200,6 +1200,15 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
       <button id="tower-lift-action" type="button" hidden></button>
       <button id="tower-lift-floors" type="button" hidden>Floors</button>
     </div>
+    <div id="lightworks-switch-hud" hidden data-powered="false">
+      <span id="lightworks-switch-label" role="status"></span>
+      <button id="lightworks-switch" type="button" aria-keyshortcuts="E" aria-pressed="false">Start turbine</button>
+    </div>
+    <div id="lightworks-lift-hud" hidden data-floor="" data-phase="">
+      <span id="lightworks-lift-label" role="status"></span>
+      <button id="lightworks-lift-action" type="button" aria-keyshortcuts="E" hidden></button>
+      <button id="lightworks-lift-floors" type="button" hidden>Floors</button>
+    </div>
     <div id="metro-train-status" data-phase="" data-station="" hidden>
       <span id="metro-train-label" role="status"></span>
       <button id="metro-train-action" type="button" hidden>Board train</button>
@@ -1214,6 +1223,15 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   <header><h2 id="tower-lift-title">Twin Spires lift</h2><button class="btn" id="tower-lift-close" type="button">Close</button></header>
   <p id="tower-lift-status" role="status">Choose a floor.</p>
   <div id="tower-lift-floor-list"></div>
+</dialog>
+
+<dialog id="lightworks-lift-panel" aria-labelledby="lightworks-lift-title">
+  <header>
+    <h2 id="lightworks-lift-title">Lightworks freight lift</h2>
+    <button class="btn" id="lightworks-lift-close" type="button">Close</button>
+  </header>
+  <p id="lightworks-lift-status" role="status">Choose a floor.</p>
+  <div id="lightworks-lift-floor-list"></div>
 </dialog>
 
 <div id="sandbox-dock">

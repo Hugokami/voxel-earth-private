@@ -42,7 +42,7 @@ function nativeLoader(){
     applyMeridianCityRoads,applyOldvaleCompoundRefit,sameCreativeMeridianShop,sameMeridianCityRoads,sameBrMeridianRowhouse,
     Response,DecompressionStream,DataView,Uint8Array,Map,console,importedChunks,
     fetch(url){loads.push(url);return new Response(readFileSync(new URL(url,import.meta.url)));},
-    activeCustomMap:null,activeCreativeApron:null,creativeTowerLiftTerrain:false,creativeOpenTerrain:false,
+    activeCustomMap:null,activeCreativeApron:null,creativeTowerLiftTerrain:false,creativeLightworksTerrain:false,creativeLightworksFreight:false,creativeOpenTerrain:false,
     pendingMeshUploads:new Map(),loadedChunks:new Map(),invalidChunkBuilds:new Set(),stalePackChunks:new Set(),
     workerInFlight:new Set(),roomDetails:{reset(){}},postAllWorkers(){},lastCenterCX:0,
     wuwaMinimap:{bakeFromImported(_chunks,map){bakes.push(map);}},

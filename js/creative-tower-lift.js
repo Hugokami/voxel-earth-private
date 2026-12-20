@@ -71,8 +71,8 @@ export function makeTowerLiftGeometry(definition,scene){
   const cabinMat=new THREE.MeshStandardMaterial({color:0xc1cdd0,metalness:.21,roughness:.55});
   const deckMat=new THREE.MeshStandardMaterial({color:0x283f44,metalness:.12,roughness:.88});
   const led=new THREE.MeshBasicMaterial({color:0x81eed8});
-  const art=new THREE.Group();art.name='Twin Spires lift';art.visible=false;
-  const cabin=new THREE.Group();cabin.name='Twin Spires passenger cabin';
+  const art=new THREE.Group();art.name=definition.title??'Twin Spires lift';art.visible=false;
+  const cabin=new THREE.Group();cabin.name=definition.title?definition.title+' cabin':'Twin Spires passenger cabin';
   function trim(x,y,z,sx,sy,sz,mat){
     const part=new THREE.Mesh(unit,mat);part.position.set(x,y,z);part.scale.set(sx,sy,sz);cabin.add(part);
   }
@@ -83,7 +83,7 @@ export function makeTowerLiftGeometry(definition,scene){
   trim(0,1.36,d/2-.135,w*.65,.055,.05,led);
   art.add(cabin);
   const doors=new THREE.InstancedMesh(unit,entryMat,definition.stops.length*2);
-  doors.name='Twin Spires shaft doors';art.add(doors);
+  doors.name=definition.title?definition.title+' doors':'Twin Spires shaft doors';art.add(doors);
   const temp=new THREE.Object3D(),stopIndices=new Map(definition.stops.map((s,i)=>[String(s.id),i]));
   function setPair(i,aperture){
     for(const side of [-1,1]){

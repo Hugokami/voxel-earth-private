@@ -1916,3 +1916,26 @@ body:has(:is(#quick-pause-modal,#garage-modal,#tactical-map-modal,#br-result-mod
 #tank-recovery-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #qp-recover-tank{min-height:44px}
 @media(pointer:coarse) and (orientation:portrait){#tank-recovery-cue{bottom:max(169px,calc(env(safe-area-inset-bottom) + 159px))}}
+
+/* Lightworks Touch targets. Keep Twin Spires untouched. */
+:is(#lightworks-switch-hud,#lightworks-lift-hud){
+ position:absolute;top:calc(var(--hud-top) + 94px);left:50%;translate:-50% 0;
+ max-width:min(78vw,375px);padding:4px 8px;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;
+ border:1px solid #ad8e60;border-radius:9px;color:#f8edd5;background:#202522ed;
+ text-align:center;font:700 12px/1.25 var(--hud-face)
+}
+:is(#lightworks-switch-hud,#lightworks-lift-hud):not([hidden]){display:flex}
+:is(#lightworks-switch-hud,#lightworks-lift-hud) button{
+ min-height:44px;min-width:44px;padding:3px 10px;border:0;border-radius:7px;
+ color:#292014;background:#eac184;font:800 13px/1.2 var(--hud-face);
+}
+#lightworks-lift-floors{background:#e4eadf}
+:is(#lightworks-switch-hud,#lightworks-lift-hud,#lightworks-lift-panel) button:focus-visible{outline:2px solid white;outline-offset:2px}
+body:has(:is(#sandbox-dock,#quick-pause-modal,#tactical-map-modal).open,dialog[open]) :is(#lightworks-switch-hud,#lightworks-lift-hud){display:none!important}
+#lightworks-lift-panel{color:#f9ecd7;background:#252822;border:1px solid #bda27a;border-radius:13px;width:min(365px,85vw);max-height:min(72dvh,480px);overflow:auto;padding:0 13px 13px}
+#lightworks-lift-panel::backdrop{background:#09130fa8}
+#lightworks-lift-panel header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:56px;background:#252822}
+#lightworks-lift-panel h2{margin:0;font:800 19px/1.2 var(--hud-face)}
+#lightworks-lift-panel button{min-height:44px}
+#lightworks-lift-floor-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#lightworks-lift-status{margin:4px 0 9px;font:600 13px var(--hud-face)}

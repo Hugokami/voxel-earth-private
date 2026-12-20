@@ -37,7 +37,10 @@ import {LOOP_COACH_PITCH,metroLoopDistance,metroLoopPose,metroLoopState,metroLoo
 import {makeMetropolisLoopArt} from './metropolis-loop-art.js';
 import {createMetroCoachCabin,METRO_COACH_DIMENSIONS} from './metropolis-coach-cabin.js';
 import {METROPOLIS_TWIN_LIFT,twinSpireClearBay,twinSpireOpenLanding} from './metropolis-building-interiors.js';
-import {createCreativeTowerLift} from './creative-tower-lift.js';
+import {createCreativeTowerLift,towerLandingClear} from './creative-tower-lift.js';
+import {LIGHTWORKS_SITE,lightworksClearBay,lightworksOpenPortal} from './metropolis-lightworks.js';
+import {createMeridianLightworksControls,lightworksFreightDefinition} from './meridian-lightworks-controls.js';
+import {createMeridianLightworksArt} from './meridian-lightworks-art.js';
 import {createEnvFx,advanceEnvFx} from './env-fx.js';
 import {bakeOutdoorReflections,OUTDOOR_COLOR_OUTPUT} from './outdoor-visuals.js';
 import {slotKey,installLibrary,readBackup,exportWorld} from './world-library.js';
@@ -121,7 +124,9 @@ if(slotId!==null&&!/^[a-f0-9]{32}$/.test(slotId)){location.replace(location.path
 let villageGeneration=1,worldSeed=null,landscape=null,worldTemplate,terrainOptions,savedNavigation;
 let standardEarth=!ruralWorld;
 let creativeTowerLift=null,creativeTowerLiftTerrain=false;
+let creativeLightworks=null,creativeLightworksTerrain=false,creativeLightworksFreight=false;
 const towerShaft=METROPOLIS_TWIN_LIFT.shaft;
+const lightworksRiding=()=>creativeLightworksFreight&&creativeLightworks?.riding;
 let activeCustomMap = null;
 import {fleetSites} from './fleet-sites.js';
 import {parking,roadSampler} from './parking.js';
@@ -277,8 +282,17 @@ async function activateCustomWorldPack(mapCfg,{creativeMetropolis=null}={}) {
     catch(error){console.warn('Twin Spires lift unavailable; shaft stays sealed.',error);}
   }
   if(liftWasOpen&&!creativeTowerLiftTerrain)creativeTowerLift?.resetSession();
+  if(creativeLightworksTerrain)creativeLightworks?.resetSession();
+  creativeLightworksTerrain=Boolean(openTerrain&&creativeMetropolis.lightworks===true);
+  creativeLightworksFreight=false;
+  if(creativeLightworksTerrain){
+    try{creativeLightworksFreight=prepareCreativeLightworks()===true;}
+    catch(error){console.warn('Lightworks freight lift unavailable; use the stairs.',error);}
+  }
   if(openTerrain){
-    getTerrainInfo=creativeTowerLiftTerrain?(x,z)=>creativeMetropolis.terrain(x,z,true):creativeMetropolis.terrain;
+    getTerrainInfo=creativeLightworksTerrain
+      ?(x,z)=>creativeMetropolis.terrain(x,z,creativeTowerLiftTerrain,true,creativeLightworksFreight)
+      :creativeTowerLiftTerrain?(x,z)=>creativeMetropolis.terrain(x,z,true):creativeMetropolis.terrain;
     computeBlockWithInfo=creativeMetropolis.block;
   }else if(creativeOpenTerrain){getTerrainInfo=creativeTerrain;computeBlockWithInfo=creativeBlock;}
   creativeOpenTerrain=openTerrain;
@@ -388,6 +402,7 @@ function towerDoorRange(x,z){return creativeTowerLiftTerrain&&x>=towerShaft.minX
   z>=towerShaft.thresholdZ&&z<towerShaft.thresholdZ+1;}
 function isSolid(x,y,z){
   return (towerDoorRange(x,z)&&creativeTowerLift?.doorVoxel(Math.floor(x),Math.floor(y),Math.floor(z)))||
+    (creativeLightworksFreight&&creativeLightworks?.doorVoxel(Math.floor(x),Math.floor(y),Math.floor(z)))||
     isStaticVoxelSolid(x,y,z);
 }
 
@@ -443,12 +458,14 @@ const scene = new THREE.Scene();
 const creativeBlastFx=createCreativeBlastFx(scene);
 const roomDetails=furnish(scene,(x,y,z)=>{
   // Never let the procedural dresser fit a second swinging gate in this shaft.
-  if(towerDoorRange(x,z)&&creativeTowerLift?.isDoorwayVoxel(x,y,z))return B.STEEL;
+  if(towerDoorRange(x,z)&&creativeTowerLift?.isDoorwayVoxel(x,y,z)||
+     creativeLightworksFreight&&creativeLightworks?.isDoorwayVoxel(x,y,z))return B.STEEL;
   const id=(x>>4)+','+(z>>4);
   return (loadedChunks.get(id)??importedChunks.get(id))?.data?.[(x&15)+(z&15)*16+y*256]??0;
-},traceVoxels,cell=>creativeTowerLiftTerrain&&creativeTowerLift?.reservesBay(cell),{
-  reservesFurniture:cell=>creativeOpenTerrain&&twinSpireClearBay(cell),
-  leaveOpen:door=>creativeOpenTerrain&&twinSpireOpenLanding(door),
+},traceVoxels,cell=>creativeTowerLiftTerrain&&creativeTowerLift?.reservesBay(cell)||
+  creativeLightworksFreight&&creativeLightworks?.reservesBay(cell),{
+  reservesFurniture:cell=>creativeOpenTerrain&&twinSpireClearBay(cell)||creativeLightworksTerrain&&lightworksClearBay(cell),
+  leaveOpen:door=>creativeOpenTerrain&&twinSpireOpenLanding(door)||creativeLightworksTerrain&&lightworksOpenPortal(door),
   exteriorReady:(x,z,width,span,axis)=>{
     // Do not render floating leaves before both jamb depths have terrain.
     for(const a of [-1,width])for(const n of [0,span-1]){
@@ -870,7 +887,7 @@ function requestChunkBuild(cx, cz, lodFar, lodCoarse = false) {
   const imported = (resident?.data ?? importedChunks.get(key)?.data)?.slice();
   const worker = chunkWorkers.reduce((a, b) => b.pending.size < a.pending.size ? b : a);
   worker.pending.add(key);
-  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, creativeOpenResident:creativeOpenTerrain&&!!resident, creativeTowerLift:creativeOpenTerrain&&creativeTowerLiftTerrain, compactMetroSurface:creativeOpenTerrain&&compactMetroUpload, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
+  worker.postMessage({ type: 'build', cx, cz, lodFar, lodCoarse, imported, edges:edgeColumns(cx,cz,readContour),region:activeCustomMap?.id,border:contourBorder(cx,cz,readContour),brFacade:brFacadeDetail(), creativeOpen:creativeOpenTerrain, creativeOpenResident:creativeOpenTerrain&&!!resident, creativeTowerLift:creativeOpenTerrain&&creativeTowerLiftTerrain, creativeLightworks:creativeOpenTerrain&&creativeLightworksTerrain, creativeLightworksFreight:creativeOpenTerrain&&creativeLightworksTerrain&&creativeLightworksFreight, compactMetroSurface:creativeOpenTerrain&&compactMetroUpload, realm:activeRealm?.id, rural:ruralWorld,villageGeneration,seed:worldSeed,template:landscape?worldTemplate:null,options:terrainOptions },
     imported ? [imported.buffer] : []);
 }
 
@@ -1102,7 +1119,7 @@ function buildChunkNow(cx, cz, lodFar = false, lodCoarse = false) {
     return apron?creativeApronVoxel(apron,y):B.AIR;
   }
   const g = buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodFar, lodCoarse, pistonFacings,activeCustomMap?.id,contourBorder(cx,cz,readContour),brFacadeDetail(),
-    creativeOpenTerrain?metroInteriorFaceStyle(cx,cz):null,Boolean(activeCustomMap?.brFacade));
+    creativeOpenTerrain?metroInteriorFaceStyle(cx,cz,lodCoarse,creativeLightworksTerrain):null,Boolean(activeCustomMap?.brFacade));
   applyBuiltChunk(cx, cz, local, g, lodFar, lodCoarse);
 }
 
@@ -2136,7 +2153,8 @@ function blastTNT(targets) {
    9. UNIVERSAL 3D SOLID-BLOCK AABB COLLISION ENGINE
    ============================================================ */
 function boxCollidesWorld(cx, yMin, cz, hw, height, hd = hw) {
-  if(creativeTowerLiftTerrain&&creativeTowerLift?.cabinBlocks(cx,yMin,cz,hw,height,hd))return true;
+  if(creativeTowerLiftTerrain&&creativeTowerLift?.cabinBlocks(cx,yMin,cz,hw,height,hd)||
+     creativeLightworksFreight&&creativeLightworks?.cabinBlocks(cx,yMin,cz,hw,height,hd))return true;
   if(height>0&&roomDetails.physics.blocked(cx,yMin,cz,hw,height,hd))return true;
   const minX = Math.floor(cx - hw), maxX = Math.floor(cx + hw);
   const minY = Math.floor(yMin),    maxY = Math.floor(yMin + height);
@@ -3763,7 +3781,7 @@ function tryBrFirePress(){
   brPressBuffer.press(performance.now(),brActiveWeapon(),brMatch.fireDelay,primaryAction);
 }
 function primaryAction(){
-  if(creativeTowerLiftTerrain&&creativeTowerLift?.riding)return false;
+  if(creativeTowerLiftTerrain&&creativeTowerLift?.riding||lightworksRiding())return false;
   if (brMatch?.active) {
     if(!canBrFire())return false;
     if (state.mode === 'tank' && activeTank) {
@@ -4008,7 +4026,7 @@ function updateFoot(dt) {
   }
   const fallSpeed=-state.vy;
   moveFootVertically(dt);
-  const dryFoot=!returnedToGate&&!swimming&&!inWater&&!state.flyMode&&!onLadder&&!creativeTowerLift?.riding;
+  const dryFoot=!returnedToGate&&!swimming&&!inWater&&!state.flyMode&&!onLadder&&!creativeTowerLift?.riding&&!lightworksRiding();
   const gait=state.sneaking?'crouch':sprinting?'sprint':'walk';
   const step=footstepCadence(walked,dt,dryFoot&&groundedAtStart&&state.onGround&&len>.025&&state.slideTimer<=0,gait);
   const landed=dryFoot&&!groundedAtStart&&state.onGround&&fallSpeed>5.5;
@@ -4050,9 +4068,11 @@ function updateFoot(dt) {
 // stay exactly on the supporting face, even when gravity moves less than 1 cm.
 function moveFootVertically(dt) {
   const delta = state.vy * dt;
-  const liftY=creativeTowerLiftTerrain&&creativeTowerLift?.floorSupport(state.px,state.py,state.pz,delta);
+  const liftY=(creativeTowerLiftTerrain?creativeTowerLift?.floorSupport(state.px,state.py,state.pz,delta):null)??
+    (creativeLightworksFreight?creativeLightworks?.floorSupport(state.px,state.py,state.pz,delta):null);
   if(typeof liftY==='number'){state.py=liftY;state.vy=0;state.onGround=true;return;}
-  const liftCeiling=delta>0&&creativeTowerLiftTerrain&&creativeTowerLift?.ceilingStop(state.px,state.py,state.pz,delta);
+  const liftCeiling=delta>0?((creativeTowerLiftTerrain?creativeTowerLift?.ceilingStop(state.px,state.py,state.pz,delta):null)??
+    (creativeLightworksFreight?creativeLightworks?.ceilingStop(state.px,state.py,state.pz,delta):null)):null;
   if(typeof liftCeiling==='number'){state.py=liftCeiling;state.vy=0;state.onGround=false;return;}
   const landingY=roomDetails.physics.support(state.px,state.py,state.pz,delta);
   if(landingY!==null){state.py=landingY;state.vy=0;state.onGround=true;return;}
@@ -4943,11 +4963,12 @@ window.addEventListener('keydown', (e) => {
   if (k === 'KeyC' && state.mode === 'foot' && !e.repeat) { triggerSlide(); }
   if(k==='KeyJ'&&state.mode==='car')setDrift(!vehicles.car.drift);
   if (k === 'KeyT' && !brMatch?.active && !racingCtrl?.active) cycleTimeOfDay();
+  if(k==='KeyE'&&!e.repeat&&creativeLightworksFreight&&creativeLightworks?.action())return;
   if(k==='KeyE'&&(creativeTowerLiftTerrain&&creativeTowerLift?.action()||useMetroTrainAction()))return;
   if (k === 'KeyE' && !racingCtrl?.active) { if(!doorAction.hidden){if(!e.repeat)useDoor();return;} if(creativeSandbox?.active&&openLift())return; if(!brMatch?.active&&!creativeSandbox?.active&&(openLift()||state.mode==='foot'&&survivalWorld.interact()||fieldLife.interact()||leaveRail()||boardExpress()||canEditWorld()&&useWorldBlock(authoringHit())))return; if (state.mode === 'foot') { const nv = findNearestVehicle(); if (nv) enterMode(nv.type, nv); } else requestVehicleExit(); }
   if (k === 'KeyV') { state.camFirstPerson = !state.camFirstPerson; updateModeUI(); }
   if (k === 'KeyM') toggleMute();
-  if (k === 'KeyG' && state.gameMode==='creative' && !brMatch?.active && !racingCtrl?.active) { state.flyMode = !state.flyMode; document.getElementById('btn-fly')?.classList.toggle('active', state.flyMode); }
+  if (k === 'KeyG' && state.gameMode==='creative' && !brMatch?.active && !racingCtrl?.active&&!lightworksRiding()) { state.flyMode = !state.flyMode; document.getElementById('btn-fly')?.classList.toggle('active', state.flyMode); }
 });
 window.addEventListener('keyup', (e) => {
   keys[mappedCode(e.code,state.gameMode)] = false;
@@ -5180,6 +5201,7 @@ brVehicleEntry=createBrVehicleEntry({
   readKey:()=>IS_MOBILE||!doorAction.hidden?'':keyLabel('KeyE','creative')
 });
 document.getElementById('t-act').addEventListener('click', () => {
+  if(creativeLightworksFreight&&creativeLightworks?.action())return;
   if(creativeTowerLiftTerrain&&creativeTowerLift?.action()||useMetroTrainAction())return;
   if(!doorAction.hidden){useDoor();return;}
   if (brMatch?.active) {
@@ -5767,6 +5789,7 @@ const CREATIVE_MAPS = [
       { name: 'DOWNTOWN CITY', x: 12, z: 12 },
       { name: 'AIRPORT RUNWAY', x: -28, z: 40 },
       { name: 'HARBOR BAY', x: 86, z: 19.5 },
+      { name:LIGHTWORKS_SITE.name,x:LIGHTWORKS_SITE.x,z:LIGHTWORKS_SITE.z,c:'#ffc77e' },
       { name: 'MILITARY DEPOT', x: -180, z: 180 },
       { name: 'CYBER TOKYO', x: 12, z: 524 },
       { name: 'GREAT PYRAMID', x: -492, z: -424 },
@@ -5820,7 +5843,7 @@ async function launchCreativeSandbox(mapSpec,trialId=null) {
     await restorePersonalCarAfterTrial();
     const metro=cfg.id==='open_world';
     await activateCustomWorldPack(metro?null:cfg,metro?{creativeMetropolis:{
-      terrain:getMetropolisInteriorTerrain,block:getMetropolisInteriorBlock,liftShaft:true
+      terrain:getMetropolisInteriorTerrain,block:getMetropolisInteriorBlock,liftShaft:true,lightworks:true
     }}:undefined);
     if(metro)await wuwaMinimap?.bakeMetropolisCreative(
       METROPOLIS_CREATIVE_BOUNDS.halfX,cfg.pois,getMetropolisCreativeTerrain);
@@ -7237,6 +7260,7 @@ function animate() {
   updateMetroTrainHud();
   if(creativeTowerLift&&(creativeTowerLift.activeNearby||creativeTowerLift.riding||creativeTowerLiftTerrain&&
       Math.abs(state.px-towerShaft.x)<32&&Math.abs(state.pz-towerShaft.z)<32))creativeTowerLift.tick(dt);
+  if(creativeLightworksFreight)creativeLightworks?.tick(dt);
   let curSpeed = 0;
   if(state.started&&state.mode==='foot'&&phantomPhase.state.mode==='cooldown'&&!state.invOpen&&!blocked())phantomPhase.tickCooldown(dt);
   if (state.started && !state.invOpen && !fieldLife.paused()) {
@@ -7251,7 +7275,7 @@ function animate() {
         else brPressBuffer.clear();
         if(footAim.pressed())primaryAction();
       }else if(creativeSandbox?.active&&footAim.pressed())primaryAction();
-      if(!creativeTowerLiftTerrain||!creativeTowerLift?.riding)curSpeed=updateFoot(dt);
+      if((!creativeTowerLiftTerrain||!creativeTowerLift?.riding)&&!lightworksRiding())curSpeed=updateFoot(dt);
     }
     else if (state.mode === 'car') curSpeed = updateCar(dt);
     else if (state.mode === 'tank' && activeTank) {
@@ -7290,7 +7314,7 @@ function animate() {
       ? vehicles.car.travelYaw + (vehicles.car.speed < 0 ? Math.PI : 0)
       : curVeh.yaw) : null);
   const indoors=state.started&&!state.loading&&state.mode==='foot'&&!riding&&!racingCtrl?.active&&(!brMatch?.active||brMatch.phase==='combat')&&
-    !(creativeTowerLiftTerrain&&creativeTowerLift?.moving);
+    !(creativeTowerLiftTerrain&&creativeTowerLift?.moving)&&!(creativeLightworksFreight&&creativeLightworks?.moving);
   roomDetails.update(focus,activeCustomMap,indoors,dt,state.started&&!state.loading&&brMatch?.active&&brMatch.phase==="combat");
   const automaticDoors=brPlay&&!state.invOpen&&!doorTacticalMap?.classList.contains('open');
   const actionText=roomDetails.physics.tick(focus,indoors,dt,brMatch?.active?brMatch.bots:creativeSandbox?.bots,automaticDoors);
@@ -8161,6 +8185,75 @@ document.getElementById('qp-menu')?.addEventListener('click',async()=>{
   location.assign(location.pathname);
 });
 
+function prepareCreativeLightworks(){
+  if(creativeLightworks){creativeLightworks.resetSession();return true;}
+  const byId=id=>document.getElementById('lightworks-'+id);
+  const liftUi={hud:byId('lift-hud'),action:byId('lift-action'),floors:byId('lift-floors'),panel:byId('lift-panel'),
+    close:byId('lift-close'),list:byId('lift-floor-list'),label:byId('lift-label'),status:byId('lift-status')};
+  const switchUi={hud:byId('switch-hud'),button:byId('switch'),label:byId('switch-label')};
+  if(!Object.values(liftUi).every(Boolean)||!Object.values(switchUi).every(Boolean))return false;
+  const definition=lightworksFreightDefinition(LIGHTWORKS_SITE);
+  const terrain=(x,z)=>getMetropolisInteriorTerrain(x,z,creativeTowerLiftTerrain,true,true);
+  const stable=(x,y,z)=>{
+    const cell=getMetropolisInteriorBlock(x,y,z,terrain(x,z),terrain);
+    return cell!==B.AIR&&cell!==B.WATER;
+  };
+  // Check the open variant before publishing any shaft holes to either
+  // chunk path. The same native interlock checks it again on each ride.
+  if(!definition.stops.every(stop=>towerLandingClear(definition,stop,stable)))return false;
+  const art=createMeridianLightworksArt(LIGHTWORKS_SITE);
+  try{
+    creativeLightworks=createMeridianLightworksControls({
+      site:LIGHTWORKS_SITE,createLift:createCreativeTowerLift,liftUi,switchUi,art,
+      enabled:()=>creativeLightworksFreight&&creativeLightworksTerrain&&creativeOpenTerrain&&creativeSandbox?.active&&
+        !sandboxSession&&!ruralWorld&&!activeCustomMap&&!brMatch?.active&&!racingCtrl?.active&&!carArena?.active,
+      available:()=>state.started&&!state.loading&&state.mode==='foot'&&!riding&&!state.invOpen&&!blocked()&&
+        !state.flyMode&&!document.hidden&&!document.body.classList.contains('menu-open')&&
+        !document.querySelector('#sandbox-dock.open,#tactical-map-modal.open,dialog[open]'),
+      actor:()=>({x:state.px,y:state.py,z:state.pz,onGround:state.onGround,fly:state.flyMode}),
+      clearSwitch:(p,mount)=>{
+        const eye=new THREE.Vector3(p.x,p.y+1.50,p.z);
+        const direction=new THREE.Vector3(mount.x-eye.x,mount.y-eye.y,mount.z-eye.z);
+        const distance=direction.length();
+        if(distance<.10)return true;
+        direction.multiplyScalar(1/distance);
+        const limit=distance-.045; // The authored console face is the endpoint, not an obstruction.
+        return !traceVoxels(eye,direction,limit,isStaticVoxelSolid)&&!roomDetails.physics.trace(eye,direction,limit);
+      },
+      liftOptions:{
+        scene,coarse:IS_MOBILE,solid:isStaticVoxelSolid,
+        roomBlocked:(x,y,z,w,h)=>roomDetails.physics.blocked(x,y,z,w,h),
+        prompt:text=>showPrompt(text,2),
+        onAttach:attached=>{
+          releaseControls();
+          if(document.pointerLockElement)document.exitPointerLock();
+          if(attached){
+            creativeSandbox?.clearADS();
+            state.flyMode=false;state.slideTimer=0;state.onGround=true;stairOffset=0;
+            if(creativeSandbox?.jetpack)creativeSandbox.jetpack.active=false;
+          }
+        },
+        onCarry:y=>{
+          state.py=y;state.vx=state.vy=state.vz=0;state.flyMode=false;state.onGround=true;stairOffset=0;
+          if(avatar.visible){avatar.position.set(state.px,y,state.pz);avatar.rotation.y=state.yaw;}
+        },
+        onExit:p=>{
+          releaseControls();
+          Object.assign(state,{px:p.x,py:p.y+.04,pz:p.z,yaw:p.yaw??state.yaw,pitch:0,
+            vx:0,vy:0,vz:0,onGround:true,flyMode:false});
+          stairOffset=0;
+        }
+      }
+    });
+    scene.add(art.group);
+    return true;
+  }catch(error){
+    creativeLightworks=null;
+    art.dispose?.();
+    throw error;
+  }
+}
+
 function prepareCreativeTowerLift(){
   if(creativeTowerLift){creativeTowerLift.resetSession();return true;}
   const get=id=>document.getElementById('tower-lift-'+id);
@@ -8210,12 +8303,12 @@ creativeSandbox = createCreativeSandboxController({
   getAimRay: getBRAimRay, tracerOrigin, visualTracerOrigin, tankViewDirection, sandboxParking, releaseControls,
   openGarage: (tab = 'car') => garageShowroom.open(tab),
   metroRailEnabled,warpToMetroStation,
-  canSpawnVehicles:()=>!(riding?.train&&metroRailEnabled())&&!(creativeTowerLiftTerrain&&creativeTowerLift?.riding),
-  canUseJetpack:()=>!riding&&!creativeTowerLift?.riding&&!document.hidden&&!document.body.classList.contains('menu-open'),
+  canSpawnVehicles:()=>!(riding?.train&&metroRailEnabled())&&!(creativeTowerLiftTerrain&&creativeTowerLift?.riding)&&!lightworksRiding(),
+  canUseJetpack:()=>!riding&&!creativeTowerLift?.riding&&!lightworksRiding()&&!document.hidden&&!document.body.classList.contains('menu-open'),
   setTimeOfDay: (v) => { state.timeOfDay = v; },
   setWeatherMode: (mode) => { climate.mode = mode; showPrompt(`WEATHER: ${mode.toUpperCase()}`, 1.4); },
   onWarpPoint: (x, z, label) => {
-    if(creativeTowerLiftTerrain&&creativeTowerLift?.riding){showPrompt('Exit the lift at a floor first.',2);return;}
+    if(creativeTowerLiftTerrain&&creativeTowerLift?.riding||lightworksRiding()){showPrompt('Exit the lift at a floor first.',2);return;}
     if (state.mode !== 'foot') enterMode('foot');
     const y = getFloorUnder(x, z, activeCustomMap ? activeCustomMap.maxY + 12 : 60) + 0.18;
     Object.assign(state, { px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0 });
