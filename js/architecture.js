@@ -1,5 +1,5 @@
 import {B} from './world.js';
-import {WEST_SOFFIT,WEST_FASCIA,WEST_BEVEL} from './br-west-boulevard-finish.js';
+import {WEST_SOFFIT,WEST_FASCIA,WEST_BEVEL,WEST_PORTAL} from './br-west-boulevard-finish.js';
 import {HOUSE_FROST_KIND,HOUSE_FROST_TAG} from './meridian-house-finish.js';
 import {BR_FACADE_SILL_LIMIT,brFacadeBelt,brFacadeTag,brFacadeTrimTag,openFacadeColumn} from './br-facade.js';
 
@@ -43,7 +43,7 @@ export function edgeColumns(cx,cz,lookup){
 // soffits and floor slabs. Adjacent steps become diagonal contours.
 export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,facadeField=null,facadeDepth=false,west=null){
   const corners=new Map();
-  let facadeSills=BR_FACADE_SILL_LIMIT,westReveals=26;
+  let facadeSills=BR_FACADE_SILL_LIMIT,westReveals=26,westJambs=8;
   function corner(x,y,z){
     const key=(x-x0)+17*(z-z0)+289*y;
     if(corners.has(key))return corners.get(key);
@@ -98,6 +98,7 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
       }
     }
   }
+  const along=(p,q,f)=>p.map((v,i)=>v+(q[i]-v)*f);
   function wall(q,nx,nz,w,h,kind){
     // Match the ordinary window contour, only replace its surface finish.
     const frosted=kind===HOUSE_FROST_KIND;
@@ -161,33 +162,48 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
         const u=(u0+i)/(3*period);
         const lx=x-x0+nz*i+(nz-nx-1)/2,lz=z-z0-nx*i+(-nx-nz-1)/2;
         const dressed=facadeField&&!plain&&dressedAt(i,start);
-        const authored=west?.fascia(x0+lx,y+start,z0+lz,nx,nz,get(lx,y+start,lz));
+        const native=west?get(lx,y+start,lz):0;
+        const authored=west?.fascia(x0+lx,y+start,z0+lz,nx,nz,native);
+        const porch=west?.portal(x0+lx,y+start,z0+lz,native)&&y+j<=28;
         if(authored&&!far&&westReveals>0&&j-start===1){
           // One low chamfer under each visible balcony bay; the new center
-          // band projects only .08m and never becomes a collision surface.
-          const sample=(p,q,f)=>p.map((v,i)=>v+(q[i]-v)*f);
-          const e=offset(sample(a,d,.28),.08,0),f=offset(sample(b,c,.28),.08,0);
-          const g=offset(sample(b,c,.62),.08,0),k=offset(sample(a,d,.62),.08,0);
+          // band projects only .115m and never becomes a collision surface.
+          const e=offset(along(a,d,.22),.115,0),f=offset(along(b,c,.22),.115,0);
+          const g=offset(along(b,c,.65),.115,0),k=offset(along(a,d,.65),.115,0);
           // Retain the original face behind short runs and at their ends.
           quad(a,b,c,d,WEST_FASCIA,.94,0,0,1,1);
           quad(a,b,f,e,WEST_SOFFIT,.82,0,0,1,1);
           quad(e,f,g,k,WEST_BEVEL,.90,0,0,1,1);
           quad(k,g,c,d,WEST_FASCIA,.94,0,0,1,1);
           westReveals--;
+        }else if(porch){
+          quad(a,b,c,d,WEST_PORTAL,.92,0,0,1,1);
+          // A small angled bronze chamfer follows the public portal's two
+          // actual front jambs, not the open passage or any street furniture.
+          const x=x0+lx,z=z0+lz;
+          if(!far&&nz===-1&&z===-46&&y+start<25&&westJambs>0&&(x===-125||x===-121)){
+            const end=x===-125?.16:.84,edge=x===-125?.37:.63;
+            const near=along(a,b,end),top=along(d,c,end);
+            const outer=along(a,b,edge),rise=along(d,c,edge);
+            const e=offset(outer,.108,0),f=offset(rise,.108,0);
+            if(end<edge)quad(near,e,f,top,WEST_BEVEL,.92,0,0,1,1);
+            else quad(e,near,top,f,WEST_BEVEL,.92,0,0,1,1);
+            westJambs--;
+          }
         }else{
           quad(a,b,c,d,authored?WEST_FASCIA:frosted?HOUSE_FROST_TAG:dressed?brFacadeTag(kind):tag,
             authored?.94:kind===5?.66:1,u,(y+start-1)/(height*3),u+1/(period*3),(y+j-1)/(height*3));
         }
         // A thin coping follows the roof contour, including single-bay ends.
         const above=get(lx,y+j,lz);
-        if(!authored&&j===h&&!above&&kind!==6&&w>=2&&h>=2){
+        if(!authored&&!porch&&j===h&&!above&&kind!==6&&w>=2&&h>=2){
           const edge=region==='oldvale'?.29:.18;
           const e=offset(d,edge,-.09),f=offset(c,edge,-.09);
           const g=offset(d,edge,.09),k=offset(c,edge,.09);
           quad(offset(d,0,-.18),offset(c,0,-.18),f,e,-18,.68,0,0,1,1);
           quad(e,f,k,g,-16,1,0,0,1,1);
           quad(g,k,offset(c,-.15,.01),offset(d,-.15,.01),-17,1,0,0,1,1);
-        }else if(!authored&&belt&&!far){
+        }else if(!authored&&!porch&&belt&&!far){
           const depth=kind===4?.45:kind===2?.19:.24;
           const left=dressed?brFacadeBelt(kind,u*3):depth;
           const right=dressed?brFacadeBelt(kind,u*3+1/period):depth;
@@ -197,7 +213,7 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
           quad(e,f,k,g,-16,1,0,0,1,1);
           quad(g,k,c,d,-17,1,0,0,1,1);
         }
-        if(!authored&&dressed&&facadeDepth&&!far)sill(i,start,j);
+        if(!authored&&!porch&&dressed&&facadeDepth&&!far)sill(i,start,j);
         start=j;a=d;b=c;
       }
     }

@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 import {B} from './js/world.js';
 import {buildChunkGeometry} from './js/mesher.js';
 import {contourBorder} from './js/landscape-mesh.js';
-import {WEST_ANNEX,WEST_POST,WEST_BEVEL,WEST_SOFFIT,WEST_FASCIA,westAnnexFinish} from './js/br-west-boulevard-finish.js';
+import {WEST_ANNEX,WEST_POST,WEST_BEVEL,WEST_SOFFIT,WEST_FASCIA,WEST_PORTAL,westAnnexFinish} from './js/br-west-boulevard-finish.js';
 import {loadMeridianTankTerrain} from './bench/meridian-tank-terrain-fixture.mjs';
 
 const {read}=loadMeridianTankTerrain();
-const columns=new Map(),marks=new Set([WEST_POST,WEST_BEVEL,WEST_SOFFIT,WEST_FASCIA]);
+const columns=new Map(),marks=new Set([WEST_POST,WEST_BEVEL,WEST_SOFFIT,WEST_FASCIA,WEST_PORTAL]);
 function voxels(key){
   if(columns.has(key))return columns.get(key);
   const [cx,cz]=key.split(',').map(Number),data=new Uint8Array(68*256);
@@ -39,6 +39,8 @@ test('the photographed West Boulevard split frontage is recognized from actual n
   for(const y of [25,30])assert.ok(finish.fascia(-130,y,-43,0,-1,read(-130,y,-43)));
   assert.equal(read(-130,21,-43),B.GLASS);
   assert.equal(finish.fascia(-130,21,-43,0,-1,B.GLASS),false);
+  assert.ok(finish.portal(-125,22,-46,read(-125,22,-46)));
+  assert.equal(finish.portal(-123,22,-46,read(-123,22,-46)),false,'central opening is unstyled');
   assert.equal(finish.fascia(-140,25,-43,0,-1,B.BRICK),false);
   assert.equal(finish.soffit(-130,30,-42,1),false,'no upper walking texture swapped');
   assert.equal(westAnnexFinish(-9,-3,'cheminecraft',0),null);
@@ -54,19 +56,20 @@ test('existing shell and transparent windows stay separate; only capped near rel
       assert.ok(tagged(far,tag)>0,'far keeps its facade finish and no cold visual swap');
       assert.ok(tagged(coarse,tag)>0,'same tone at the horizon');
     }
-    assert.ok(tagged(near,WEST_BEVEL)>0&&tagged(near,WEST_BEVEL)<=104);
+    assert.ok(tagged(near,WEST_BEVEL)>0&&tagged(near,WEST_BEVEL)<=136);
     assert.equal(tagged(far,WEST_BEVEL),0);
     assert.equal(near.panes.length/9,[266,600][i]);
     assert.deepEqual(near.panes,far.panes);
     assert.deepEqual(near.paneNormals,far.paneNormals);
     assert.equal(near.lInd.length/3,[8,56][i]);
-    assert.ok(near.ind.length/3-stockNear[i]<=156,'near mobile geometry growth is bounded');
+    assert.ok(near.ind.length/3-stockNear[i]<=180,'near mobile geometry growth is bounded');
     assert.equal(far.ind.length/3,[2754,2540][i]);
     assert.equal(coarse.ind.length/3,[2760,2594][i]);
   }
+  assert.ok(tagged(geometry(-8,-3),WEST_PORTAL)>0,'supported portal is opted in');
   assert.equal(tagged(geometry(-9,-4)),0,'adjacent native street mesh untouched');
   assert.equal(tagged(geometry(-9,-3,{facade:0})),0,'Creative packed counterpart untouched');
   const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
   assert.ok(main.includes('${westAnnexFragment}else ${meridianHouseFrostFragment}'),'shared shader uses the scoped tags');
-  assert.deepEqual(WEST_ANNEX,{minX:-133,maxX:-113,minZ:-43,maxZ:-35});
+  assert.deepEqual(WEST_ANNEX,{minX:-133,maxX:-113,minZ:-46,maxZ:-35});
 });
