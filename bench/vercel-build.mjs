@@ -8,7 +8,7 @@ const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)));
 const output=join(root,'public');
 const rootFiles=new Set(['index.html','challenge.css','launcher.css','garage-inspector.css','travel.css','survival.css','tactical-ui.css','br-hud-top.css','br-hud-combat-shelf.css','car-arena-hud.css','race-hud-dashboard.css','creative-mode-hud.css',
   'favicon.ico','manifest.webmanifest']);
-const requiredNotices=new Set(['/assets/audio/CREDITS.txt','/assets/fonts/OFL.txt','/assets/models/operator-credits.txt',
+const requiredNotices=new Set(['/assets/audio/CREDITS.txt','/assets/fonts/OFL.txt','/assets/models/operator-credits.txt','/assets/models/weapon-art-provenance.md',
   '/assets/creatures/CREDITS.md','/assets/three-r160/LICENSE']);
 const assetTypes=/\.(?:js|mjs|wasm|glb|bin\.gz|mp3|ogg|wav|png|jpe?g|svg|webp|avif|ttf|woff2?)$/i;
 const safeSegment=/^[A-Za-z0-9][A-Za-z0-9._-]*$/;
