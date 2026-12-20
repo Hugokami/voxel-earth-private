@@ -1,6 +1,7 @@
 import { PISTON_DIRS, CHUNK, H, B, TILE, PAD, CELL, ATLAS_COLS, ATLAS_ROWS, getBlockTile } from './world.js';
 
 import {architecture,buildingMaterial} from './architecture.js';
+import {westAnnexFinish,WEST_POST} from './br-west-boulevard-finish.js';
 import {HOUSE_FROST_KIND} from './meridian-house-finish.js';
 import {brClearGlazing} from './br-clear-glass.js';
 import {landscape,colours,landTag} from './landscape-mesh.js';
@@ -468,7 +469,8 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
   }
 
   const {flat,replaced,field}=landscape(local,x0,z0,lodFar,region,border,{pos,norm,uv,surface,ind});
-  const shell=architecture({pos,norm,uv,surface,ind},x0,z0,getLoc,lodFar,region,brFacade?field:null,brFacade===2);
+  const west=westAnnexFinish(cx,cz,region,brFacade);
+  const shell=architecture({pos,norm,uv,surface,ind},x0,z0,getLoc,lodFar,region,brFacade?field:null,brFacade===2,west);
   const materials=Uint8Array.from({length:256},(_,id)=>buildingMaterial(id,region));
   const maxMask = Math.max(CHUNK * CHUNK, CHUNK * chunkHeight);
   const mask = new Int32Array(maxMask);
@@ -565,7 +567,8 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
             aoKey = (a0 << 6) | (a1 << 4) | (a2 << 2) | a3;
           }
           // Non-zero sentinel bit (1<<20) so tile 0 with aoKey 0 is never treated as empty
-          mask[u + v * uSize] = (plain?1<<30:0) | (1 << 20) | (tile << 10) | (isLamp << 9) | (isWin << 8) | aoKey;
+          const post=west?.post(x0+lx,y,z0+lz,id);
+          mask[u + v * uSize] = (plain?1<<30:0)|(post?1<<29:0) | (1 << 20) | (tile << 10) | (isLamp << 9) | (isWin << 8) | aoKey;
         }
       }
 
@@ -592,7 +595,8 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
 
           const structural=(k&(1<<19))!==0;
           const plain=(k&(1<<30))!==0;
-          const ground=isY&&!structural&&!plain?k>>>21:0;
+          const post=(k&(1<<29))!==0&&!structural;
+          const ground=isY&&!structural&&!plain&&!post?k>>>21:0;
           const tile = (k >> 10) & 0x3FF;
           const isLamp = (k >> 9) & 1;
           const isWin = (k >> 8) & 1;
@@ -680,7 +684,7 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
               if(ground){
                 const c=colours[ground]||colours[3];
                 surface.push(c[0],c[1],c[2],landTag(ground));
-              }else surface.push(u0, v0, sCol, isWin);
+              }else surface.push(u0, v0, sCol, post?WEST_POST:isWin);
             }
             if (aos[0] + aos[2] > aos[1] + aos[3]) ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
             else ind.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);

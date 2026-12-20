@@ -110,6 +110,7 @@ import {AudioEngine,installGameplayAudioUnlock} from './audio.js';
 import {createFootstepCadence,footstepSurface} from './footstep-foley.js';
 import { buildChunkGeometry } from './mesher.js';
 import { brFacadeShader } from './br-facade.js';
+import {westAnnexFragment} from './br-west-boulevard-finish.js';
 import { WEAPON_SPECS, buildWeaponMesh, WeaponSystem } from './weapons.js';
 import { MobSystem,prepareMobFaces } from './mobs.js';
 import { RedstoneEngine } from './redstone.js';
@@ -751,7 +752,7 @@ function applyGreedyAtlasShader(mat, withNightWin) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec4 vTileRect;\nvarying vec2 vGreedyUv;${withNightWin ? '\nuniform sampler2D uDetail; uniform sampler2D uLandAtlas; uniform sampler2D uFacade; varying vec4 vLand;\nuniform float uNightGlow;\nuniform float uSnowCover;\nuniform float uWetness;\nvarying float vNightWin;\nvarying vec3 vWorldNorm;\nvarying vec3 vWorldPos;\n'+brFacadeShader : ''}`)
       .replace('#include <map_fragment>', withNightWin
-        ? `float brLitPane=0.;\n#ifdef USE_MAP\n${meridianHouseFrostFragment}else if(vLand.w< -24.5){
+        ? `float brLitPane=0.;\n#ifdef USE_MAP\n${westAnnexFragment}else ${meridianHouseFrostFragment}else if(vLand.w< -24.5){
   vec2 finishUv=vec2(vWorldPos.x+vWorldPos.z,vWorldPos.y);
   float stoneGrain=texture2D(uDetail,finishUv*.15).r;
   vec3 stoneTint=vLand.w< -27.5?vec3(.63,.64,.57):vec3(.65,.48,.31);

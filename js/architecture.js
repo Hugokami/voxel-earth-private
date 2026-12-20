@@ -1,4 +1,5 @@
 import {B} from './world.js';
+import {WEST_SOFFIT,WEST_FASCIA,WEST_BEVEL} from './br-west-boulevard-finish.js';
 import {HOUSE_FROST_KIND,HOUSE_FROST_TAG} from './meridian-house-finish.js';
 import {BR_FACADE_SILL_LIMIT,brFacadeBelt,brFacadeTag,brFacadeTrimTag,openFacadeColumn} from './br-facade.js';
 
@@ -40,9 +41,9 @@ export function edgeColumns(cx,cz,lookup){
 
 // One contour per storey. Corners are shared across perpendicular walls,
 // soffits and floor slabs. Adjacent steps become diagonal contours.
-export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,facadeField=null,facadeDepth=false){
+export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,facadeField=null,facadeDepth=false,west=null){
   const corners=new Map();
-  let facadeSills=BR_FACADE_SILL_LIMIT;
+  let facadeSills=BR_FACADE_SILL_LIMIT,westReveals=26;
   function corner(x,y,z){
     const key=(x-x0)+17*(z-z0)+289*y;
     if(corners.has(key))return corners.get(key);
@@ -91,7 +92,8 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
           if(next[0]===end+1&&next[2]===b&&next2[0]===end+1&&next2[2]===b-ny&&
              corner(a,y,b)[2]===b&&corner(a,y,b-ny)[2]===b-ny)continue;
         }
-        quad(corner(a,y,b),p,r,corner(a,y,b-ny),ny>0?-17:-16,ny>0?.94:.64,a,b,end,b-ny);
+        const soffit=west?.soffit(Math.floor((a+end)*.5),y,Math.floor(b-ny*.5),ny);
+        quad(corner(a,y,b),p,r,corner(a,y,b-ny),soffit?WEST_SOFFIT:ny>0?-17:-16,soffit?.71:ny>0?.94:.64,a,b,end,b-ny);
         a=end;
       }
     }
@@ -159,17 +161,33 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
         const u=(u0+i)/(3*period);
         const lx=x-x0+nz*i+(nz-nx-1)/2,lz=z-z0-nx*i+(-nx-nz-1)/2;
         const dressed=facadeField&&!plain&&dressedAt(i,start);
-        quad(a,b,c,d,frosted?HOUSE_FROST_TAG:dressed?brFacadeTag(kind):tag,kind===5?.66:1,u,(y+start-1)/(height*3),u+1/(period*3),(y+j-1)/(height*3));
+        const authored=west?.fascia(x0+lx,y+start,z0+lz,nx,nz,get(lx,y+start,lz));
+        if(authored&&!far&&westReveals>0&&j-start===1){
+          // One low chamfer under each visible balcony bay; the new center
+          // band projects only .08m and never becomes a collision surface.
+          const sample=(p,q,f)=>p.map((v,i)=>v+(q[i]-v)*f);
+          const e=offset(sample(a,d,.28),.08,0),f=offset(sample(b,c,.28),.08,0);
+          const g=offset(sample(b,c,.62),.08,0),k=offset(sample(a,d,.62),.08,0);
+          // Retain the original face behind short runs and at their ends.
+          quad(a,b,c,d,WEST_FASCIA,.94,0,0,1,1);
+          quad(a,b,f,e,WEST_SOFFIT,.82,0,0,1,1);
+          quad(e,f,g,k,WEST_BEVEL,.90,0,0,1,1);
+          quad(k,g,c,d,WEST_FASCIA,.94,0,0,1,1);
+          westReveals--;
+        }else{
+          quad(a,b,c,d,authored?WEST_FASCIA:frosted?HOUSE_FROST_TAG:dressed?brFacadeTag(kind):tag,
+            authored?.94:kind===5?.66:1,u,(y+start-1)/(height*3),u+1/(period*3),(y+j-1)/(height*3));
+        }
         // A thin coping follows the roof contour, including single-bay ends.
         const above=get(lx,y+j,lz);
-        if(j===h&&!above&&kind!==6&&w>=2&&h>=2){
+        if(!authored&&j===h&&!above&&kind!==6&&w>=2&&h>=2){
           const edge=region==='oldvale'?.29:.18;
           const e=offset(d,edge,-.09),f=offset(c,edge,-.09);
           const g=offset(d,edge,.09),k=offset(c,edge,.09);
           quad(offset(d,0,-.18),offset(c,0,-.18),f,e,-18,.68,0,0,1,1);
           quad(e,f,k,g,-16,1,0,0,1,1);
           quad(g,k,offset(c,-.15,.01),offset(d,-.15,.01),-17,1,0,0,1,1);
-        }else if(belt&&!far){
+        }else if(!authored&&belt&&!far){
           const depth=kind===4?.45:kind===2?.19:.24;
           const left=dressed?brFacadeBelt(kind,u*3):depth;
           const right=dressed?brFacadeBelt(kind,u*3+1/period):depth;
@@ -179,7 +197,7 @@ export function architecture({pos,norm,uv,surface,ind},x0,z0,get,far,region,faca
           quad(e,f,k,g,-16,1,0,0,1,1);
           quad(g,k,c,d,-17,1,0,0,1,1);
         }
-        if(dressed&&facadeDepth&&!far)sill(i,start,j);
+        if(!authored&&dressed&&facadeDepth&&!far)sill(i,start,j);
         start=j;a=d;b=c;
       }
     }
