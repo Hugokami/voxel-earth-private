@@ -6,16 +6,6 @@ import {LIGHTWORKS_SITE as site,lightworksColumn,lightworksBlock} from './js/met
 import {B} from './js/world.js';
 import {createPassengerElevator} from './js/passenger-elevator.js';
 
-test(arg))??
-  process.env.VOXEL_LIGHTWORKS_LAYOUT;
-assert.ok(filename,'point VOXEL_LIGHTWORKS_LAYOUT at the authored site source');
-const draft=readFileSync(pathToFileURL(filename),'utf8');
-const oneOffIds=Object.fromEntries(Array.from(new Set(draft.match(/\bB\.[A-Z_0-9]+/g)),(name,i)=>[name.slice(2),i+1]));
-// The authored layout consumes symbolic block IDs only. Use a test-only
-// palette to keep this exact layout test independent of a missing checkout.
-const authored=draft.replace("import {B} from './world.js';","const B="+JSON.stringify(oneOffIds)+";");
-const {LIGHTWORKS_SITE:site,lightworksColumn,lightworksBlock}=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(authored));
-
 test('freight definition exactly fits the three surveyed stops, door and real authored shaft',()=>{
   const {shaft,stops}=lightworksFreightDefinition(site);
   assert.deepEqual([shaft.minX,shaft.maxX,shaft.minZ,shaft.maxZ,shaft.x,shaft.z,shaft.thresholdZ],[124,127,44,47,125.5,45.5,43]);
