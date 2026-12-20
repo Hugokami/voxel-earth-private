@@ -352,7 +352,7 @@ export function buildChunkGeometry(cx, cz, local, chunkHeight, getNeighbor, lodF
             const cNX = isSol(lx - 1, y, lz) || getLoc(lx - 1, y, lz) === B.IRON_BARS;
             const cPZ = isSol(lx, y, lz + 1) || getLoc(lx, y, lz + 1) === B.IRON_BARS;
             const cNZ = isSol(lx, y, lz - 1) || getLoc(lx, y, lz - 1) === B.IRON_BARS;
-            if(lodFar&&region==='oldvale'){
+            if((lodFar&&region==='oldvale')||flatInteriorFace?.compactRail?.(lx,y,lz)){
               // Retain the fence silhouette without extruding each tiny fastening.
               pushSubBox(wx,y,wz,.44,0,.44,.56,1,.56,barTile);
               if(cPX||cNX)pushSubBox(wx,y,wz,cNX?0:.5,.65,.45,cPX?1:.5,.77,.55,barTile);

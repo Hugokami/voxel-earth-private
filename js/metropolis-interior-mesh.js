@@ -1,5 +1,6 @@
 import {CHUNK} from './world.js';
 import {metropolisInteriorSiteAt} from './metropolis-building-interiors.js';
+import {lightworksFaceStyle} from './metropolis-lightworks.js';
 
 const STRIDE=CHUNK+2;
 
@@ -12,8 +13,8 @@ export function metroInteriorMeshChunk(cx,cz){
 // only allocated for pilot chunks. Face normals point from solid into air:
 // a face is simplified only when that air cell is within an authored room.
 // Exterior profiles, skyline and collision voxels are not changed.
-export function metroInteriorFaceStyle(cx,cz){
-  if(!metroInteriorMeshChunk(cx,cz))return null;
+export function metroInteriorFaceStyle(cx,cz,lodCoarse=false,lightworks=false){
+  if(!metroInteriorMeshChunk(cx,cz))return lightworks?lightworksFaceStyle(cx,cz,lodCoarse):null;
   const x0=cx*CHUNK,z0=cz*CHUNK;
   const roofs=new Uint8Array(STRIDE*STRIDE),bridge=new Uint8Array(STRIDE*STRIDE);
   let found=false;

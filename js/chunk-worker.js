@@ -60,7 +60,10 @@ self.onmessage = (e) => {
     // Only an explicit resident from the current Quick scene shares the pilot.
     const metros=msg.creativeOpen===true&&!rural&&!landscape&&!customMapBorder&&
       (!msg.imported||msg.creativeOpenResident===true);
-    const metroTerrain=msg.creativeTowerLift===true?terrainWithTowerLift:getMetropolisInteriorTerrain;
+    const lightworks=msg.creativeLightworks===true;
+    const metroTerrain=lightworks
+      ?(x,z)=>getMetropolisInteriorTerrain(x,z,msg.creativeTowerLift===true,true,msg.creativeLightworksFreight===true)
+      :msg.creativeTowerLift===true?terrainWithTowerLift:getMetropolisInteriorTerrain;
     const terrain=rural?ruralTerrain:landscape?.terrain??(metros?metroTerrain:getTerrainInfo);
     const block=rural?ruralBlock:landscape?.block??(metros?getMetropolisInteriorBlock:computeBlockWithInfo);
     // Select once per column: the great majority of Metro voxels never call
@@ -141,7 +144,7 @@ self.onmessage = (e) => {
         for (let lx = 0; lx < CHUNK; lx++) {
           const wx = x0 + lx, wz = z0 + lz;
           const colInfo = columnAt(wx, wz);
-          const columnBlock=metros&&!colInfo.metropolisInterior?getMetropolisCreativeBlock:block;
+          const columnBlock=metros&&!colInfo.metropolisInterior&&!colInfo.metropolisLightworks?getMetropolisCreativeBlock:block;
           const colMaxY = colInfo.inCity ? CITY_HEIGHT : GENERATED_HEIGHT;
           const baseOff = lx + lz * CHUNK;
           for (let y = 0; y < colMaxY; y++) {
@@ -165,12 +168,12 @@ self.onmessage = (e) => {
       }
       if(customMapBorder||imp&&!metros)return B.AIR;
       const info=columnAt(x,z),height=info.inCity?CITY_HEIGHT:GENERATED_HEIGHT;
-      const col=new Uint8Array(height),columnBlock=metros&&!info.metropolisInterior?getMetropolisCreativeBlock:block;
+      const col=new Uint8Array(height),columnBlock=metros&&!info.metropolisInterior&&!info.metropolisLightworks?getMetropolisCreativeBlock:block;
       for(let k=0;k<height;k++)col[k]=columnBlock(x,k,z,info,columnAt);
       edges[index]=col;
       return col[y]??B.AIR;
     }
-    const metroFaces=metros?metroInteriorFaceStyle(cx,cz):null;
+    const metroFaces=metros?metroInteriorFaceStyle(cx,cz,lodCoarse,lightworks):null;
     const geo = buildChunkGeometry(cx, cz, local, chunkHeight, edge, lodFar, Boolean(lodCoarse), facings,msg.region,msg.border,msg.brFacade,metroFaces,Boolean(msg.brFacade));
     if(metroFaces&&msg.compactMetroSurface===true)compactMetroSurface(geo);
     const transfers = [

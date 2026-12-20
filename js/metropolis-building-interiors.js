@@ -3,6 +3,7 @@
 import {B} from './world.js';
 import {lotPlan} from './footprints.js';
 import {getMetropolisCreativeTerrain,getMetropolisCreativeBlock} from './metropolis-creative-apron.js';
+import {lightworksColumn,lightworksBlock} from './metropolis-lightworks.js';
 
 const TWIN_FEET=Object.freeze([21,26,32,38,44,50,56,62,68,74,80,86,92,98,103,109,115,121,127,133,139,145,151,157,163,169,175]);
 const SMALL_FEET=Object.freeze([21,26,31,36]);
@@ -49,8 +50,12 @@ export function metropolisInteriorSiteAt(x,z){
   return x>=43&&x<61&&z>=17&&z<35?WORKSHOP:null;
 }
 
-export function getMetropolisInteriorTerrain(x,z,liftShaft=false){
+export function getMetropolisInteriorTerrain(x,z,liftShaft=false,lightworks=false,lightworksFreight=false){
   const info=getMetropolisCreativeTerrain(x,z);
+  if(lightworks===true){
+    const tag=lightworksColumn(x,z,lightworksFreight===true);
+    if(tag)info.metropolisLightworks=tag;
+  }
   const s=metropolisInteriorSiteAt(x,z);
   if(s){
     const tx=x-s.x,tz=z-s.z;
@@ -149,6 +154,10 @@ function pilotVoxel(q,y){
 }
 
 export function getMetropolisInteriorBlock(x,y,z,info=getMetropolisInteriorTerrain(x,z),columnAt=getMetropolisInteriorTerrain){
+  if(info.metropolisLightworks){
+    const voxel=lightworksBlock(x,y,z,info.metropolisLightworks);
+    if(voxel!==null)return voxel;
+  }
   const q=info.metropolisInterior;
   const voxel=q?pilotVoxel(q,y):null;
   return voxel===null?getMetropolisCreativeBlock(x,y,z,info,columnAt):voxel;
