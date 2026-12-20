@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {buildCyberRobot,buildCyberViewHand} from './js/cyber-robot.js';
 import {dropCameraSeconds,dropCameraMix} from './js/drop-route.js';
 
@@ -29,7 +30,7 @@ function budget(parts){
   const materials=new Set();
   for(const part of parts)part.traverse(m=>{
     if(!m.isMesh)return;
-    calls++;triangles+=m.geometry.index.count/3;
+    calls++;triangles+=Math.min(m.geometry.index.count,m.geometry.drawRange.count)/3;
     materials.add(m.material);
     const a=m.geometry.attributes.position.array;
     assert.ok(a.every(Number.isFinite));
@@ -45,14 +46,17 @@ test('cyber chassis mounts 15 bounded visual pieces on the existing operator rig
   assert.equal(parts.length,15);
   assert.ok(parts.every(o=>o.parent.isBone&&!o.visible));
   const stats=budget(parts);
-  assert.ok(stats.calls<=64&&stats.triangles<=12500,JSON.stringify(stats));
-  assert.equal(stats.materials,6);
+  assert.ok(stats.calls<=17&&stats.triangles<=5650,JSON.stringify(stats));
+  assert.equal(stats.materials,2);
   const bounds=new T.Box3().makeEmpty();
   robot.setVisible(true);
-  for(const p of parts)bounds.union(new T.Box3().setFromObject(p));
+  for(const p of parts)bounds.union(new T.Box3().setFromObject(p,true));
   const size=bounds.getSize(new T.Vector3());
   assert.ok(size.y>=1.55&&size.y<2.05,JSON.stringify(size));
   assert.ok(size.x<1.2&&size.z<.9,JSON.stringify(size));
+  const stock={min:[-.5202,-.0313,-.1637],max:[.1368,1.7638,.3287]};
+  for(const side of ['min','max'])bounds[side].toArray().forEach((n,i)=>
+    assert.ok(Math.abs(n-stock[side][i])<.012,'unchanged stock silhouette envelope'));
   const arm=parts.find(o=>o.name.endsWith('LeftForeArm'));
   const previous=arm.getWorldQuaternion(new T.Quaternion());
   arm.parent.rotateZ(.25);
@@ -65,7 +69,8 @@ test('view sleeves are low-cost and the robot refuses incompatible rigs',()=>{
   const body=new T.Group(),actor=new T.Group();body.add(actor);
   assert.equal(buildCyberRobot(body,actor),null);
   const sleeve=buildCyberViewHand(),stats=budget([sleeve]);
-  assert.ok(stats.calls<=6&&stats.triangles<=1200,JSON.stringify(stats));
+  assert.equal(stats.calls,1);
+  assert.ok(stats.triangles<=555,JSON.stringify(stats));
   assert.ok(sleeve.children.every(m=>!m.castShadow&&!m.receiveShadow));
 });
 
@@ -87,4 +92,84 @@ test('the plane-to-dive camera blends without changing quick drop or the ground 
     last=blend;
   }
   assert.equal(last,1);
+});
+
+test('the real operator rig still moves the cosmetic helmet and limbs through stock animation clips',async()=>{
+  // Stub invisible legacy textures only. Read the actual GLB skeleton,
+  // animation channels, interpolation and playback with vendored r160.
+  const saved={self:globalThis.self,Image:globalThis.Image,bitmap:globalThis.createImageBitmap};
+  globalThis.self=globalThis;
+  globalThis.Image=class{
+    constructor(){this.width=1;this.height=1;}
+    set src(value){queueMicrotask(()=>this.onload?.());}
+  };
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  let decoded;
+  try{
+    const bytes=readFileSync(new URL('./assets/models/operator.glb',import.meta.url));
+    decoded=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+  }finally{
+    for(const [key,value] of [['self',saved.self],['Image',saved.Image],['createImageBitmap',saved.bitmap]]){
+      if(value===undefined)delete globalThis[key];else globalThis[key]=value;
+    }
+  }
+  const actor=decoded.scene,body=new T.Group();
+  actor.rotation.y=Math.PI;actor.scale.setScalar(.98);actor.position.y=-.07;body.add(actor);
+  const mixer=new T.AnimationMixer(actor);
+  function play(name,fraction){
+    const clip=decoded.animations.find(a=>a.name===name);
+    assert.ok(clip?.tracks.length>=32,name);
+    mixer.stopAllAction();mixer.clipAction(clip).reset().play();mixer.setTime(clip.duration*fraction);
+    body.updateMatrixWorld(true);
+  }
+  play('idle',0);
+  const robot=buildCyberRobot(body,actor);
+  assert.ok(robot);
+  robot.setVisible(true);
+  const joints=robot.plates.map(m=>m.parent);
+  const local=robot.plates.map(m=>[...m.position.toArray(),...m.quaternion.toArray()]);
+  const sample=()=>robot.plates.map(m=>m.getWorldQuaternion(new T.Quaternion()));
+  play('idle',.25);const standing=sample();
+  for(const name of ['run','crouch_walk','jump_loop','reload']){
+    play(name,.4);
+    assert.ok(sample().some((q,i)=>q.angleTo(standing[i])>.12),name+' changes an actual armor pose');
+    for(const [i,p] of robot.plates.entries()){
+      assert.equal(p.parent,joints[i]);
+      assert.deepEqual([...p.position.toArray(),...p.quaternion.toArray()],local[i]);
+      assert.ok(p.getWorldPosition(new T.Vector3()).toArray().every(Number.isFinite));
+    }
+  }
+  robot.setVisible(false);
+  assert.ok(robot.plates.every(m=>!m.visible),'mode switch can hide the whole cosmetic chassis');
+});
+
+test('the chest status band stays in front of the ceramic shell across its visible profile',()=>{
+  const {body,actor}=restRig();
+  const chest=buildCyberRobot(body,actor).plates.find(m=>m.name.endsWith('Spine2'));
+  const close=new T.Group();
+  close.add(...chest.children.map(m=>m.clone()));
+  close.updateMatrixWorld();
+  for(const x of [-.055,-.035,0,.035,.055]){
+    const probe=new T.Raycaster(new T.Vector3(x,.060+.008*.48*Math.abs(x/.0635),-1),new T.Vector3(0,0,1));
+    const first=probe.intersectObject(close,true)[0];
+    assert.equal(first?.object.name,'Cyber status accents',x+' should see the complete luminous band');
+  }
+});
+
+test('graphics tiers use the same batched geometry and remove only fine index ranges in Performance',()=>{
+  const {body,actor}=restRig(),robot=buildCyberRobot(body,actor),sleeve=buildCyberViewHand();
+  const full=budget(robot.plates),view=budget([sleeve]);
+  const meshes=robot.plates.flatMap(m=>m.children),references=meshes.map(m=>m.geometry);
+  robot.setDetail(false);sleeve.setDetail(false);
+  assert.equal(budget(robot.plates).calls,full.calls);
+  const low=budget(robot.plates).triangles,lowerSleeve=budget([sleeve]).triangles;
+  assert.ok(low<5300&&low<full.triangles,JSON.stringify({low,high:full.triangles}));
+  assert.equal(lowerSleeve,view.triangles);
+  assert.ok(lowerSleeve<=555);
+  robot.setDetail(true);sleeve.setDetail(true);
+  assert.deepEqual(budget(robot.plates),full);
+  assert.deepEqual(budget([sleeve]),view);
+  assert.ok(meshes.every((m,i)=>m.geometry===references[i]),'no geometry rebuild or new batches on graphics change');
+  const source=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
+  assert.match(source,/const suitDetail=graphics.level!==0;\s+steve.setCyberDetail\(suitDetail\);/);
 });

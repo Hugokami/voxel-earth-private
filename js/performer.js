@@ -36,7 +36,7 @@ export function performer(id,player=false){
   const rig={root,body,torso,elbowR,weaponSlot,matArmor};
   const limbs=[],axis=new T.Vector3(),target=new T.Vector3(),turn=new T.Quaternion(),parentQ=new T.Quaternion();
   const pieces=[],legacy=[],clips=new Map(),wrist=new T.Vector3();
-  let mixer,current,actor,hand,left,right,previous=0,low=false,robot,cyber=false;
+  let mixer,current,actor,hand,left,right,previous=0,low=false,robot,cyber=false,cyberDetail=true;
   const bulky=o=>['Mil_Suit_R5_Puches','Mil_Suit_Pads__R5'].includes(o.material.name);
   function setCyber(on){
     if(on&&!robot)return false;
@@ -48,6 +48,7 @@ export function performer(id,player=false){
   }
   if(player){
     rig.setCyber=setCyber;
+    rig.setCyberDetail=on=>{cyberDetail=on;robot?.setDetail(on);};
     rig.cyberReady=()=>Boolean(robot);
     rig.cyberActive=()=>cyber;
   }
@@ -82,7 +83,7 @@ export function performer(id,player=false){
     mixer=new T.AnimationMixer(actor);
     for(const clip of g.animations)clips.set(clip.name,clip);
     pose(0,0,false,0,0,rig.chute?.visible);
-    if(player)robot=buildCyberRobot(body,actor);
+    if(player){robot=buildCyberRobot(body,actor);robot?.setDetail(cyberDetail);}
     return true;
   });
   function pose(phase,pace,armed,kick=0,action=0,air=false,fall=0,far=false,stance=''){

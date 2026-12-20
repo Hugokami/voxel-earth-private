@@ -2068,7 +2068,7 @@ const sleeves=new THREE.Group();
 const wrist=new THREE.Group(),supportHand=new THREE.Group(),sleeveSkins=[];
 for(const hand of [wrist,supportHand]){
   const standard=buildCreativeViewGlove(hand===supportHand);
-  const explorer=buildCyberViewHand();explorer.visible=false;
+  const explorer=buildCyberViewHand(hand===supportHand);explorer.visible=false;
   hand.add(standard,explorer);sleeves.add(hand);
   sleeveSkins.push({standard,explorer});
 }
@@ -5525,6 +5525,9 @@ document.getElementById('btn-render-dist')?.addEventListener('click', () => {
   showPrompt(`RENDER DISTANCE: ${RENDER_PRESETS[renderPreset].label}`, 1.6);
 });
 function syncGraphics(){
+  const suitDetail=graphics.level!==0;
+  steve.setCyberDetail(suitDetail);
+  for(const {explorer} of sleeveSkins)explorer.setDetail(suitDetail);
   const shadow=graphics.shadows;
   renderer.shadowMap.enabled=shadow!=='Off';
   const size=Math.min(renderer.capabilities.maxTextureSize,shadow==='Very fine'?4096:shadow==='Fine'?2048:shRes);

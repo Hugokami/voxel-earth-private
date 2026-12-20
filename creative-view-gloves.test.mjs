@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from 'three';
 import {buildCreativeViewGlove} from './js/creative-view-gloves.js';
+import {buildCyberViewHand} from './js/cyber-robot.js';
 import {BR_WEAPONS,buildDetailedWeaponMesh} from './js/gunplay-models.js';
 
 test('two distinct fitted Creative gloves share one colored material and a small indexed budget',()=>{
@@ -36,11 +37,11 @@ test('two distinct fitted Creative gloves share one colored material and a small
   assert.notDeepEqual(right.geometry.attributes.position.array,left.geometry.attributes.position.array);
 });
 
-function cameraPose(aspect,mode){
+function cameraPose(aspect,mode,buildGlove=buildCreativeViewGlove){
   const ads=mode==='ads',reach=mode==='gesture'?1:0,aiming=ads||mode==='steady';
   const sway=mode==='moving'?.035:0,recoil=mode==='moving'?.09:0;
   const c=new T.PerspectiveCamera(ads?46:aspect<1?76:68,aspect,.12,2600);
-  const item=new T.Group(),right=buildCreativeViewGlove(),left=buildCreativeViewGlove(true);
+  const item=new T.Group(),right=buildGlove(),left=buildGlove(true);
   const offset=ads?.36:aiming?.11:0;
   item.position.set(.36-offset+sway*.5,-.28+(ads?.19:offset*.35)-sway*.36,-.64+recoil*.65);
   right.position.copy(item.position);
@@ -68,6 +69,25 @@ test('new glove surfaces stay below the aiming ray and never cross the camera pl
   }
 });
 
+test('BR gloves stay matte and outside the aiming ray on both hands through actual sleeve poses',()=>{
+  const right=buildCyberViewHand(),left=buildCyberViewHand(true);
+  assert.equal(right.children.length,1);
+  assert.equal(left.children.length,1);
+  assert.equal(right.children[0].material,left.children[0].material);
+  assert.ok(right.children[0].material.isMeshStandardMaterial);
+  assert.notDeepEqual(right.children[0].geometry.attributes.position.array,left.children[0].geometry.attributes.position.array);
+  const ray=new T.Raycaster(),cursor=new T.Vector2();
+  for(const aspect of [1280/720,812/375,390/844])for(const mode of ['idle','steady','moving','ads','gesture']){
+    const {c,right,left}=cameraPose(aspect,mode,buildCyberViewHand);
+    for(const glove of [right,left]){
+      const view=new T.Box3().setFromObject(glove);
+      assert.ok(view.max.z<-c.near,mode+' BR glove crosses near plane');
+    }
+    ray.setFromCamera(cursor,c);
+    assert.deepEqual(ray.intersectObjects([right,left],true),[],mode+' BR glove crosses center aim');
+  }
+});
+
 test('the supported Creative preview set keeps its front profile free of new glove obstruction',()=>{
   const cameraRay=new T.Raycaster();
   const tip=new T.Vector3(),center=new T.Vector3();
@@ -91,7 +111,7 @@ test('the supported Creative preview set keeps its front profile free of new glo
 
 test('runtime still mounts the glove and Cyber skin in the original separate cosmetic wrist slots',()=>{
   const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
-  assert.match(main,/buildCreativeViewGlove\(hand===supportHand\);[\s\S]{0,180}buildCyberViewHand\(\);explorer.visible=false;[\s\S]{0,110}hand.add\(standard,explorer\)/);
+  assert.match(main,/buildCreativeViewGlove\(hand===supportHand\);[\s\S]{0,180}buildCyberViewHand\(hand===supportHand\);explorer.visible=false;[\s\S]{0,110}hand.add\(standard,explorer\)/);
   assert.match(main,/standard.visible=!on;explorer.visible=on/);
   assert.match(main,/sleeves.visible=Boolean\(activeCtrl&&handWeaponSlot.visible\)/);
   assert.match(main,/wrist.position.copy\(handWeaponSlot.position\)/);
