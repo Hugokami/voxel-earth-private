@@ -1831,6 +1831,13 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   <main class="flight-deck">
     <header class="deck-head">
       <h1 class="ve-logo"><svg viewBox="0 0 44 46" aria-hidden="true"><path fill="#ffcf4e" d="m22 0 21 11-21 11L1 11Z"/><path fill="white" d="m1 15 8 4v12l9 5V24l3 2v20L1 35Z"/><path fill="#ffac21" d="m24 25 19-10v6L30 28v3l10-5v5l-10 5v2l13-7v5L24 46Z"/></svg>VOXEL<span>EARTH</span></h1>
+      <section id="launcher-account" aria-label="Optional account" hidden>
+        <button type="button" id="launcher-google-sign-in" aria-describedby="launcher-account-hint">Sign in with Google</button>
+        <span id="launcher-account-state" hidden>Signed in</span>
+        <button type="button" id="launcher-google-sign-out" hidden>Sign out</button>
+        <span class="launcher-account-sr" id="launcher-account-hint">Optional. You can play as a guest. Sign-in does not sync saves or credits.</span>
+        <span id="launcher-account-feedback" role="status" hidden></span>
+      </section>
       <button type="button" aria-label="Wallet and career" aria-haspopup="dialog" id="ch-workshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v4q0 6-6 7-6-1-6-7zM6 6H2q0 6 6 6m10-6h4q0 6-6 6m-4 3v5m-5 0h10"/></svg>Wallet <b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 19 10 10 19 1 10Z" fill="currentColor" stroke="none"/></svg><span id="credits">0</span></b></button>
     </header>
     <section id="spotlight" aria-labelledby="play-title">
@@ -1924,5 +1931,6 @@ body.mode-br.br-has-jetpack:not(.in-vehicle):not(.br-in-plane) #t-jetpack { disp
   <p id="backup-detail" role="status"></p>
   <button class="btn" id="backup-apply" disabled>Restore and reload</button>
 </dialog>
+<script type="module" src="./js/launcher-account.js"></script>
 </body>
 </html>
