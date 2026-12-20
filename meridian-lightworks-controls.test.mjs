@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {createMeridianLightworksControls,lightworksFreightDefinition} from './js/meridian-lightworks-controls.js';
 import {LIGHTWORKS_SITE as site,lightworksColumn,lightworksBlock} from './js/metropolis-lightworks.js';
 import {B} from './js/world.js';
@@ -134,4 +135,44 @@ test('native Quick Creative advertises its surveyed supported public courtyard m
   assert.match(main,/id: 'open_world'[\s\S]*?\{ name:LIGHTWORKS_SITE\.name,x:LIGHTWORKS_SITE\.x,z:LIGHTWORKS_SITE\.z/);
   assert.match(main,/k==='KeyE'&&!e\.repeat&&creativeLightworksFreight&&creativeLightworks\?\.action\(\)/);
   assert.match(main,/getElementById\('t-act'\)\.addEventListener\('click',[\s\S]*?if\(creativeLightworksFreight&&creativeLightworks\?\.action\(\)\)return;/);
+});
+
+test('a carried passenger cannot reset, warp, switch vehicle or toggle free flight through secondary inputs',async()=>{
+  const main=readFileSync(new URL('./js/main.js',import.meta.url),'utf8');
+  const chunk=(left,right)=>main.slice(main.indexOf(left),main.indexOf(right,main.indexOf(left)+left.length));
+  const seat={active:true},messages=[],at={mode:'foot',gameMode:'creative',px:125.5,py:25,pz:45.5};
+  const bounds={};let transfer;let reads=0;
+  const api=runInNewContext([
+    chunk('function allowLightworksTravel(){','let activeCustomMap'),
+    chunk('function enterMode(newMode,','let promptTimer'),
+    chunk('function resetCurrent() {',"document.getElementById('btn-cam')"),
+    chunk('async function teleportLandmark(tag)','const harborCells'),
+    chunk('function warpToMetroStation(','function useMetroTrainAction'),
+    chunk('async function warpPoint(','const travel ='),
+    '({allowLightworksTravel,enterMode,resetCurrent,teleportLandmark,warpToMetroStation,warpPoint})'
+  ].join('\n'),{
+    lightworksRiding:()=>seat.active,showPrompt:text=>messages.push(text),state:at,
+    ruralWorld:false,standardEarth:true,metroRailEnabled:()=>{reads++;return true;},
+    activePlayBounds:()=>bounds,LEGACY_PLAY_BOUNDS:bounds,PACK_DEFS:{one:{x0:0,z0:0,x1:20,z1:20}},
+    ensureCityPack:()=>new Promise(resolve=>{transfer=resolve;}),
+  });
+  assert.equal(api.allowLightworksTravel(),false);
+  assert.equal(api.enterMode('car'),false);
+  assert.equal(api.resetCurrent(),false);
+  assert.equal(api.warpToMetroStation(),false);
+  assert.equal(reads,0,'do not inspect platform or reload/reset from inside lift');
+  await assert.rejects(api.warpPoint({x:4,z:4},()=>true),/Exit the Lightworks lift/);
+  await api.teleportLandmark('home');
+  seat.active=false;assert.equal(api.allowLightworksTravel(),true,'normal outside travel remains available');
+  const pending=api.warpPoint({x:4,z:4},()=>true);
+  assert.equal(typeof transfer,'function','outside travel reaches its ordinary asynchronous pack load');
+  seat.active=true;transfer(true);
+  await assert.rejects(pending,/Exit the Lightworks lift/);
+  assert.deepEqual(at,{mode:'foot',gameMode:'creative',px:125.5,py:25,pz:45.5});
+  assert.ok(messages.length>=4);
+  const sandbox=readFileSync(new URL('./js/creative-sandbox.js',import.meta.url),'utf8');
+  assert.match(sandbox,/flightButton\.onclick=.*&&canUseFlight\(\).*state\.flyMode/);
+  assert.match(sandbox,/makeBtn\(.*FREE FLIGHT[\s\S]*?if\(!canUseFlight\(\)\)return;/);
+  assert.match(main,/if \(k === 'Space' && state\.gameMode==='creative'[^\r\n]+!lightworksRiding\(\)/);
+  assert.match(main,/getElementById\('t-up'\)\?\.addEventListener\('pointerdown'[\s\S]*?if \(state\.mode !== 'foot' \|\| state\.gameMode !== 'creative'\|\|lightworksRiding\(\)\) return;/);
 });

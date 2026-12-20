@@ -20,7 +20,7 @@ export function createCreativeSandboxController({
   interior,groundY, raycastDir, explodeAt, spawnParticle, enterMode,
   showPrompt, getAimRay, tracerOrigin, visualTracerOrigin=tracerOrigin, tankViewDirection, sandboxParking, releaseControls, openGarage,
   setTimeOfDay, setWeatherMode, onWarpPoint, openWorldPois = [],
-  metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true,canUseJetpack=()=>true, botGround=null
+  metroRailEnabled=()=>false,warpToMetroStation=()=>false,canSpawnVehicles=()=>true,canUseJetpack=()=>true,canUseFlight=()=>true, botGround=null
 }) {
   let active = false;
   let activeMap = null;
@@ -380,7 +380,7 @@ export function createCreativeSandboxController({
     }
     updateJetpackHud();
   }
-  flightButton.onclick=()=>{if(active&&state.mode==='foot'){state.flyMode=!state.flyMode;updateInstruments();}};
+  flightButton.onclick=()=>{if(active&&state.mode==='foot'&&canUseFlight()){state.flyMode=!state.flyMode;updateInstruments();}};
   document.getElementById('sb-loadout').onclick=()=>{
     dockEl.querySelector('[data-sbtab="armory"]').click();setDockOpen(true);
   };
@@ -479,6 +479,7 @@ export function createCreativeSandboxController({
       const gridM = document.createElement('div'); gridM.className = 'sb-grid';
       gridM.append(
         makeBtn(`FREE FLIGHT: ${state.flyMode ? 'ON' : 'OFF'} (G)`, state.flyMode, () => {
+          if(!canUseFlight())return;
           state.flyMode = !state.flyMode;
           syncHud();
           renderDock();

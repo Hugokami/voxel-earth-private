@@ -127,6 +127,11 @@ let creativeTowerLift=null,creativeTowerLiftTerrain=false;
 let creativeLightworks=null,creativeLightworksTerrain=false,creativeLightworksFreight=false;
 const towerShaft=METROPOLIS_TWIN_LIFT.shaft;
 const lightworksRiding=()=>creativeLightworksFreight&&creativeLightworks?.riding;
+function allowLightworksTravel(){
+  if(!lightworksRiding())return true;
+  showPrompt('Exit the Lightworks lift at a floor first.',2);
+  return false;
+}
 let activeCustomMap = null;
 import {fleetSites} from './fleet-sites.js';
 import {parking,roadSampler} from './parking.js';
@@ -2810,6 +2815,7 @@ function updateModeUI() {
 
 let brCarSafe=null;
 function enterMode(newMode, vehObj = null, exitPose=null) {
+  if(newMode!=='foot'&&!allowLightworksTravel())return false;
   if((ruralWorld&&newMode!=='foot')||(carArena?.active&&newMode!=='car'))return;
   if(newMode==='car'&&!brMatch?.active&&!currentPersonalCarAllowed())return false;
   riding=null;footAim.reset();brPressBuffer.clear();brCarSafe=null;if(newMode!=='car')driftRun.stop();
@@ -4130,6 +4136,7 @@ function setDrift(enabled) {
   button.setAttribute('aria-pressed',String(enabled));
 }
 function startDrift(course=0) {
+  if(!allowLightworksTravel())return false;
   if(creativeTrialOffer){showPrompt('Timed drift uses your own car, not a Creative test drive.',2);return false;}
   document.body.classList.remove('menu-open');
   toggleInventory(false);
@@ -4772,6 +4779,7 @@ function runSlashCommand(raw) {
     const mode=skies.find(s=>s.toLowerCase()===arg);
     if(mode)climate.mode=mode;else toggleRain();
   } else if (cmd === 'fly') {
+    if(!allowLightworksTravel())return;
     if (state.gameMode === 'survival') { showPrompt('FLIGHT DISABLED IN SURVIVAL MODE', 1.6); return; }
     state.flyMode = !state.flyMode; document.getElementById('btn-fly').classList.toggle('active', state.flyMode);
   } else if ((cmd === 'gamemode' || cmd === 'gm') && arg) {
@@ -4947,7 +4955,7 @@ window.addEventListener('keydown', (e) => {
   if(k==='KeyR'&&tankRecoveryControls.key(e))return;
   if (k === 'Backspace' || k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
   keys[k] = true;
-  if (k === 'Space' && state.gameMode==='creative' && state.mode === 'foot' && !brMatch?.active && !racingCtrl?.active) {
+  if (k === 'Space' && state.gameMode==='creative' && state.mode === 'foot' && !brMatch?.active && !racingCtrl?.active&&!lightworksRiding()) {
     const now = performance.now();
     if (now - state.lastSpaceTime < 280) {
       state.flyMode = !state.flyMode;
@@ -5170,7 +5178,7 @@ document.getElementById('t-up')?.addEventListener('pointerdown', (e) => {
     else if (brMatch.phase === 'skydive') { e.stopPropagation(); brMatch.deployChuteNow(); }
     return;
   }
-  if (state.mode !== 'foot' || state.gameMode !== 'creative') return;
+  if (state.mode !== 'foot' || state.gameMode !== 'creative'||lightworksRiding()) return;
   const now = performance.now();
   if (now - lastJumpTapMs < 320) {
     lastJumpTapMs = 0;
@@ -5252,6 +5260,7 @@ function toggleMute() {
   document.getElementById('btn-mute').innerHTML = `${muted ? 'MUTED' : 'AUDIO'} <span class="key">M</span>`;
 }
 function resetCurrent() {
+  if(!allowLightworksTravel())return false;
   if(state.mode==='tank')return recoverActiveTank();
   if(canRecoverCreativeCar())return recoverCreativeCar();
   if(ruralWorld){
@@ -5314,6 +5323,7 @@ function weatherStep(dt,focus){
   return weather;
 }
 function setHomeSpawn() {
+  if(!allowLightworksTravel())return;
   if(ruralWorld){showPrompt('Use a Cedar Bed to set home or a Sleeping Bag for one respawn',2.5);return;}
   const f = state.mode === 'foot' ? new THREE.Vector3(state.px, state.py, state.pz) : currentVehicle().pos;
   state.homeX = f.x; state.homeY = f.y + 0.2; state.homeZ = f.z;
@@ -5330,10 +5340,13 @@ const travelSpots = {
     hotels:[1505.5,21.02,124],bridge:[1405,21.02,144],court:[549.5,21.05,57.5],pagoda:[-474.5,21.05,57.5],reef: [155.5,19.02,39.5], harbor: [86, 18.5, 19.5]
   };
 
-async function teleportLandmark(tag) { riding=null;
+async function teleportLandmark(tag) {
+  if(!allowLightworksTravel())return;
+  riding=null;
   if(ruralWorld&&tag==='home'){resetCurrent();return;}
   if(!standardEarth&&tag!=='home'){showPrompt('City travel is available in Creative',2);return;}
   if (PACK_DEFS[tag]) { showPrompt(`LOADING ${tag.toUpperCase()}...`, 2.0); if (!await ensureCityPack(tag)) { showPrompt("CITY DOWNLOAD FAILED · SELECT CITY TO RETRY", 3); return; } }
+  if(!allowLightworksTravel())return;
   const s = tag === 'home' ? [state.homeX, state.homeY, state.homeZ] : travelSpots[tag]; if (!s) return;
   if (state.mode !== 'foot') enterMode('foot');
   if (['archive','meridian','orbit','helix','aurora'].includes(tag)) {state.yaw=0;state.pitch=tag==='archive'?-.14:.20;}
@@ -5490,6 +5503,7 @@ document.getElementById('btn-mute').addEventListener('click', toggleMute);
 document.getElementById('btn-summon').addEventListener('click', summonVehicleNearPlayer);
 document.getElementById('btn-tnt').addEventListener('click', detonateAllTNT);
 document.getElementById('btn-fly').addEventListener('click', () => {
+  if(!allowLightworksTravel())return;
   if (state.gameMode === 'survival') { showPrompt('FLIGHT DISABLED IN SURVIVAL MODE', 1.4); return; }
   state.flyMode = !state.flyMode; document.getElementById('btn-fly').classList.toggle('active', state.flyMode);
 });
@@ -6533,6 +6547,7 @@ function placeMetroPassenger(pose){
   updateModeUI();updateScopeBtnUI();
 }
 function warpToMetroStation(axis='x'){
+  if(!allowLightworksTravel())return false;
   if(!metroRailEnabled()||!state.started||state.loading||blocked())return false;
   if(riding?.train){showPrompt('Stay aboard until the next station.',2);return false;}
   const station=nearestMetroStation(metroStopList.filter(s=>s.axis===axis),metroPlayerPose());
@@ -6987,6 +7002,7 @@ const RADAR_POIS = landscape?[]:ruralWorld?[{...starterVillage,c:'#86e9ad',l:sta
   { x: 100, z: 20, c: '#60a5fa', l: 'HB' }
 ];
 async function warpPoint(point,active){
+  if(lightworksRiding())throw Error('Exit the Lightworks lift at a floor first.');
   if(ruralWorld||state.gameMode!=='creative')throw Error('Travel is available in Creative.');
   const x=Math.floor(point.x),z=Math.floor(point.z);
   const bounds=activePlayBounds();
@@ -6997,6 +7013,7 @@ async function warpPoint(point,active){
     if(x>=d.x0&&x<d.x1&&z>=d.z0&&z<d.z1&&!await ensureCityPack(id))throw Error('City unavailable. Tap Travel here to retry.');
   }
   if(!active())return;
+  if(lightworksRiding())throw Error('Exit the Lightworks lift at a floor first.');
   const y=getTopGroundY(x,z);
   if(y<=WATER_Y||y>=H-1||!isSolid(x,y-1,z)||boxCollidesWorld(x+.5,y+.02,z+.5,.32,1.75))
     throw Error('No safe landing. Choose a clear spot on land.');
@@ -8305,6 +8322,7 @@ creativeSandbox = createCreativeSandboxController({
   metroRailEnabled,warpToMetroStation,
   canSpawnVehicles:()=>!(riding?.train&&metroRailEnabled())&&!(creativeTowerLiftTerrain&&creativeTowerLift?.riding)&&!lightworksRiding(),
   canUseJetpack:()=>!riding&&!creativeTowerLift?.riding&&!lightworksRiding()&&!document.hidden&&!document.body.classList.contains('menu-open'),
+  canUseFlight:allowLightworksTravel,
   setTimeOfDay: (v) => { state.timeOfDay = v; },
   setWeatherMode: (mode) => { climate.mode = mode; showPrompt(`WEATHER: ${mode.toUpperCase()}`, 1.4); },
   onWarpPoint: (x, z, label) => {
