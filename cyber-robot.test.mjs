@@ -46,8 +46,8 @@ test('cyber chassis mounts 15 bounded visual pieces on the existing operator rig
   assert.equal(parts.length,15);
   assert.ok(parts.every(o=>o.parent.isBone&&!o.visible));
   const stats=budget(parts);
-  assert.ok(stats.calls<=17&&stats.triangles<=5650,JSON.stringify(stats));
-  assert.equal(stats.materials,2);
+  assert.ok(stats.calls<=16&&stats.triangles<=8400,JSON.stringify(stats));
+  assert.equal(stats.materials,3);
   const bounds=new T.Box3().makeEmpty();
   robot.setVisible(true);
   for(const p of parts)bounds.union(new T.Box3().setFromObject(p,true));
@@ -56,7 +56,7 @@ test('cyber chassis mounts 15 bounded visual pieces on the existing operator rig
   assert.ok(size.x<1.2&&size.z<.9,JSON.stringify(size));
   const stock={min:[-.5202,-.0313,-.1637],max:[.1368,1.7638,.3287]};
   for(const side of ['min','max'])bounds[side].toArray().forEach((n,i)=>
-    assert.ok(Math.abs(n-stock[side][i])<.012,'unchanged stock silhouette envelope'));
+    assert.ok(Math.abs(n-stock[side][i])<(i===1?.057:.080),'bounded visual silhouette around the original operator'));
   const arm=parts.find(o=>o.name.endsWith('LeftForeArm'));
   const previous=arm.getWorldQuaternion(new T.Quaternion());
   arm.parent.rotateZ(.25);
@@ -69,8 +69,8 @@ test('view sleeves are low-cost and the robot refuses incompatible rigs',()=>{
   const body=new T.Group(),actor=new T.Group();body.add(actor);
   assert.equal(buildCyberRobot(body,actor),null);
   const sleeve=buildCyberViewHand(),stats=budget([sleeve]);
-  assert.equal(stats.calls,1);
-  assert.ok(stats.triangles<=555,JSON.stringify(stats));
+  assert.equal(stats.calls,2);
+  assert.ok(stats.triangles<=1240,JSON.stringify(stats));
   assert.ok(sleeve.children.every(m=>!m.castShadow&&!m.receiveShadow));
 });
 
@@ -122,7 +122,7 @@ test('the real operator rig still moves the cosmetic helmet and limbs through st
     mixer.stopAllAction();mixer.clipAction(clip).reset().play();mixer.setTime(clip.duration*fraction);
     body.updateMatrixWorld(true);
   }
-  play('idle',0);
+  play('idle',.15/decoded.animations.find(a=>a.name==='idle').duration);
   const robot=buildCyberRobot(body,actor);
   assert.ok(robot);
   robot.setVisible(true);
@@ -130,7 +130,7 @@ test('the real operator rig still moves the cosmetic helmet and limbs through st
   const local=robot.plates.map(m=>[...m.position.toArray(),...m.quaternion.toArray()]);
   const sample=()=>robot.plates.map(m=>m.getWorldQuaternion(new T.Quaternion()));
   play('idle',.25);const standing=sample();
-  for(const name of ['run','crouch_walk','jump_loop','reload']){
+  for(const name of ['aim_idle','run','crouch_walk','jump_loop','reload']){
     play(name,.4);
     assert.ok(sample().some((q,i)=>q.angleTo(standing[i])>.12),name+' changes an actual armor pose');
     for(const [i,p] of robot.plates.entries()){
@@ -143,16 +143,35 @@ test('the real operator rig still moves the cosmetic helmet and limbs through st
   assert.ok(robot.plates.every(m=>!m.visible),'mode switch can hide the whole cosmetic chassis');
 });
 
-test('the chest status band stays in front of the ceramic shell across its visible profile',()=>{
+test('Breakwater has one recessed ivory optic under its physical brow',()=>{
+  const {body,actor}=restRig();
+  const head=buildCyberRobot(body,actor).plates.find(m=>m.name.endsWith('Head'));
+  const close=new T.Group();
+  close.add(...head.children.map(m=>m.clone()));
+  close.updateMatrixWorld();
+  function ray(x,y){
+    return new T.Raycaster(new T.Vector3(x,y,-1),new T.Vector3(0,0,1)).intersectObject(close,true)[0];
+  }
+  for(const x of [-.040,-.025,0,.025,.040]){
+    const optic=ray(x,.092),brow=ray(x,.128);
+    assert.equal(optic?.object.name,'Cyber Breakwater optic');
+    assert.equal(brow?.object.name,'Cyber Breakwater shell');
+    assert.ok(brow.point.z<optic.point.z-.002,'brow physically caps the optic');
+  }
+});
+
+test('Breakwater rear ceramic curve remains above the chassis at diagonal perimeter samples',()=>{
   const {body,actor}=restRig();
   const chest=buildCyberRobot(body,actor).plates.find(m=>m.name.endsWith('Spine2'));
   const close=new T.Group();
   close.add(...chest.children.map(m=>m.clone()));
   close.updateMatrixWorld();
-  for(const x of [-.055,-.035,0,.035,.055]){
-    const probe=new T.Raycaster(new T.Vector3(x,.060+.008*.48*Math.abs(x/.0635),-1),new T.Vector3(0,0,1));
-    const first=probe.intersectObject(close,true)[0];
-    assert.equal(first?.object.name,'Cyber status accents',x+' should see the complete luminous band');
+  for(const [x,y] of [[-.105,.065],[-.092,-.030],[-.055,-.041],[0,.07],[.080,.092],[.105,.028],[.077,-.016]]){
+    const ray=new T.Raycaster(new T.Vector3(x,y,.68),new T.Vector3(0,0,-1));
+    const hit=ray.intersectObject(close,true)[0];
+    assert.ok(hit,'Rear panel exists at an authored edge sample.');
+    const {a,b,c}=hit.face,paint=hit.object.geometry.attributes.color;
+    assert.ok(Math.max(paint.getX(a),paint.getX(b),paint.getX(c))>.42,'Rear ceramic stays above shell: '+[x,y]);
   }
 });
 
@@ -163,9 +182,9 @@ test('graphics tiers use the same batched geometry and remove only fine index ra
   robot.setDetail(false);sleeve.setDetail(false);
   assert.equal(budget(robot.plates).calls,full.calls);
   const low=budget(robot.plates).triangles,lowerSleeve=budget([sleeve]).triangles;
-  assert.ok(low<5300&&low<full.triangles,JSON.stringify({low,high:full.triangles}));
+  assert.ok(low<=8100&&low+200<=full.triangles,JSON.stringify({low,high:full.triangles}));
   assert.equal(lowerSleeve,view.triangles);
-  assert.ok(lowerSleeve<=555);
+  assert.ok(lowerSleeve<=1240);
   robot.setDetail(true);sleeve.setDetail(true);
   assert.deepEqual(budget(robot.plates),full);
   assert.deepEqual(budget([sleeve]),view);

@@ -71,8 +71,8 @@ test('new glove surfaces stay below the aiming ray and never cross the camera pl
 
 test('BR gloves stay matte and outside the aiming ray on both hands through actual sleeve poses',()=>{
   const right=buildCyberViewHand(),left=buildCyberViewHand(true);
-  assert.equal(right.children.length,1);
-  assert.equal(left.children.length,1);
+  assert.equal(right.children.length,2);
+  assert.equal(left.children.length,2);
   assert.equal(right.children[0].material,left.children[0].material);
   assert.ok(right.children[0].material.isMeshStandardMaterial);
   assert.notDeepEqual(right.children[0].geometry.attributes.position.array,left.children[0].geometry.attributes.position.array);
