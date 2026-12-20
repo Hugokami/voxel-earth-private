@@ -11,3 +11,7 @@ The account API stays disabled unless all four values are set on the server for 
 The only requested scopes are **openid profile**, Google's minimal sign-in combination without email. The code verifies a short-lived state and nonce, uses PKCE, and discards any returned access token. Signing out clears this browser's local game session, not the Google-wide account session. There is no server database or account linking. Expired, malformed, or rotated cookies return the browser to guest.
 
 Deploy from a verified source checkout, with the locked dependencies installed using **npm ci**. The existing build verifies and copies only browser assets into **public/**. The single Vercel function is **api/account.mjs**; its source, dependency manifests, documentation and test fixtures must not be copied to public. For a staged release instead, **node bench/stage.mjs --account-bundle** emits separate browser and six-file function/build-input receipts. No credentials are copied. Real sign-in needs operator approval and a configured Google OAuth client; the focused tests only use offline fixtures.
+
+## Sign-in artwork
+
+The launcher uses Google's unmodified [pre-approved Sign in with Google artwork](https://developers.google.com/identity/branding-guidelines): Android + Web, light theme, pill, label shown, PNG @3x. The color G and Google Sans label are already in the image. Its same-origin copy is **assets/icons/google-signin-light.png**; no Google-side images, fonts or scripts are requested to display the button.

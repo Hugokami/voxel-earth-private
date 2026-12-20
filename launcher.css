@@ -856,14 +856,30 @@ body.mode-car-arena #touch-actions .t-btn:not(#t-brake){display:none!important}
 /* Optional identity is a secondary launcher action, never a mode gate. */
 #launcher-account[hidden],#launcher-account [hidden]{display:none!important}
 #launcher-account{position:relative;display:flex;align-items:center;gap:.35rem;margin-inline-start:auto;min-width:0}
-#intro-overlay #launcher-account button{min-height:44px;padding:.35rem .65rem;border:1px solid #dbeaff65;border-radius:.55rem;background:#162131e5;color:#f5f6f7;font:650 clamp(11px,1vw,15px)/1.15 var(--hud-face);text-align:center}
-#intro-overlay #launcher-account button:hover:not(:disabled){background:#2d3949}
-#intro-overlay #launcher-account button:disabled{opacity:.6}
+/* Google's pre-approved Web/Android sign-in asset is kept intact, including the G and type. */
+#intro-overlay .deck-head:has(#launcher-account:not([hidden])){column-gap:clamp(8px,1.15vw,16px)}
+#intro-overlay #launcher-google-sign-in{
+  display:inline-grid;place-items:center;box-sizing:border-box;width:198px;max-width:100%;min-height:44px;
+  padding:0;border:0;border-radius:22px;background:transparent;color:#fff;text-align:center;
+  font:600 14px/20px var(--hud-face)
+}
+#launcher-google-sign-in img{display:block;width:100%;height:auto;border-radius:inherit}
+#intro-overlay #launcher-google-sign-in:is(:hover,:active):not(:disabled){box-shadow:0 0 0 2px #ffffff66}
+#intro-overlay #launcher-google-sign-in:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#intro-overlay #launcher-google-sign-in:disabled{cursor:progress;box-shadow:none}
+#intro-overlay #launcher-google-sign-out{min-height:44px;padding:.35rem .65rem;border:1px solid #dbeaff65;border-radius:.55rem;background:#162131e5;color:#f5f6f7;font:650 clamp(11px,1vw,15px)/1.15 var(--hud-face);text-align:center}
+#intro-overlay #launcher-google-sign-out:hover:not(:disabled){background:#2d3949}
+#intro-overlay #launcher-google-sign-out:disabled{opacity:.6}
 #launcher-account-state{font:650 clamp(11px,1vw,15px)/1.1 var(--hud-face);white-space:nowrap;color:#f3f5f6}
 .launcher-account-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:460px){
-  #intro-overlay .deck-head:has(#launcher-account:not([hidden])){flex-wrap:wrap;column-gap:.42rem;row-gap:.25rem}
-  #intro-overlay #launcher-account button{max-width:7.7rem}
+  #intro-overlay .deck-head:has(#launcher-account:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:.6rem;row-gap:.45rem}
+  #intro-overlay .deck-head:has(#launcher-account:not([hidden])) .ve-logo{grid-column:1/-1}
+  #launcher-account{margin-inline-start:0;justify-self:start;max-width:100%}
+  #intro-overlay #launcher-google-sign-out{max-width:7.7rem}
   #launcher-account-state{white-space:normal}
+}
+@media(forced-colors:active){
+  #intro-overlay #launcher-google-sign-in:focus-visible{outline-color:Highlight}
 }
 #launcher-account-feedback{position:absolute;inset-block-start:calc(100% + .2rem);inset-inline-end:0;z-index:2;width:min(14rem,72vw);border:1px solid #a6b0bf60;border-radius:.45rem;padding:.45rem .55rem;background:#202935;color:#fff;font:600 12px/1.35 var(--hud-face)}
