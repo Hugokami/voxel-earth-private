@@ -175,6 +175,22 @@ test('Breakwater rear ceramic curve remains above the chassis at diagonal perime
   }
 });
 
+test('Breakwater keeps matte ceramic readable from either shoulder with an armed ready pose',()=>{
+  const {body,actor}=restRig();
+  const chest=buildCyberRobot(body,actor).plates.find(m=>m.name.endsWith('Spine2'));
+  const close=new T.Group();
+  close.add(...chest.children.map(m=>m.clone()));
+  close.updateMatrixWorld();
+  for(const side of [-1,1])for(const [z,y] of [[-.069,.055],[-.025,.056],[.019,.065],[.054,.078]]){
+    const ray=new T.Raycaster(new T.Vector3(side,y,z),new T.Vector3(-side,0,0));
+    const hit=ray.intersectObject(close,true)[0];
+    assert.ok(hit?.object.material.isMeshStandardMaterial,'Side ceramic is lit, not an emissive overlay.');
+    const {a,b,c}=hit.face,paint=hit.object.geometry.attributes.color;
+    assert.ok(Math.min(paint.getX(a),paint.getX(b),paint.getX(c))>.50,'Broad ceramic faces the camera: '+[side,z,y]);
+    assert.ok(hit.object.material.metalness<=.15,'Ceramic remains matte in world shadow.');
+  }
+});
+
 test('graphics tiers use the same batched geometry and remove only fine index ranges in Performance',()=>{
   const {body,actor}=restRig(),robot=buildCyberRobot(body,actor),sleeve=buildCyberViewHand();
   const full=budget(robot.plates),view=budget([sleeve]);

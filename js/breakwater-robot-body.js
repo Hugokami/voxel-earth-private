@@ -4,11 +4,11 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Original Breakwater shell, based on the project concept sheet. Figurine
 // surfaces only: these meshes do not supply physics, aim, or animation bones.
 const colorway={
-  ivory:0xd8cbb8, edge:0xe1d6c6, petrol:0x23353e, bright:0x354951,
-  slate:0x34434a, charcoal:0x333337, seal:0x242429, dark:0x14181b,
+  ivory:0xe3d9c8, edge:0xeee3d2, petrol:0x33464f, bright:0x415962,
+  slate:0x3d4c50, charcoal:0x3a3a3b, seal:0x272a2b, dark:0x14181b, soleRim:0x3e4445,
   steel:0x737676, bronze:0x916b4b, optic:0xf0d9b8
 };
-const armor=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.24});
+const armor=new T.MeshStandardMaterial({vertexColors:true,roughness:.56,metalness:.13});
 const light=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 
 // Closed lofts use smooth indexed skin normals and split caps. Explicit
@@ -127,15 +127,40 @@ function torso(out,fine){
   const chassisExponent=.77;
   out.push(ellipses(chassis,(a,_i,j)=>[Math.sin(a)<-.45?'charcoal':'slate',.86+.12*Math.sin(j*.43)],12,chassisExponent));
   out.push(bellows(-.268,-.114,.098,.077,-.004,0,4));
-  // Permanent collar overlaps the independently rotating head's neck gaiter.
-  out.push(ellipses([[.155,.072,.066,0,-.020],[.180,.063,.057,0,-.020],
-    [.214,.053,.048,0,-.023],[.235,.046,.040,0,-.024]],same('seal'),12,1));
-  const front=[[-.179,.046],[-.149,.129],[-.094,.172],[-.044,.168],[.099,.133],
-    [.151,.106],[.176,.070],[.139,-.063],[.097,-.086],[-.122,-.050],[-.155,-.016]];
+  // A deeper shirt-collar profile surrounds the independently moving
+  // bellows. The neck and head both retain their original mount poses.
+  out.push(ellipses([[.150,.087,.074,0,-.020],[.176,.081,.068,0,-.021],
+    [.204,.068,.057,0,-.022],[.245,.055,.048,0,-.024],
+    [.262,.053,.046,0,-.024]],(_a,_i,j)=>[j<3?'charcoal':'seal',j===2?1.07:1],12,1));
+  const front=[[-.185,.046],[-.154,.133],[-.096,.174],[-.044,.172],[.102,.134],
+    [.158,.113],[.184,.074],[.145,-.061],[.097,-.088],[-.124,-.052],[-.161,-.018]];
   out.push(facePlate(front,0,.032,(x,y)=>
     -.129+.112*Math.abs(x)+.10*Math.max(0,.050-y),
   [[1,-.010,'charcoal',1],[.965,-.004,'ivory',.78],[.892,.022,'edge',.98],
     [.77,.027,'ivory',1],[.43,.034,'ivory',1]]));
+  // The ready pose conceals most of the breastplate behind the hands. Turn
+  // its ceramic down both true side surfaces, broadest opposite the ivory
+  // shoulder. Align to the existing shell so the turn closes behind the
+  // front seam instead of becoming a hovering badge in profile.
+  function flankSkin(z,y){
+    const i=chassis.findIndex(r=>r[0]>=y),b=chassis[i],a=chassis[i-1];
+    const t=(y-a[0])/(b[0]-a[0]);
+    const w=T.MathUtils.lerp(a[1],b[1],t),d=T.MathUtils.lerp(a[2],b[2],t);
+    const center=T.MathUtils.lerp(a[4],b[4],t);
+    const u=T.MathUtils.clamp(Math.abs(z-center)/d,0,1)**(1/chassisExponent);
+    return -w*(1-u*u)**(chassisExponent*.5);
+  }
+  for(const side of [-1,1]){
+    const extent=side>0?1:.83;
+    const outline=[[-.114,.051],[-.105,.089],[-.077,.121],[.000,.125],
+      [.069,.106],[.096,.084],[.079,.027],[.024,-.035],[-.055,-.049],[-.101,-.010]]
+      .map(([z,y])=>[side*(z*extent-.01),side>0?y:.84*y+.013]);
+    if(side<0)outline.reverse();
+    const panel=facePlate(outline,side*-.018,.038,(x,y)=>flankSkin(side*x,y),
+      [[1,.003,'charcoal',.96],[.932,.011,'edge',.94],[.72,.019,'ivory',1],[.46,.021,'ivory',1]]);
+    panel.rotateY(-side*Math.PI/2);
+    out.push(panel);
+  }
   // Seat the whole diagonal rear panel to the actual chassis cross
   // section instead of guessing a flat rear plane (or exposing clipped
   // corners). One continuous ivory sweep under a dark perimeter gasket.
@@ -160,7 +185,7 @@ function torso(out,fine){
 }
 
 function helmet(out,fine,glow){
-  out.push(bellows(-.067,.111,.052,.050,-.007,0,6));
+  out.push(bellows(-.067,.111,.058,.054,-.007,0,6));
   // Ten asymmetric-in-depth planes form the low brow. Pointed side sweep,
   // bevelled rear cap and a single ivory slit rather than circular eyes.
   const crown=[[-.119,-.114],[-.092,-.167],[.090,-.167],[.121,-.114],[.148,-.033],
@@ -256,7 +281,7 @@ function boot(out,l,side){
   out.push(ellipses([
     [-.085,.067,.128,0,-.046],[-.076,.073,.133,0,-.047],
     [-.059,.071,.131,0,-.047],[-.050,.065,.118,0,-.044]
-  ],same('seal'),12,.64));
+  ],(_a,_i,j)=>[j===2?'soleRim':'seal',j===2?.89:1],12,.64));
   out.push(ellipses([
     [-.057,.066,.122,0,-.045],[-.043,.067,.121,0,-.043],
     [-.017,.064,.104,0,-.034],[.006,.052,.083,0,-.015],
