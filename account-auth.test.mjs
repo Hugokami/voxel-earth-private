@@ -133,6 +133,21 @@ test('only an explicit launcher navigation can send the browser to Google',async
   assert.equal(old.res.status,303,'legacy same-origin navigation still works');
 });
 
+test('browser POST obtains only a Google handoff and requires the exact origin',async ()=>{
+  const h=fixture();
+  for(const headers of [{},{origin:'https://sibling.example'},{origin,'sec-fetch-site':'cross-site'}]){
+    const no=await h.handler(request(startPath,headers,'POST'));
+    assert.equal(no.status,403);assert.deepEqual(cookies(no),[]);
+  }
+  const ok=await h.handler(request(startPath,{origin},'POST'));
+  assert.equal(ok.status,200);assert.equal(ok.headers.has('location'),false);
+  const url=new URL((await ok.json()).authorizationUrl);
+  assert.equal(url.origin,'https://accounts.google.com');
+  assert.equal(url.searchParams.get('redirect_uri'),origin+path);
+  assert.equal(url.searchParams.get('scope'),'openid profile');
+  assert.match(cookies(ok)[0],/^__Host-ve_google_login=/);
+});
+
 test('callback ties state to current encrypted browser transaction and one-time Google code',async ()=>{
   const h=fixture();
   const first=await h.start(),fresh=await h.start();

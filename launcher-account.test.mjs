@@ -45,9 +45,14 @@ test('configured guest must intentionally choose the pinned first-party sign-in 
   assert.equal(h.signOut.hidden,true);
   h.signIn.click(false);
   assert.deepEqual(h.destinations,[]);
-  h.signIn.click();
-  assert.deepEqual(h.destinations,['/api/account?signIn=1']);
-  assert.deepEqual(h.calls.map(([p,o])=>[p,o.method,o.credentials,o.redirect]),[['/api/account','GET','same-origin','error']]);
+  h.set({authorizationUrl:'https://accounts.google.com/o/oauth2/v2/auth?test=1'});
+  await h.signIn.click();
+  assert.deepEqual(h.destinations,['https://accounts.google.com/o/oauth2/v2/auth?test=1']);
+  assert.deepEqual(h.calls.map(([p,o])=>[p,o.method,o.credentials,o.redirect]),[['/api/account','GET','same-origin','error'],['/api/account?signIn=1','POST','same-origin','error']]);
+  h.set({authorizationUrl:'https://elsewhere.invalid/o/oauth2/v2/auth'});
+  await h.signIn.click();
+  assert.equal(h.destinations.length,1);
+  assert.match(h.feedback.textContent,/keep playing as a guest/);
 });
 test('signed-in UI never surfaces returned name or email and POST signout restores guest control',async()=>{
   const h=setup({enabled:true,account:{name:'Sensitive Name',email:'private@example.test'}});

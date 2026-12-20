@@ -28,9 +28,23 @@ export function attachLauncherAccount({root,signIn,signOut,state,feedback,reques
     }
     paint();
   }
-  function start(e){
+  async function start(e){
     if(!e.isTrusted||disposed||busy||!capability||signedIn)return;
-    navigate(signInPath);
+    ++revision;busy=true;tell('');paint();
+    try{
+      const response=await request(signInPath,options('POST'));
+      if(!response.ok)throw new Error('Sign-in unavailable');
+      const payload=await response.json();
+      const url=new URL(payload.authorizationUrl);
+      if(url.origin!=='https://accounts.google.com'||url.pathname!=='/o/oauth2/v2/auth'||url.username||url.password)
+        throw new Error('Unexpected sign-in destination');
+      if(!disposed)navigate(url.href);
+    }catch{
+      if(!disposed)tell('Could not open Google sign-in. Try again or keep playing as a guest.');
+    }finally{
+      busy=false;
+      if(!disposed)paint();
+    }
   }
   async function end(e){
     if(!e.isTrusted||disposed||busy||!capability||!signedIn)return;

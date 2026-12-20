@@ -112,8 +112,10 @@ export function createAccountHandler({env=process.env,makeGoogleClient=googlePro
     return realOrigin===config.origin||parseUrl(request.headers.get('referer'))?.origin===config.origin;
   }
 
-  async function startLogin(request){
-    if(!mayStart(request))return json({error:'forbidden'},403);
+  async function startLogin(request,jsonHandoff=false){
+    const site=request.headers.get("sec-fetch-site");
+    const validPost=request.headers.get("origin")===config.origin&&(!site||site==="same-origin");
+    if(!(jsonHandoff?validPost:mayStart(request)))return json({error:'forbidden'},403);
     try{
       const client=await google();
       const state=secret(),nonce=secret();
@@ -129,7 +131,7 @@ export function createAccountHandler({env=process.env,makeGoogleClient=googlePro
           ||googleUrl.username||googleUrl.password)return result('error');
       const headers=headerSet();
       cookie(headers,LOGIN_COOKIE,await seal(LOGIN_AUDIENCE,{state,nonce,codeVerifier},LOGIN_TTL),LOGIN_TTL);
-      return redirect(googleUrl.href,headers);
+      return jsonHandoff?json({authorizationUrl:googleUrl.href},200,headers):redirect(googleUrl.href,headers);
     }catch{return result('error');}
   }
 
@@ -179,6 +181,10 @@ export function createAccountHandler({env=process.env,makeGoogleClient=googlePro
     }
     const query=url.searchParams;
     if(request.method==='POST'){
+      if(query.has('signIn')){
+        if(query.size!==1||query.get('signIn')!=='1')return json({error:'bad_request'},400);
+        return startLogin(request,true);
+      }
       const site=request.headers.get('sec-fetch-site');
       if(url.search||request.headers.get('origin')!==config.origin||(site&&site!=='same-origin'))
         return json({error:'forbidden'},403);
